@@ -8,6 +8,7 @@ import { STAGES, stageById } from './stages/index.js';
 import { PLAYER_LOOKS } from './game/player.js';
 import { fmtTime } from './core/util.js';
 import { Weapon } from './game/weapons.js';
+import { playFlashback } from './story/flashbacks.js';
 
 settings.load();
 const canvas = document.getElementById('view');
@@ -110,6 +111,7 @@ function renderSettings() {
   seg('afSeg', 'autoFire', [['auto', 'Touch only'], ['on', 'On'], ['off', 'Off']]);
   seg('rumbleSeg', 'rumble', [[true, 'On'], [false, 'Off']]);
   seg('modeSeg', 'playMode', [['pc', 'PC'], ['mobile', 'Mobile']], settings.mode);
+  seg('fbSeg', 'flashbacks', [[true, 'On'], [false, 'Off']]);
   seg('qualSeg', 'quality', [['auto', 'Auto'], ['high', 'High'], ['low', 'Low (mobile)']]);
   bind('fov', 'fov', (x) => `${x}°`);
   bind('vol', 'volume', (x) => `${Math.round(x * 100)}%`);
@@ -339,7 +341,27 @@ function endStage(r) {
   $('#rNext')?.addEventListener('click', () => briefing(STAGES[idx + 1].id));
   $('#rRetry').addEventListener('click', () => startStage(s.id));
   $('#rMenu').addEventListener('click', () => { g.dispose(); state.game = null; hudRoot.innerHTML = ''; show('title'); });
-  show('result');
+  if (r.win && settings.flashbacks) {
+    $('#resBtns').insertAdjacentHTML('beforeend', '<button class="b" id="rFlash">Rewatch flashback</button>');
+    $('#rFlash')?.addEventListener('click', () => flashback(s.id, () => show('result')));
+    flashback(s.id, () => show('result'));
+  } else show('result');
+}
+
+// ------------------------------------------------------------------ story flashbacks
+// After a cleared stage the story cuts back to how Emeka got here. Choices are remembered
+// across flashbacks (and sessions), but every path leads to the same trap.
+let fbCtl = null;
+function flashback(stageId, then) {
+  show('flash');
+  fbCtl = playFlashback(stageId, $('#s-flash'), {
+    sfx: (n) => audio.play(n, null, 0.4),
+    onRender: () => {
+      if (performance.now() - lastPadNav < 60000) navMove(0);
+      else $('#s-flash .fb-choices button')?.focus({ preventScroll: true });
+    },
+    onDone: () => { fbCtl = null; then(); },
+  });
 }
 
 // Pointer lock handling
@@ -361,6 +383,10 @@ window.addEventListener('resize', () => {
 
 window.addEventListener('keydown', (e) => {
   if (e.code === 'Escape' && state.screen === 'pause') { e.preventDefault(); resume(); }
+  if (state.screen === 'flash' && fbCtl && !e.repeat) {
+    if (fbCtl.key(e.code)) e.preventDefault();
+    else if (e.code === 'Space' && document.activeElement?.matches('#s-flash button')) { e.preventDefault(); document.activeElement.click(); }
+  }
 });
 
 // ------------------------------------------------------------------ loop
@@ -372,7 +398,7 @@ function loop(now) {
   pollPads();
   const g = state.game;
   if (g) {
-    if (state.screen === 'play' || state.screen === 'pause' || state.screen === 'result' || state.screen === 'settings' || state.screen === 'controls') {
+    if (state.screen === 'play' || state.screen === 'pause' || state.screen === 'result' || state.screen === 'flash' || state.screen === 'settings' || state.screen === 'controls') {
       if (state.screen !== 'play' && !g.paused && !g.over) g.paused = true;
       g.frame(dt);
     }

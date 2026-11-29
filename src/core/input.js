@@ -24,6 +24,7 @@ const DEFAULTS = {
   rumble: true,
   quality: 'auto', // auto | high | low
   playMode: 'auto', // auto (detect) | pc | mobile — chosen on the briefing screen
+  flashbacks: true, // story flashbacks after each cleared stage
 };
 
 export const settings = {

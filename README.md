@@ -67,6 +67,20 @@ works — ES modules just need to be served over HTTP, not opened as `file://`.)
 3. **The Border Dash** — waves of troops, MG bunkers, sniper nests and a final barricade that only
    explosives will open. Reach the Ukrainian trenches and lower your weapon.
 
+## Story flashbacks
+
+After every cleared stage the game cuts back in time to show how Emeka got here: **The Offer**
+(a Lagos recruiter, a laminated card of jobs, a "processing fee" and a ticket routed through
+Moscow), **The Arrival** (passport taken at the airport, the job "cancelled", a contract in
+Russian) and **The Front** (two weeks of training with a rusty rifle, a monitored call home, the
+staging camp). Each scene asks what you do. Choices change what happens next, what you owe and
+what later scenes remember, but every path leads to the same trap. A ledger tracks the salary
+you were promised against what you have actually sent home: nothing.
+
+Works with mouse/touch (tap a choice), keyboard (number keys, Enter) and controller (D-pad + A).
+Skip any flashback, rewatch it from the results screen, or turn them off in Settings. Story text
+is in `src/story/flashbacks.js`.
+
 Stages are replayable from *Select Stage*; best times are saved locally. Three difficulties:
 Recruit, Veteran and Hardened.
 
@@ -101,6 +115,7 @@ src/core/             input (keyboard/mouse, gamepad, touch), button glyphs, pro
                       particles/FX, collision + A* nav + static batching, procedural models, sky
 src/game/             game orchestrator, player, aim assist, AI allies/enemies, drones/vehicles/projectiles,
                       weapons, momentum + call-ins, HUD, workbench
+src/story/flashbacks.js  between-stage story scenes, choices and the trap
 src/stages/           camp.js, convoy.js, border.js (+ shared builders in common.js)
 vendor/               three.js r170 (MIT)
 ```
