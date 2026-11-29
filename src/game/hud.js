@@ -58,6 +58,7 @@ export class HUD {
       <div class="center-msg"></div>
       <div class="pname"></div>
     `;
+    if (game.stage.unarmed) el.classList.add('story');
     root.appendChild(el);
     this.el = el;
     const q = (s) => el.querySelector(s);

@@ -1,5 +1,5 @@
-// Story flashbacks shown after each cleared stage. They tell, in order, how Emeka was
-// recruited, trapped and sent toward the front. Every scene offers choices; each choice has
+// Story for the playable flashbacks shown after each cleared stage (the places you walk
+// through are in scenes.js). They tell, in order, how Emeka was recruited, trapped and sent toward the front. Every scene offers choices; each choice has
 // its own outcome (and some change the money Emeka owes), but every path ends in the same
 // place. That is the point: the scheme is built so there is no right answer.
 //
@@ -184,104 +184,10 @@ const KEY = 'bfr_story';
 export function loadFlags() {
   try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { return {}; }
 }
-function saveFlags(f) {
+export function saveFlags(f) {
   try { localStorage.setItem(KEY, JSON.stringify(f)); } catch { /* storage unavailable */ }
 }
 
-const val = (x, f) => (typeof x === 'function' ? x(f) : x);
-const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const money = (n) => '$' + Math.round(n).toLocaleString('en-US');
-
-/**
- * Play the flashback for a stage inside the given screen element.
- * opts.onDone() when finished or skipped; opts.onRender() after each step (for focus);
- * opts.sfx(name) for clicks.
- */
-export function playFlashback(stageId, root, opts = {}) {
-  const fb = FLASHBACKS[stageId];
-  if (!fb) { opts.onDone?.(); return null; }
-  const f = loadFlags();
-  // The first flashback starts a fresh story; later ones carry earlier choices forward.
-  if (stageId === 'camp') { for (const k of Object.keys(f)) delete f[k]; f.debt = 0; }
-  f.debt = f.debt || 0;
-  const q = (s) => root.querySelector(s);
-  let scene = 0;
-  let phase = 'ask'; // ask | result | close
-  let finished = false;
-
-  const ledger = () => {
-    q('.fb-ledger').innerHTML =
-      `<span>Promised <b>${money(PROMISED)}</b>/month</span><span>Sent home <b class="zero">$0</b></span><span>Owed <b class="${f.debt ? 'owed' : ''}">${money(f.debt)}</b></span>`;
-  };
-  const paras = (lines, cls = '') => lines.map((l, i) => `<p class="${cls}" style="animation-delay:${i * 0.25}s">${esc(l)}</p>`).join('');
-
-  function render() {
-    q('.fb-sub').textContent = `${fb.chapter} · ${fb.place}`;
-    q('.fb-title').textContent = fb.title;
-    ledger();
-    const body = q('.fb-body');
-    const choices = q('.fb-choices');
-    const sc = fb.scenes[scene];
-    q('.fb-step').textContent = phase === 'close' ? '' : `${scene + 1} / ${fb.scenes.length}`;
-    if (phase === 'ask') {
-      body.innerHTML = paras(val(sc.text, f)) + `<p class="fb-prompt" style="animation-delay:${val(sc.text, f).length * 0.25}s">${esc(sc.prompt)}</p>`;
-      choices.innerHTML = sc.choices.map((c, i) =>
-        `<button class="b fb-choice" data-i="${i}"><kbd>${i + 1}</kbd>${esc(val(c.label, f))}</button>`).join('');
-      choices.querySelectorAll('[data-i]').forEach((b) => b.addEventListener('click', () => choose(Number(b.dataset.i))));
-    } else if (phase === 'result') {
-      const c = sc.choices[f._last];
-      body.innerHTML = `<p class="fb-picked">${esc(val(c.label, f))}</p>` + paras(c.result);
-      choices.innerHTML = `<button class="b primary fb-next">Continue</button>`;
-      q('.fb-next').addEventListener('click', next);
-    } else {
-      const lines = val(fb.close, f);
-      body.innerHTML = paras(lines) +
-        (fb.trap ? `<p class="fb-trap" style="animation-delay:${lines.length * 0.25 + 0.3}s">${esc(fb.trap)}</p>` : '') +
-        (fb.note ? `<p class="fb-note" style="animation-delay:${lines.length * 0.25 + 0.3}s">${esc(fb.note)}</p>` : '');
-      choices.innerHTML = `<button class="b primary fb-next">${stageId === 'border' ? 'Finish' : 'Back to the present'}</button>`;
-      q('.fb-next').addEventListener('click', done);
-    }
-    q('.fb-skipwrap').style.display = phase === 'close' ? 'none' : '';
-    root.scrollTop = 0;
-    opts.onRender?.();
-  }
-
-  function choose(i) {
-    if (phase !== 'ask') return;
-    const c = fb.scenes[scene].choices[i];
-    if (!c) return;
-    opts.sfx?.('click');
-    if (c.set) Object.assign(f, c.set);
-    if (c.debt) f.debt += c.debt;
-    f._last = i;
-    saveFlags(f);
-    phase = 'result';
-    render();
-  }
-  function next() {
-    opts.sfx?.('click');
-    scene++;
-    phase = scene >= fb.scenes.length ? 'close' : 'ask';
-    render();
-  }
-  function done() {
-    if (finished) return;
-    finished = true;
-    delete f._last;
-    saveFlags(f);
-    opts.onDone?.();
-  }
-  q('.fb-skip').onclick = () => { opts.sfx?.('click'); done(); };
-
-  render();
-  return {
-    // Number keys pick a choice; Enter/Space are handled by the focused button.
-    key(code) {
-      const m = /^(?:Digit|Numpad)([1-9])$/.exec(code);
-      if (m && phase === 'ask') { choose(Number(m[1]) - 1); return true; }
-      return false;
-    },
-    skip: done,
-    get finished() { return finished; },
-  };
-}
+/** Story text can be a string/array or a function of the remembered flags. */
+export const val = (x, f) => (typeof x === 'function' ? x(f) : x);
+export const money = (n) => '$' + Math.round(n).toLocaleString('en-US');

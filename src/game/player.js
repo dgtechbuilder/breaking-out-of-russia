@@ -147,6 +147,13 @@ export class Player extends Actor {
       it.reload = false; it.molotov = it.flare = it.melee = false; it.callin = -1; it.slot = -1; it.cycle = 0; it.roll = false; it.crouchPressed = false;
     }
 
+    if (g.stage.unarmed) {
+      // Flashbacks: no weapons, just walking and talking.
+      it.fire = it.firePressed = it.ads = it.adsPressed = false;
+      it.reload = it.molotov = it.flare = it.melee = it.roll = false;
+      it.callin = -1; it.slot = -1; it.cycle = 0;
+    }
+
     if (this.driving) { this.updateDriving(dt); return; }
 
     // ---------------- Look ----------------
