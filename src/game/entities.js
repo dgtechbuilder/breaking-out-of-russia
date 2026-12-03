@@ -1,6 +1,6 @@
 // Drones, vehicles and projectiles.
 import * as THREE from 'three';
-import { makeDrone, makeTruck, makeTechnical, makeGun } from '../core/models.js';
+import { makeDrone, makeTruck, makeTechnical, makeGun, mat, box } from '../core/models.js';
 import { rand, raySphere, dist2D, chance, clamp } from '../core/util.js';
 import { audio } from '../core/audio.js';
 import { Enemy } from './enemy.js';
@@ -78,6 +78,114 @@ export class Drone {
         g.enemyMortar(p);
       }
     }
+  }
+}
+
+// --------------------------------------------------------------------------
+// FPV attack drone: flies in from the enemy side carrying a charge, then dives on a
+// squad member and detonates. Lives in game.drones, so rifles, explosions and the
+// Jammer Pulse all bring it down like a scout drone.
+export class AttackDrone {
+  constructor(game, pos, opts = {}) {
+    this.game = game;
+    this.pos = pos.clone();
+    this.vel = new THREE.Vector3();
+    this.hp = 20;
+    this.dead = false;
+    this.model = makeDrone();
+    box(0.12, 0.12, 0.5, mat(0x4a4f38, { rough: 0.8 }), 0, -0.14, -0.05, this.model); // strapped charge
+    this.model.scale.setScalar(1.15);
+    this.model.position.copy(pos);
+    game.scene.add(this.model);
+    this.speed = opts.speed ?? rand(9, 12);
+    this.diveAt = opts.diveAt ?? 30; // horizontal distance at which it commits to a dive
+    this.cruise = opts.cruise ?? rand(9, 14);
+    this.aim = opts.aim || null; // ground point it heads for before picking a victim
+    this.target = null;
+    this.wob = rand(0, 6);
+    this.spot = null;
+    this.team = 'enemy';
+    this.onEnd = opts.onEnd || null; // (drone, shotDown) => void
+  }
+
+  hitTest(o, d, maxT) { return this.dead ? Infinity : raySphere(o, d, this.pos, 0.6, maxT); }
+
+  damage(n, src) {
+    if (this.dead) return;
+    this.hp -= n;
+    if (this.hp <= 0) this.destroy(src);
+  }
+
+  destroy(src, detonated = false) {
+    if (this.dead) return;
+    this.dead = true;
+    this.fallV = 0;
+    if (!detonated) {
+      this.game.fx.electric(this.pos, 1);
+      this.game.fx.explosion(this.pos, 0.45);
+      audio.play('explosion', this.pos, 0.4);
+      if (src && src.isHuman) { this.game.momentum.add(5, src); this.game.popup('FPV drone down', src, 'kill'); }
+    }
+    this.onEnd?.(this, !detonated, src);
+  }
+
+  pickTarget() {
+    const g = this.game;
+    let best = null, bd = Infinity;
+    for (const s of g.squad) {
+      if (s.dead || s.downed || s.hidden) continue;
+      const d = dist2D(s.pos, this.pos) + rand(0, 8);
+      if (d < bd) { bd = d; best = s; }
+    }
+    return best;
+  }
+
+  update(dt) {
+    const g = this.game;
+    if (this.dead) {
+      this.fallV += 15 * dt;
+      this.pos.y -= this.fallV * dt;
+      this.model.position.copy(this.pos);
+      this.model.rotation.x += dt * 5;
+      if (this.pos.y < 0.2 || this.fallV > 60) { g.scene.remove(this.model); this.removed = true; }
+      return;
+    }
+    this.wob += dt;
+    for (const r of this.model.userData.rotors) r.rotation.y += dt * 55;
+    this.model.userData.eye.visible = Math.sin(performance.now() / 70) > 0;
+    if (!this.target || this.target.dead || this.target.downed) {
+      const h = this.aim ? dist2D(this.aim, this.pos) : Infinity;
+      if (!this.aim || h < this.diveAt) this.target = this.pickTarget();
+    }
+    let tx, ty, tz, sp = this.speed;
+    if (this.target) {
+      const c = this.target.chest(_v);
+      tx = c.x; ty = c.y; tz = c.z;
+      sp = this.speed * 1.45; // committed: full throttle
+    } else if (this.aim) {
+      tx = this.aim.x + Math.sin(this.wob * 1.3) * 3; ty = this.cruise; tz = this.aim.z;
+    } else { this.destroy(null, true); this.removed = true; g.scene.remove(this.model); return; }
+    _d.set(tx - this.pos.x, ty - this.pos.y, tz - this.pos.z);
+    const L = _d.length();
+    if (this.target && L < 1.3) { this.detonate(); return; }
+    _d.multiplyScalar(1 / Math.max(L, 1e-3));
+    this.vel.lerp(_d.multiplyScalar(sp), Math.min(1, dt * 3));
+    this.pos.addScaledVector(this.vel, dt);
+    this.pos.x += Math.sin(this.wob * 7) * dt * 0.6; // twitchy, harder to track
+    if (this.pos.y < 0.4 || g.world.raycast(this.pos, _v.set(0, -1, 0), 0.3)) { this.detonate(); return; }
+    this.model.position.copy(this.pos);
+    this.model.rotation.y = Math.atan2(-this.vel.x, -this.vel.z);
+    this.model.rotation.x = -0.35;
+  }
+
+  detonate() {
+    if (this.dead) return;
+    const g = this.game;
+    const at = this.pos.clone();
+    this.destroy(null, true);
+    this.removed = true;
+    g.scene.remove(this.model);
+    g.explode(at, { radius: 4.5, dmg: 140, owner: null, fx: 0.8 });
   }
 }
 
