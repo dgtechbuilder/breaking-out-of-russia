@@ -57,6 +57,10 @@ works — ES modules just need to be served over HTTP, not opened as `file://`.)
   clouds (stars and a moon at night), distant artillery flashes and rumbles, sweeping searchlights,
   burning barrels, smoking wrecks and waving flags. Static props are merged into a handful of draw
   calls, so the busier levels render with fewer draw calls than before.
+- **Bank hack alerts** — every 2–3 minutes of play a phone notification pops up: your Russian
+  salary account has been hacked again, and a different random amount is gone. The balance starts
+  at the promised 210,000 ₽ and carries over between runs (`localStorage` key `bfr_bank`); once it
+  hits zero, the "hackers" open loans in your name instead.
 
 ## Stages
 

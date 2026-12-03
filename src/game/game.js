@@ -15,6 +15,7 @@ import { Weapon, WEAPONS, PART_NAMES } from './weapons.js';
 import { Momentum } from './momentum.js';
 import { HUD } from './hud.js';
 import { WorkbenchUI } from './workbench.js';
+import { BankHacks } from './bank.js';
 import { glyph } from '../core/glyphs.js';
 
 export const DIFFICULTY = {
@@ -43,6 +44,7 @@ export class Game {
     this.world = new World(this.scene);
     this.fx = new FX(this.scene);
     this.momentum = new Momentum(this);
+    this.bank = new BankHacks(this, hudRoot);
 
     this.players = []; this.allies = []; this.squad = [];
     this.enemies = []; this.drones = []; this.vehicles = [];
@@ -861,6 +863,7 @@ export class Game {
     this.updateStrikes(dt);
     this.updateSquadState(dt);
     this.momentum.update(dt);
+    this.bank.update(dt);
     if (this.jammed > 0) this.jammed -= dt;
 
     if (this.reinf.active && this.reinf.spawn) {
@@ -1044,6 +1047,7 @@ export class Game {
     audio.stopEngine();
     audio.setHum(0);
     for (const p of this.players) { p.hud.destroy(); }
+    this.bank.destroy();
     this.scene.traverse((o) => {
       if (o.geometry && !o.geometry.parameters) o.geometry.dispose?.();
     });
