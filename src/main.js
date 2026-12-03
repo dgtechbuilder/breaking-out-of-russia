@@ -8,6 +8,7 @@ import { STAGES, stageById } from './stages/index.js';
 import { PLAYER_LOOKS } from './game/player.js';
 import { fmtTime } from './core/util.js';
 import { Weapon } from './game/weapons.js';
+import { setupContract } from './story/contract.js';
 
 settings.load();
 const canvas = document.getElementById('view');
@@ -69,7 +70,12 @@ document.addEventListener('click', (e) => {
   audio.init();
   audio.play('click', null, 0.4);
   const go = b.dataset.go;
-  if (go === 'campaign') { state.campaign = true; briefing(STAGES[0].id); }
+  if (go === 'campaign') {
+    // The campaign opens on the contract signing, then Stage 1's briefing.
+    state.campaign = true;
+    setupContract(() => briefing(STAGES[0].id));
+    show('contract');
+  }
   else if (go === 'back') show(state.game && !state.game.over ? 'pause' : state.prev === 'pause' ? 'pause' : 'title');
   else show(go);
 });

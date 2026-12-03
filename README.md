@@ -60,6 +60,12 @@ works — ES modules just need to be served over HTTP, not opened as `file://`.)
 
 ## Stages
 
+**Prologue: Sign the papers.** *Start Campaign* opens in a back office at a Moscow airport. An
+officer puts a contract in front of you, every word in Russian. Asking for a translation and
+refusing both get you nowhere; the only way on is to sign (draw in the box with mouse, touch or
+pen, or press `A` / `Enter` on it to scrawl). The stamp comes down, and then you learn what you
+signed. After the first time there's a *Skip* button.
+
 1. **Camp Lockdown** — night. Sneak out of the sleeping quarters with shovel takedowns, raid the
    armory, scavenge the motor pool and open (or blow) the main gate.
 2. **Convoy Hijack** — dusk. One player drives the stolen Ural (`E` at the front of the bed) while
@@ -101,6 +107,7 @@ src/core/             input (keyboard/mouse, gamepad, touch), button glyphs, pro
                       particles/FX, collision + A* nav + static batching, procedural models, sky
 src/game/             game orchestrator, player, aim assist, AI allies/enemies, drones/vehicles/projectiles,
                       weapons, momentum + call-ins, HUD, workbench
+src/story/contract.js opening contract-signing scene (Start Campaign)
 src/stages/           camp.js, convoy.js, border.js (+ shared builders in common.js)
 vendor/               three.js r170 (MIT)
 ```
