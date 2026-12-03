@@ -60,6 +60,18 @@ works — ES modules just need to be served over HTTP, not opened as `file://`.)
 
 ## Stages
 
+**Prologue: Looking for love.** *Start Campaign* opens on your phone. Create your profile on the
+Sweetline dating app (name, home country, age, look), and match with Anastasia from Moscow, whether
+you swipe right or not. A week of sweet messages (you pick your replies) always ends the same way:
+a one-way ticket to Moscow and a promise she'll be waiting at arrivals with flowers.
+
+**Prologue: Sign the papers.** She isn't there. Two men in uniform take your passport and lead you
+to a back office at Sheremetyevo, where an officer puts a contract in front of you, every word in Russian. Asking for a translation and
+refusing both get you nowhere; the only way on is to sign (draw in the box with mouse, touch or
+pen, or press `A` / `Enter` on it to scrawl). The stamp comes down, and then you learn what you
+signed, with your name written in Cyrillic. After the first time, both prologue scenes have a
+*Skip* button.
+
 1. **Camp Lockdown** — night. Sneak out of the sleeping quarters with shovel takedowns, raid the
    armory, scavenge the motor pool and open (or blow) the main gate.
 2. **Convoy Hijack** — dusk. One player drives the stolen Ural (`E` at the front of the bed) while
@@ -101,6 +113,8 @@ src/core/             input (keyboard/mouse, gamepad, touch), button glyphs, pro
                       particles/FX, collision + A* nav + static batching, procedural models, sky
 src/game/             game orchestrator, player, aim assist, AI allies/enemies, drones/vehicles/projectiles,
                       weapons, momentum + call-ins, HUD, workbench
+src/story/dating.js   prologue: character creation + dating-app chat (Start Campaign)
+src/story/contract.js prologue: forced contract signing at the airport
 src/stages/           camp.js, convoy.js, border.js (+ shared builders in common.js)
 vendor/               three.js r170 (MIT)
 ```
