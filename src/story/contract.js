@@ -13,7 +13,7 @@ const CONTRACT_RU = [
   ['h', 'КОНТРАКТ'],
   ['c', 'о прохождении военной службы'],
   ['r', 'г. Москва<span>«___» ____________ 20__ г.</span>'],
-  ['p', 'Министерство обороны Российской Федерации в лице командира войсковой части № 00-117, именуемое в дальнейшем «Командование», с одной стороны, и иностранный гражданин <u>ЭМЕКА</u>, именуемый в дальнейшем «Военнослужащий», с другой стороны, заключили настоящий контракт о нижеследующем:'],
+  ['p', 'Министерство обороны Российской Федерации в лице командира войсковой части № 00-117, именуемое в дальнейшем «Командование», с одной стороны, и иностранный гражданин <u>{NAME}</u>, именуемый в дальнейшем «Военнослужащий», с другой стороны, заключили настоящий контракт о нижеследующем:'],
   ['p', '1. Военнослужащий добровольно поступает на военную службу и обязуется проходить её в Вооружённых Силах Российской Федерации в течение <u>1 (одного) года</u>.'],
   ['p', '2. Военнослужащий обязуется выполнять боевые задачи, в том числе в зоне проведения специальной военной операции, в соответствии с приказами Командования.'],
   ['p', '3. Срок действия настоящего контракта продлевается автоматически до окончания периода частичной мобилизации.'],
@@ -35,9 +35,24 @@ const CONTRACT_EN = [
   'It is written in Russian. <b>No translation is provided.</b>',
 ];
 
+// Latin to Cyrillic, roughly the way a clerk would write a foreign name.
+const TRANSLIT = [['shch', 'щ'], ['sh', 'ш'], ['ch', 'ч'], ['zh', 'ж'], ['kh', 'х'], ['ts', 'ц'], ['yu', 'ю'], ['ya', 'я'], ['yo', 'ё'], ['ph', 'ф'], ['th', 'т'], ['ou', 'у'], ['oh', 'о'], ['ss', 'сс'],
+  ['a', 'а'], ['b', 'б'], ['c', 'к'], ['d', 'д'], ['e', 'е'], ['f', 'ф'], ['g', 'г'], ['h', 'х'], ['i', 'и'], ['j', 'дж'], ['k', 'к'], ['l', 'л'], ['m', 'м'],
+  ['n', 'н'], ['o', 'о'], ['p', 'п'], ['q', 'к'], ['r', 'р'], ['s', 'с'], ['t', 'т'], ['u', 'у'], ['v', 'в'], ['w', 'у'], ['x', 'кс'], ['y', 'й'], ['z', 'з']];
+export function toCyrillic(name) {
+  let s = String(name || '').toLowerCase(), out = '';
+  while (s.length) {
+    const hit = TRANSLIT.find(([l]) => s.startsWith(l));
+    if (hit) { out += hit[1]; s = s.slice(hit[0].length); } else { out += s[0]; s = s.slice(1); }
+  }
+  // An initial e reads as э in Russian (Emeka → Эмека).
+  return out.replace(/^е/, 'э').toUpperCase();
+}
+const escHtml = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
 const OFFICER = {
   start: ['«Подпишите здесь.»', 'He taps the last line of the last page. Fourteen pages, every word in Russian.'],
-  ask: ['«Перевода нет.»', 'No translation. "Factory papers," he says in English. "Sign."'],
+  ask: ['«Перевода нет.»', 'No translation. "Marriage papers," he says in English, and the other one laughs. "Sign."'],
   refuse: ['«Нет подписи — нет паспорта.»', 'He holds up your passport, then drops it into his drawer and locks it. No signature, no passport. No ticket home.'],
   both: ['«Подписывай.»', 'The soldier at the door shifts his rifle. There is only one way out of this room.'],
   ready: ['«Хорошо. Хорошо.»', 'He is already reaching for the stamp.'],
@@ -120,17 +135,18 @@ function markSeen() { try { localStorage.setItem(SEEN_KEY, '1'); } catch { /* ig
  * Fill the contract screen and wire it up. The caller shows the screen (show('contract')) and
  * gets onDone() once the player has signed and read what they signed.
  */
-export function setupContract(onDone) {
+export function setupContract(onDone, profile = {}) {
+  const ruName = escHtml(toCyrillic(profile.name || 'Emeka'));
   mount();
   const sec = document.getElementById('s-contract');
   sec.innerHTML = `<div class="inner">
     ${seen() ? '<button class="b small ct-skip" id="ctSkip">Skip</button>' : ''}
-    <div class="sub">Moscow · two days after landing · a back office at the airport</div>
+    <div class="sub">Moscow · Sheremetyevo · a back office past arrivals</div>
     <h2>Sign the papers</h2>
     <div class="ct-grid">
       <div class="ct-paper" id="ctPaper">
         <div class="ct-page">стр. 14 из 14</div>
-        ${CONTRACT_RU.map(([k, t]) => (k === 'h' ? `<h4>${t}</h4>` : k === 'p' ? `<p>${t}</p>` : `<div class="ct-${k}">${t}</div>`)).join('')}
+        ${CONTRACT_RU.map(([k, t]) => [k, t.replace('{NAME}', ruName)]).map(([k, t]) => (k === 'h' ? `<h4>${t}</h4>` : k === 'p' ? `<p>${t}</p>` : `<div class="ct-${k}">${t}</div>`)).join('')}
         <div class="ct-sigline">Подпись Военнослужащего:<span><canvas id="ctInk" width="600" height="120"></canvas></span></div>
         <div class="ct-stamp">ПОДПИСАНО<small>в/ч 00-117</small></div>
       </div>

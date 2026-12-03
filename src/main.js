@@ -9,6 +9,7 @@ import { PLAYER_LOOKS } from './game/player.js';
 import { fmtTime } from './core/util.js';
 import { Weapon } from './game/weapons.js';
 import { setupContract } from './story/contract.js';
+import { setupDating } from './story/dating.js';
 
 settings.load();
 const canvas = document.getElementById('view');
@@ -71,10 +72,14 @@ document.addEventListener('click', (e) => {
   audio.play('click', null, 0.4);
   const go = b.dataset.go;
   if (go === 'campaign') {
-    // The campaign opens on the contract signing, then Stage 1's briefing.
+    // The campaign opens with the prologue: a dating-app romance that lures you to Moscow,
+    // then the contract signing at the airport, then Stage 1's briefing.
     state.campaign = true;
-    setupContract(() => briefing(STAGES[0].id));
-    show('contract');
+    setupDating((profile) => {
+      setupContract(() => briefing(STAGES[0].id), profile);
+      show('contract');
+    });
+    show('dating');
   }
   else if (go === 'back') show(state.game && !state.game.over ? 'pause' : state.prev === 'pause' ? 'pause' : 'title');
   else show(go);
