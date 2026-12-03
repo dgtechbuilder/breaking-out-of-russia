@@ -42,6 +42,7 @@ export class HUD {
         <div class="vrow hp"><span class="slash"></span><span class="vicon">${ICONS.health}</span><b class="hpv">100</b><small>/ 100</small><div class="vbar"><div></div></div></div>
         <div class="vrow ar"><span class="slash"></span><span class="vicon">${ICONS.armor}</span><b class="arv">0</b><small>/ 100</small></div>
         <div class="vtime"></div>
+        <div class="vwound"></div>
       </div>
       <div class="ammo">
         <div class="wname"></div>
@@ -64,7 +65,7 @@ export class HUD {
     this.q = {
       mm: q('.minimap canvas'), objT: q('.obj-title'), objS: q('.obj-sub'), reinf: q('.reinf'), squad: q('.squad'),
       momFill: q('.mom-fill'), mom: q('.momentum'), callins: [...el.querySelectorAll('.callin')],
-      hpv: q('.hpv'), hpbar: q('.vbar div'), arv: q('.arv'), arRow: q('.vrow.ar'), vtime: q('.vtime'), vlabel: q('.vlabel'),
+      hpv: q('.hpv'), hpbar: q('.vbar div'), arv: q('.arv'), arRow: q('.vrow.ar'), vtime: q('.vtime'), vwound: q('.vwound'), vlabel: q('.vlabel'),
       wname: q('.wname'), gun: q('.gunsvg path'), mag: q('.mag'), res: q('.res'), pips: q('.pips'),
       mol: q('.g-mol b'), fl: q('.g-fl b'), gMol: q('.g-mol'), gFl: q('.g-fl'),
       cross: q('.cross'), reticle: q('.reticle'), hit: q('.hitmark'), prompt: q('.prompt'), ptext: q('.ptext'), pbar: q('.pbar div'),
@@ -138,6 +139,8 @@ export class HUD {
     this.set('arop', Q.arRow, 'opacity', p.armor > 0 ? '1' : '0.45');
     this.set('vlabel', Q.vlabel, 'text', g.stage.label ? g.stage.label(g) : g.stage.name.toUpperCase());
     this.set('vtime', Q.vtime, 'text', fmtTime(g.time));
+    const lw = p.legWounds;
+    this.set('vwound', Q.vwound, 'text', lw ? `LEG WOUND${lw > 1 ? ' ×' + lw : ''} · ${lw >= 2 ? 'CAN\'T SPRINT' : 'LIMPING'}` : '');
 
     // Ammo
     const icon = w.def.icon || 'rifle';
@@ -242,7 +245,7 @@ export class HUD {
       if (s === p || s.dead) continue;
       list.push({ pos: s.pos, cls: s.downed ? 'down' : 'mate', label: s.downed ? `${s.name} ✚` : s.name, y: s.downed ? 1.0 : 2.25, color: s.color, dist: s.downed });
     }
-    for (const m of g.worldMarkers) list.push(m);
+    for (const m of g.worldMarkers) if (!m.hidden) list.push(m);
     while (this.markerEls.length < list.length) {
       const d = document.createElement('div');
       d.className = 'wm';
