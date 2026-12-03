@@ -164,6 +164,17 @@ kbd { font-family: var(--cond); font-weight: 800; background: #f3efe8; color: #1
 .workbench li.on em { color: #8dff9a; opacity: 1; }
 .wb-help { font-size: .75em; opacity: .65; margin-top: 10px; }
 
+/* Bank hack alerts (phone-style notification, shared across split-screen) */
+.bank-alerts { position: absolute; left: 50%; top: 118px; transform: translateX(-50%); width: min(340px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 8px; z-index: 6; }
+.bank-alert { background: rgba(18,20,24,.92); border: 1px solid rgba(255,59,42,.55); border-left: 4px solid var(--red); border-radius: 12px; padding: 9px 13px 10px; box-shadow: 0 6px 24px rgba(0,0,0,.55); text-shadow: none; animation: bankin .35s cubic-bezier(.2,.9,.3,1.2), fadeout .6s 6.8s forwards; }
+.ba-head { display: flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 700; letter-spacing: .08em; opacity: .75; }
+.ba-icon { width: 18px; height: 18px; border-radius: 5px; background: var(--red); color: #fff; display: grid; place-items: center; font-size: 12px; font-weight: 800; }
+.ba-now { margin-left: auto; font-weight: 600; letter-spacing: 0; }
+.ba-title { font-size: 17px; font-weight: 800; color: #ffb0a5; margin-top: 4px; }
+.ba-line { font-size: 14px; font-weight: 600; opacity: .85; }
+.ba-amt { font-family: var(--marker); font-size: 26px; color: var(--red); line-height: 1.15; margin-top: 2px; }
+.ba-bal { font-size: 13px; font-weight: 600; opacity: .7; }
+@keyframes bankin { from { transform: translateY(-30px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
 @keyframes pulse { from { opacity: 1; } to { opacity: .45; } }
 @keyframes popin { from { transform: scale(1.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 @keyframes chainin { from { transform: scale(2.2) rotate(-4deg); opacity: 0; } to { transform: scale(1) rotate(-2deg); opacity: 1; } }
