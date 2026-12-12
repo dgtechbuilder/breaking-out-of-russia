@@ -53,6 +53,7 @@ const escHtml = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<':
 const OFFICER = {
   start: ['«Подпишите здесь.»', 'He taps the last line of the last page. Fourteen pages, every word in Russian.'],
   ask: ['«Перевода нет.»', 'No translation. "Marriage papers," he says in English, and the other one laughs. "Sign."'],
+  askWork: ['«Перевода нет.»', 'No translation. "Work permit," he says in English, and the other one laughs. "Factory. Sign."'],
   refuse: ['«Нет подписи — нет паспорта.»', 'He holds up your passport, then drops it into his drawer and locks it. No signature, no passport. No ticket home.'],
   both: ['«Подписывай.»', 'The soldier at the door shifts his rifle. There is only one way out of this room.'],
   ready: ['«Хорошо. Хорошо.»', 'He is already reaching for the stamp.'],
@@ -259,7 +260,7 @@ export function setupContract(onDone, profile = {}) {
   $('ctAsk').addEventListener('click', () => {
     asked = true;
     $('ctAsk').classList.add('ct-no');
-    say(refuseLine() || OFFICER.ask);
+    say(refuseLine() || (profile.path === 'factory' ? OFFICER.askWork : OFFICER.ask));
     pad.focus({ preventScroll: true });
   });
   $('ctRefuse').addEventListener('click', () => {

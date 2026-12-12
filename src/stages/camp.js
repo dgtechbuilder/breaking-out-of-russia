@@ -13,9 +13,12 @@ export const camp = {
   name: 'Camp Lockdown',
   subtitle: 'Staging Camp "Rassvet" · Occupied Ukraine · 02:40',
   intro: [
-    'They promised a factory job in Kazakhstan. Good wages, a dormitory, papers in two weeks.',
+    {
+      factory: 'They promised a factory job in Kazakhstan. Good wages, a dormitory, papers in two weeks.',
+      dating: 'She promised flowers at arrivals and a wedding in the spring. The men who met you promised a job and papers in two weeks.',
+    },
     'Instead the bus kept driving west. Your passport went into an officer\'s drawer. You were handed a uniform and told you would ship to the front at dawn.',
-    'Tonight the guards are drunk and the armory door is open. Emeka, Kofi, Tendai, Moussa — four strangers who have become brothers.',
+    'Tonight the guards are drunk and the armory door is open. {hero}, Kofi, Tendai, Moussa — four strangers who have become brothers.',
     'Take the guards quietly if you can. Arm up. Open the main gate. Do not leave anyone behind.',
   ],
   env: {

@@ -158,7 +158,7 @@ export const border = {
     waveFlag(w, flagW);
     this.friendlies = [];
     for (const x of [-10, -6, 7, 12]) {
-      const m = makeHumanoid({ skin: pick([0xe0bfa3, 0xc9a184, 0xd9b49a]), top: 0x56613d, pants: 0x4a5236, hat: 'helmet', hatColor: 0x56613d, vest: 0x3f4a2e, face: 'smile' });
+      const m = makeHumanoid({ skin: pick([0xe0bfa3, 0xc9a184, 0xd9b49a]), top: 0x56613d, pants: 0x4a5236, hat: 'helmet', hatColor: 0x56613d, vest: 0x3f4a2e, face: 'smile', sleeves: 'long' });
       m.position.set(x, 0, -417.5);
       S.add(m);
       this.friendlies.push(m);
