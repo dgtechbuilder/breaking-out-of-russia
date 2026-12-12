@@ -1,6 +1,7 @@
 // Procedural low-poly models built from primitives.
 import * as THREE from 'three';
 import { boxGeo, bakeGeometry } from './world.js';
+import { settings } from './input.js';
 
 const matCache = new Map();
 /**
@@ -205,158 +206,291 @@ export const PALETTE = {
   skinLight: [0xd9b49a, 0xc9a184, 0xe0bfa3, 0xb88e70],
 };
 
-// Hip height of the blocky character (legs below, torso above).
-export const HIP = 0.76;
+// Hip height of the character (legs below, torso above).
+export const HIP = 0.74;
 
-const faceCache = {};
-/** Painted face decal (shared texture): 'smile' for the squad, 'stern' for soldiers. */
-function faceMat(kind) {
-  if (faceCache[kind]) return faceCache[kind];
-  const c = document.createElement('canvas'); c.width = c.height = 64;
-  const x = c.getContext('2d');
-  x.lineCap = 'round'; x.lineJoin = 'round';
-  // Cartoon eyes: white with a dark outline and pupil, so they read on every skin tone.
-  for (const ex of [21, 43]) {
-    x.fillStyle = '#f4f1ea'; x.strokeStyle = '#111'; x.lineWidth = 2.2;
-    x.beginPath(); x.ellipse(ex, 26, 6, 7.5, 0, 0, Math.PI * 2); x.fill(); x.stroke();
-    x.fillStyle = '#111';
-    x.beginPath(); x.ellipse(ex + (kind === 'smile' ? 0.5 : 0), 27.5, 3, 4.2, 0, 0, Math.PI * 2); x.fill();
-  }
-  x.strokeStyle = '#111';
-  if (kind === 'smile') {
-    // Toothy grin
-    x.fillStyle = '#f4f1ea'; x.lineWidth = 2.4;
-    x.beginPath(); x.moveTo(20, 40); x.quadraticCurveTo(32, 56, 44, 40); x.closePath(); x.fill(); x.stroke();
-  } else {
-    // Angled brows and a hard, flat mouth.
-    x.lineWidth = 4;
-    x.beginPath(); x.moveTo(13, 14); x.lineTo(28, 19); x.moveTo(51, 14); x.lineTo(36, 19); x.stroke();
-    x.fillStyle = '#f4f1ea'; x.lineWidth = 2.4;
-    x.beginPath(); x.rect(23, 43, 18, 5); x.fill(); x.stroke();
-  }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
-  const m = new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.35, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2 });
-  faceCache[kind] = m;
+// ---- Shared, cached geometry for the rounded "toy figure" characters.
+const geoCache = new Map();
+// Lighter meshes in low-quality (mobile) mode: about half the triangles per character.
+const lo = () => settings.lowQuality;
+const cachedGeo = (key, make) => { const k = (lo() ? 'L' : 'H') + key; return geoCache.get(k) || geoCache.set(k, make()).get(k); };
+const SPH = () => cachedGeo('sph', () => (lo() ? new THREE.SphereGeometry(1, 10, 7) : new THREE.SphereGeometry(1, 14, 10)));
+const SPH_LO = () => cachedGeo('sphlo', () => new THREE.SphereGeometry(1, lo() ? 6 : 8, lo() ? 4 : 6));
+/** Top cap of a unit sphere, from the pole down to `theta` radians (hair, hats, helmets). */
+const CAP = (theta) => cachedGeo('cap' + theta, () => new THREE.SphereGeometry(1, lo() ? 10 : 16, lo() ? 5 : 8, 0, Math.PI * 2, 0, theta));
+const CAPS = (r, len, seg = 10) => cachedGeo(`capsule${r}|${len}|${seg}`, () => new THREE.CapsuleGeometry(r, len, lo() ? 2 : 4, lo() ? Math.max(5, seg - 3) : seg));
+const CYL = (rt, rb, h, seg = 14, open = false, a0 = 0, al = Math.PI * 2) => cachedGeo(`cyl${rt}|${rb}|${h}|${seg}|${open}|${a0}|${al}`, () => new THREE.CylinderGeometry(rt, rb, h, lo() ? Math.max(5, seg >> 1) : seg, 1, open, a0, al));
+const TOR = (r, t, arc = Math.PI * 2, seg = 16) => cachedGeo(`tor${r}|${t}|${arc}|${seg}`, () => new THREE.TorusGeometry(r, t, lo() ? 4 : 6, lo() ? Math.max(6, seg >> 1) : seg, arc));
+
+/** Add a mesh of `geo` to `parent`, positioned/scaled/rotated. Returns the mesh. */
+function part(parent, geo, material, x = 0, y = 0, z = 0, sx = 1, sy = sx, sz = sx, rx = 0, ry = 0, rz = 0) {
+  const m = new THREE.Mesh(geo, material);
+  m.position.set(x, y, z);
+  m.scale.set(sx, sy, sz);
+  m.rotation.set(rx, ry, rz);
+  parent.add(m);
   return m;
 }
-let faceGeo = null;
+const ball = (parent, material, x, y, z, rx, ry = rx, rz = rx, lo = false) => part(parent, lo ? SPH_LO() : SPH(), material, x, y, z, rx, ry, rz);
 
+// One vertex-coloured material for every character, with a soft rim light so the rounded
+// figures pop against the snow, mud and night skies.
 let charMat = null;
+function characterMaterial() {
+  if (charMat) return charMat;
+  charMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.02 });
+  charMat.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
+      {
+        float rimF = 1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
+        rimF = pow(rimF, 2.6);
+        outgoingLight += diffuseColor.rgb * rimF * 0.6 + vec3(rimF * 0.06);
+      }
+      #include <opaque_fragment>`);
+  };
+  return charMat;
+}
+
 const _bc = new THREE.Color();
 const partCache = new Map();
-function bakePart(part, skip, key) {
-  const meshes = part.children.filter((o) => o.isMesh && o !== skip);
-  if (meshes.length === 0) return;
-  charMat ||= addEdges(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0.05 }), 1);
-  for (const m of meshes) part.remove(m);
-  const cached = partCache.get(key);
-  if (cached) { part.add(new THREE.Mesh(cached, charMat)); return; }
-  const list = meshes.map((m) => {
-    m.updateMatrix();
-    const c = _bc.copy(m.material.color);
-    if (m.material.emissiveIntensity && m.material.emissive.getHex()) c.multiplyScalar(1.35);
-    return [m.geometry, m.matrix.clone(), c.clone()];
-  });
-  const geo = bakeGeometry(list);
-  geo.parameters = { shared: true }; // keep Game.dispose() from freeing a shared geometry
-  partCache.set(key, geo);
-  part.add(new THREE.Mesh(geo, charMat));
+/** Collapse a limb's meshes into one vertex-coloured mesh (one draw call per limb). */
+function bakePart(group, key) {
+  const meshes = group.children.filter((o) => o.isMesh);
+  if (meshes.length === 0) return null;
+  for (const m of meshes) group.remove(m);
+  let geo = partCache.get(key);
+  if (!geo) {
+    const list = meshes.map((m) => {
+      m.updateMatrix();
+      const c = _bc.copy(m.material.color);
+      if (m.material.emissiveIntensity && m.material.emissive.getHex()) c.multiplyScalar(1.35);
+      return [m.geometry, m.matrix.clone(), c.clone()];
+    });
+    geo = bakeGeometry(list);
+    geo.parameters = { shared: true }; // keep Game.dispose() from freeing a shared geometry
+    partCache.set(key, geo);
+  }
+  const mesh = new THREE.Mesh(geo, characterMaterial());
+  group.add(mesh);
+  return mesh;
+}
+
+// Plain colour holders for baking (only .color is read).
+const colCache = new Map();
+const C3 = (hex) => colCache.get(hex) || colCache.set(hex, new THREE.MeshBasicMaterial({ color: hex })).get(hex);
+const shade = (hex, k) => { const c = new THREE.Color(hex); c.multiplyScalar(k); return c.getHex(); };
+
+/** Hair / hat / headgear, built around the head centre (0, 0.2, 0). */
+function buildHeadgear(head, o, skinHex) {
+  const hair = C3(o.hairColor ?? 0x17110d);
+  const hc = (d) => C3(o.hatColor ?? d);
+  const HY = 0.2;
+  switch (o.hat) {
+    case 'fade': case 'short': case 'braids': {
+      part(head, CAP(o.hat === 'fade' ? 1.0 : 1.15), hair, 0, HY + 0.005, 0.005, 0.256, 0.252, 0.248, 0.3);
+      if (o.hat === 'braids') for (let i = 0; i < 6; i++) part(head, CAPS(0.026, 0.2, 6), hair, -0.16 + i * 0.064, HY - 0.02, 0.2 + Math.sin(i * 1.3) * 0.01, 1, 1, 1, 0.35, 0, 0);
+      if (o.hat === 'fade') part(head, CYL(0.19, 0.22, 0.09, 14), hair, 0, HY + 0.24, 0.02, 1, 1, 0.95); // little flat-top
+      break;
+    }
+    case 'locs': {
+      part(head, CAP(1.2), hair, 0, HY + 0.01, 0.01, 0.262, 0.258, 0.255, 0.3);
+      for (let i = 0; i < 9; i++) {
+        const a = -2.0 + i * 0.5; // around the back and sides
+        part(head, CAPS(0.032, 0.22, 6), hair, Math.sin(a) * 0.235, HY - 0.08, Math.cos(a) * 0.22, 1, 1, 1, Math.cos(a) * 0.25, 0, -Math.sin(a) * 0.25);
+      }
+      break;
+    }
+    case 'afro': {
+      part(head, CAP(1.62), hair, 0, HY + 0.07, 0.035, 0.34, 0.33, 0.33, 0.5);
+      break;
+    }
+    case 'mohawk': {
+      part(head, CAP(1.0), C3(shade(o.hairColor ?? 0x17110d, 1.5)), 0, HY, 0.005, 0.25, 0.245, 0.243, 0.3);
+      for (let i = 0; i < 5; i++) part(head, CYL(0.0, 0.05, 0.16, 6), hc(0xff3a6a), 0, HY + 0.29 - Math.abs(i - 2) * 0.02, -0.14 + i * 0.07, 1, 1, 0.5, -0.4 + i * 0.2);
+      break;
+    }
+    case 'bald': {
+      ball(head, C3(shade(skinHex, 1.25)), -0.07, HY + 0.17, -0.1, 0.05, 0.03, 0.04, true); // shine
+      break;
+    }
+    case 'beanie': {
+      const c = hc(0x222222);
+      part(head, CAP(1.3), c, 0, HY + 0.01, 0.005, 0.27, 0.29, 0.262, 0.15);
+      part(head, TOR(0.25, 0.04, Math.PI * 2, 20), C3(shade(o.hatColor ?? 0x222222, 0.8)), 0, HY + 0.1, 0.01, 1.04, 1.0, 1.0, Math.PI / 2 + 0.15);
+      ball(head, C3(o.pom ?? 0xf2efe6), 0, HY + 0.31, 0.03, 0.07, 0.07, 0.07, true); // pom-pom
+      break;
+    }
+    case 'cap': case 'capBack': {
+      const c = hc(0x333333);
+      part(head, CAP(1.05), c, 0, HY + 0.01, 0, 0.262, 0.262, 0.255, 0.1);
+      const back = o.hat === 'capBack';
+      part(head, CYL(0.19, 0.19, 0.022, 14, false, 0, Math.PI), c, 0, HY + 0.1, back ? 0.18 : -0.18, 1, 1, 1.1, back ? -0.12 : 0.12, back ? 0 : Math.PI, 0);
+      ball(head, C3(shade(o.hatColor ?? 0x333333, 0.7)), 0, HY + 0.262, 0, 0.03, 0.02, 0.03, true);
+      break;
+    }
+    case 'peaked': { // officer's peaked cap
+      const c = hc(0x3b4a3a);
+      part(head, CYL(0.3, 0.24, 0.1, 18), c, 0, HY + 0.24, 0.01, 1, 1, 0.95, -0.08);
+      part(head, CYL(0.25, 0.25, 0.08, 18), C3(0xb0242a), 0, HY + 0.17, 0.01, 1, 1, 0.95);
+      part(head, CYL(0.17, 0.17, 0.02, 14, false, 0, Math.PI), C3(0x15140f), 0, HY + 0.13, -0.2, 1, 1, 0.9, 0.25, Math.PI, 0);
+      ball(head, C3(0xe0b43a), 0, HY + 0.21, -0.245, 0.03, 0.03, 0.015, true); // badge
+      break;
+    }
+    case 'helmet': {
+      const c = hc(0x4b5340);
+      part(head, CAP(1.5), c, 0, HY + 0.02, 0.01, 0.3, 0.29, 0.3, 0.05);
+      part(head, TOR(0.3, 0.025, Math.PI * 2, 22), C3(shade(o.hatColor ?? 0x4b5340, 0.75)), 0, HY + 0.04, 0.01, 1, 1, 1, Math.PI / 2 + 0.05);
+      if (o.goggles !== false) {
+        part(head, TOR(0.27, 0.018, Math.PI * 2, 20), C3(0x1c1c1c), 0, HY + 0.17, 0.0, 1, 1, 1.02, Math.PI / 2 - 0.25);
+        for (const x of [-0.08, 0.08]) part(head, CYL(0.06, 0.06, 0.04, 12), C3(0x9ad8ff), x, HY + 0.205, -0.25, 1, 1, 1, Math.PI / 2 - 0.5);
+      }
+      break;
+    }
+    case 'ushanka': {
+      const c = hc(0x5a5040), fur = C3(shade(o.hatColor ?? 0x5a5040, 1.35));
+      part(head, CAP(1.25), c, 0, HY + 0.03, 0.01, 0.29, 0.3, 0.28, 0.1);
+      part(head, TOR(0.27, 0.06, Math.PI * 2, 18), fur, 0, HY + 0.12, 0.01, 1, 1, 0.98, Math.PI / 2 + 0.1);
+      for (const x of [-1, 1]) ball(head, fur, x * 0.25, HY - 0.06, 0.03, 0.06, 0.14, 0.12, true); // ear flaps
+      ball(head, C3(0xc9a43a), 0, HY + 0.15, -0.3, 0.03, 0.035, 0.015, true); // star badge
+      break;
+    }
+    case 'ghillie': {
+      const a = C3(0xdfe3e0), b = C3(0xc5ccc6);
+      part(head, CAP(1.4), a, 0, HY + 0.04, 0.02, 0.32, 0.3, 0.31, 0.2);
+      for (let i = 0; i < 9; i++) {
+        const t = i * 0.7;
+        ball(head, i % 2 ? a : b, Math.sin(t) * 0.24, HY + 0.15 + Math.cos(t * 1.7) * 0.06, Math.cos(t) * 0.22 + 0.04, 0.09, 0.07, 0.09, true);
+      }
+      break;
+    }
+    case 'balaclava': {
+      // Knit mask over the whole head, cut out around the eyes.
+      part(head, SPH(), hc(0x23262a), 0, HY + 0.005, 0.004, 0.252, 0.248, 0.242);
+      part(head, SPH_LO(), C3(skinHex), 0, HY + 0.02, -0.2, 0.17, 0.065, 0.06);
+      break;
+    }
+    default: break;
+  }
 }
 
 /**
- * Build a blocky, outlined character (classic block-avatar proportions: square head, 2:2:1
- * torso, straight block limbs). Faces -Z. Feet at y=0. Parts exposed for animation.
- * opts: {skin, top, pants, hat:'helmet'|'ushanka'|'cap'|'beanie'|'braids'|'ghillie'|null, hatColor, band, vest, face}
+ * Build a rounded, cartoony 3D character: big head with 3D eyes that blink, pill-shaped torso,
+ * capsule limbs, mitten hands and chunky boots, plus a hairstyle or hat and accessories that make
+ * each one recognisable. Faces -Z, feet at y=0. Parts exposed for animation.
+ * opts: {skin, top, pants, hat, hatColor, hairColor, band, band2, vest, hood, face:'smile'|'stern',
+ *        sleeves:'short'|'long', glasses:'round'|'shades', beard:'beard'|'goatee'|'mustache',
+ *        chain, earring, backpack, shoes, pom}
  */
 export function makeHumanoid(opts) {
+  const o = { sleeves: opts.face === 'smile' ? 'short' : 'long', ...opts };
   const root = new THREE.Group();
-  const body = new THREE.Group(); // tilts when downed
+  const body = new THREE.Group(); // tilts when downed, bobs when walking
   root.add(body);
-  const E = { edge: 1 };
-  const skin = mat(opts.skin, E);
-  const top = mat(opts.top, E);
-  const pants = mat(opts.pants, E);
-  const boots = mat(0x1d1b19, E);
-  const parts = {};
+  const skin = C3(o.skin), top = C3(o.top), pants = C3(o.pants);
+  const skinDk = C3(shade(o.skin, 0.82));
+  const boots = C3(o.shoes ?? 0x1d1b19);
 
+  // ---- legs
   const hips = new THREE.Group(); hips.position.y = HIP; body.add(hips);
-  const legL = new THREE.Group(); legL.position.set(-0.152, 0, 0); hips.add(legL);
-  const legR = new THREE.Group(); legR.position.set(0.152, 0, 0); hips.add(legR);
+  const legL = new THREE.Group(); legL.position.set(-0.13, 0, 0); hips.add(legL);
+  const legR = new THREE.Group(); legR.position.set(0.13, 0, 0); hips.add(legR);
   for (const leg of [legL, legR]) {
-    box(0.29, 0.62, 0.3, pants, 0, -0.31, 0, leg);
-    box(0.3, 0.15, 0.33, boots, 0, -0.685, -0.015, leg);
+    part(leg, CAPS(0.115, 0.4), pants, 0, -0.31, 0);
+    ball(leg, boots, 0, -0.67, -0.045, 0.135, 0.085, 0.2);
+    part(leg, CYL(0.125, 0.13, 0.05, 12), C3(shade(o.shoes ?? 0x1d1b19, 2.2)), 0, -0.6, -0.01); // boot cuff
   }
 
+  // ---- torso
   const torso = new THREE.Group(); torso.position.y = HIP; body.add(torso);
-  box(0.62, 0.68, 0.31, top, 0, 0.34, 0, torso);
-  box(0.635, 0.07, 0.325, mat(0x2a221c, E), 0, 0.05, 0, torso); // belt
-  if (opts.vest) {
-    box(0.645, 0.42, 0.35, mat(opts.vest, E), 0, 0.4, 0, torso);
-    box(0.16, 0.12, 0.06, mat(opts.vest, E), -0.15, 0.27, -0.2, torso); // mag pouches
-    box(0.16, 0.12, 0.06, mat(opts.vest, E), 0.15, 0.27, -0.2, torso);
+  ball(torso, pants, 0, 0.04, 0, 0.23, 0.14, 0.16);
+  part(torso, CAPS(0.25, 0.26, 14), top, 0, 0.37, 0, 1.12, 1, 0.68);
+  part(torso, CYL(0.272, 0.272, 0.06, 18), C3(0x2a221c), 0, 0.1, 0, 1.03, 1, 0.7); // belt
+  ball(torso, C3(0xc9b25a), 0, 0.1, -0.19, 0.035, 0.03, 0.02, true); // buckle
+  if (o.vest) {
+    const v = C3(o.vest);
+    part(torso, CAPS(0.26, 0.14, 14), v, 0, 0.42, 0, 1.12, 1, 0.74);
+    for (const x of [-0.12, 0, 0.12]) part(torso, SPH_LO(), C3(shade(o.vest, 0.85)), x, 0.32, -0.19, 0.06, 0.07, 0.04); // mag pouches
   }
-  if (opts.hood) box(0.42, 0.14, 0.16, top, 0, 0.7, 0.13, torso);
-  const headG = new THREE.Group(); headG.position.y = 0.69; torso.add(headG);
-  box(0.38, 0.37, 0.36, skin, 0, 0.185, 0, headG);
-  if (!faceGeo) faceGeo = new THREE.PlaneGeometry(0.3, 0.3);
-  const face = new THREE.Mesh(faceGeo, faceMat(opts.face || 'stern'));
-  face.position.set(0, 0.185, -0.1815); face.rotation.y = Math.PI;
-  headG.add(face);
-  const hc = (d) => mat(opts.hatColor ?? d, E);
-  if (opts.hat === 'helmet') {
-    box(0.44, 0.17, 0.43, hc(0x4b5340), 0, 0.42, 0.005, headG);
-    box(0.48, 0.05, 0.47, hc(0x4b5340), 0, 0.345, 0.005, headG);
-    box(0.24, 0.035, 0.02, mat(0x2b2f25, E), 0, 0.44, -0.222, headG); // strap band
-  } else if (opts.hat === 'ushanka') {
-    box(0.44, 0.19, 0.42, hc(0x5a5040), 0, 0.44, 0.01, headG);
-    box(0.07, 0.22, 0.28, hc(0x5a5040), -0.215, 0.25, 0.03, headG);
-    box(0.07, 0.22, 0.28, hc(0x5a5040), 0.215, 0.25, 0.03, headG);
-    box(0.4, 0.07, 0.05, hc(0x5a5040), 0, 0.37, -0.205, headG); // front fold
-  } else if (opts.hat === 'cap') {
-    box(0.41, 0.11, 0.39, hc(0x333333), 0, 0.42, 0.01, headG);
-    box(0.34, 0.03, 0.17, hc(0x333333), 0, 0.38, -0.26, headG);
-  } else if (opts.hat === 'beanie') {
-    box(0.41, 0.16, 0.39, hc(0x222222), 0, 0.43, 0.01, headG);
-    box(0.42, 0.06, 0.4, hc(0x222222), 0, 0.37, 0.01, headG);
-  } else if (opts.hat === 'braids') {
-    const hair = mat(0x15100c, E);
-    box(0.4, 0.09, 0.38, hair, 0, 0.41, 0.01, headG);
-    box(0.4, 0.3, 0.08, hair, 0, 0.26, 0.205, headG);
-    for (let i = 0; i < 5; i++) box(0.055, 0.26, 0.055, hair, -0.15 + i * 0.075, 0.08, 0.235, headG);
-  } else if (opts.hat === 'ghillie') {
-    box(0.5, 0.25, 0.48, mat(0xdfe3e0, E), 0, 0.39, 0.03, headG);
-    box(0.44, 0.1, 0.05, mat(0xc9cdc9, E), 0, 0.33, -0.235, headG);
+  if (o.hood) part(torso, TOR(0.17, 0.06, Math.PI * 2, 14), top, 0, 0.7, 0.06, 1.1, 1, 0.9, Math.PI / 2);
+  if (o.backpack) {
+    const bp = C3(o.backpack);
+    part(torso, CAPS(0.16, 0.18, 10), bp, 0, 0.38, 0.22, 1.2, 1, 0.7);
+    for (const x of [-0.14, 0.14]) part(torso, CAPS(0.025, 0.4, 5), C3(shade(o.backpack, 0.7)), x, 0.42, -0.02, 1, 1, 1, 0, 0, 0);
+  }
+  if (o.band) {
+    // Scarf: a chunky knitted ring with a loose tail.
+    const b = C3(o.band);
+    part(torso, TOR(0.17, 0.065, Math.PI * 2, 16), b, 0, 0.68, -0.01, 1.1, 1, 1, Math.PI / 2 + 0.2);
+    part(torso, CAPS(0.05, 0.16, 6), b, 0.1, 0.55, -0.17, 1.2, 1, 0.5, 0.15, 0, 0.2);
+  }
+  if (o.chain) part(torso, TOR(0.15, 0.014, Math.PI * 2, 18), C3(0xf0c23a), 0, 0.62, -0.06, 1, 1.5, 1, Math.PI / 2 + 0.6);
+
+  // ---- head
+  const headG = new THREE.Group(); headG.position.y = 0.72; torso.add(headG);
+  part(headG, CYL(0.075, 0.085, 0.12, 10), skinDk, 0, 0.02, 0);
+  ball(headG, skin, 0, 0.2, 0, 0.245, 0.238, 0.232);
+  for (const x of [-1, 1]) ball(headG, skin, x * 0.24, 0.19, 0.01, 0.045, 0.06, 0.035, true); // ears
+  ball(headG, skinDk, 0, 0.15, -0.232, 0.04, 0.034, 0.032, true); // nose
+  const stern = o.face !== 'smile';
+  if (stern) {
+    part(headG, TOR(0.05, 0.013, Math.PI, 10), C3(0x2a120c), 0, 0.075, -0.222, 1, 0.7, 1, 0, 0, 0); // frown
+    for (const x of [-1, 1]) part(headG, CAPS(0.016, 0.07, 5), C3(o.hairColor ?? 0x17110d), x * 0.085, 0.31, -0.215, 1, 1, 1, 0.2, 0, x * 1.25); // angry brows
   } else {
-    box(0.39, 0.05, 0.37, mat(0x15100c, E), 0, 0.395, 0.005, headG); // close-cropped hair
+    part(headG, TOR(0.06, 0.016, Math.PI, 12), C3(0x2a120c), 0, 0.105, -0.222, 1, 1, 1, Math.PI, 0, 0); // grin
+    ball(headG, C3(0xf4f1ea), 0, 0.085, -0.222, 0.045, 0.018, 0.012, true); // teeth
+    for (const x of [-1, 1]) ball(headG, C3(0xd8665a), x * 0.135, 0.13, -0.19, 0.035, 0.022, 0.015, true); // cheeks
+    for (const x of [-1, 1]) part(headG, CAPS(0.014, 0.06, 5), C3(o.hairColor ?? 0x17110d), x * 0.085, 0.32, -0.215, 1, 1, 1, 0.2, 0, Math.PI / 2 - x * 0.15);
   }
-  if (opts.band) {
-    box(0.66, 0.09, 0.345, mat(opts.band, { emissive: opts.band, ei: 0.25, edge: 1 }), 0, 0.63, 0, torso); // scarf/collar
+  if (o.beard === 'beard') part(headG, CAP(1.1), C3(o.hairColor ?? 0x17110d), 0, 0.17, 0.0, 0.25, 0.2, 0.245, Math.PI - 0.35);
+  if (o.beard === 'goatee') ball(headG, C3(o.hairColor ?? 0x17110d), 0, 0.04, -0.2, 0.05, 0.045, 0.03, true);
+  if (o.beard === 'mustache' || o.beard === 'beard') for (const x of [-1, 1]) part(headG, CAPS(0.022, 0.07, 6), C3(o.hairColor ?? 0x2a1d14), x * 0.045, 0.125, -0.232, 1, 1, 1, 0, 0, x * 1.2);
+  if (o.earring) ball(headG, C3(0xf0c23a), -0.255, 0.13, 0.0, 0.016, 0.016, 0.016, true);
+  buildHeadgear(headG, o, o.skin);
+  if (o.glasses === 'round') {
+    for (const x of [-1, 1]) part(headG, TOR(0.052, 0.009, Math.PI * 2, 14), C3(0x1b1b1b), x * 0.085, 0.215, -0.245);
+    part(headG, CYL(0.007, 0.007, 0.065, 5), C3(0x1b1b1b), 0, 0.225, -0.25, 1, 1, 1, 0, 0, Math.PI / 2);
   }
 
-  const armL = new THREE.Group(); armL.position.set(-0.455, 0.62, 0); torso.add(armL);
-  const armR = new THREE.Group(); armR.position.set(0.455, 0.62, 0); torso.add(armR);
-  box(0.28, 0.36, 0.29, top, 0, -0.12, 0, armL);
-  box(0.28, 0.36, 0.29, top, 0, -0.12, 0, armR);
+  // Eyes in their own small mesh so they can blink.
+  const eyes = new THREE.Group(); eyes.position.set(0, 0.215, -0.2); headG.add(eyes);
+  if (o.glasses === 'shades') {
+    for (const x of [-1, 1]) ball(eyes, C3(0x111418), x * 0.085, 0, -0.03, 0.075, 0.05, 0.03);
+    part(eyes, CYL(0.008, 0.008, 0.1, 5), C3(0x111418), 0, 0.01, -0.045, 1, 1, 1, 0, 0, Math.PI / 2);
+  } else {
+    for (const x of [-1, 1]) {
+      ball(eyes, C3(0xf6f3ec), x * 0.085, 0, -0.008, 0.06, stern ? 0.06 : 0.075, 0.035);
+      ball(eyes, C3(0x15110f), x * 0.085 + x * -0.006, -0.005, -0.036, 0.032, 0.042, 0.016);
+      ball(eyes, C3(0xffffff), x * 0.085 + 0.012, 0.016, -0.05, 0.011, 0.011, 0.006, true); // sparkle
+    }
+  }
+
+  // ---- arms (shoulder ball, upper arm, forearm, mitten hand)
+  const armL = new THREE.Group(); armL.position.set(-0.36, 0.62, 0); torso.add(armL);
+  const armR = new THREE.Group(); armR.position.set(0.36, 0.62, 0); torso.add(armR);
   const foreL = new THREE.Group(); foreL.position.y = -0.3; armL.add(foreL);
   const foreR = new THREE.Group(); foreR.position.y = -0.3; armR.add(foreR);
-  box(0.27, 0.24, 0.28, top, 0, -0.12, 0, foreL);
-  box(0.27, 0.24, 0.28, top, 0, -0.12, 0, foreR);
-  box(0.25, 0.13, 0.26, skin, 0, -0.3, 0, foreL);
-  box(0.25, 0.13, 0.26, skin, 0, -0.3, 0, foreR);
-  if (opts.band2) box(0.3, 0.075, 0.31, mat(opts.band2, { emissive: opts.band2, ei: 0.4, edge: 1 }), 0, -0.14, 0, armL);
+  const sleeve = o.sleeves === 'short' ? skin : top;
+  for (const [arm, fore] of [[armL, foreL], [armR, foreR]]) {
+    ball(arm, top, 0, -0.02, 0, 0.12, 0.12, 0.12);
+    part(arm, CAPS(0.088, 0.17), o.sleeves === 'short' ? top : top, 0, -0.15, 0);
+    if (o.sleeves === 'short') part(arm, CAPS(0.075, 0.1), skin, 0, -0.24, 0);
+    part(fore, CAPS(0.078, 0.14), sleeve, 0, -0.1, 0);
+    ball(fore, o.gloves ? C3(o.gloves) : skin, 0, -0.245, -0.01, 0.08, 0.085, 0.075);
+  }
+  if (o.band2) part(armL, CYL(0.1, 0.1, 0.06, 12), C3(o.band2), 0, -0.13, 0);
 
   // Gun pivot at chest, held forward.
   const gunPivot = new THREE.Group(); gunPivot.position.set(0.1, 0.48, -0.3); torso.add(gunPivot);
 
-  // Collapse each limb's boxes into one vertex-coloured mesh: ~9 draw calls per character.
-  const lookKey = [opts.skin, opts.top, opts.pants, opts.hat, opts.hatColor, opts.band, opts.band2, opts.vest, opts.hood].join('|');
-  ['legL', 'legR', 'torso', 'headG', 'armL', 'armR', 'foreL', 'foreR'].forEach((n, i) => bakePart([legL, legR, torso, headG, armL, armR, foreL, foreR][i], face, lookKey + n));
+  // Bake each limb into one vertex-coloured mesh: ~10 draw calls per character.
+  const lookKey = (lo() ? 'L' : 'H') + JSON.stringify(o);
+  const named = { legL, legR, torso, headG, eyes, armL, armR, foreL, foreR };
+  for (const [n, g] of Object.entries(named)) bakePart(g, lookKey + n);
 
-  Object.assign(parts, { root, body, hips, legL, legR, torso, headG, armL, armR, foreL, foreR, gunPivot });
+  const parts = { root, body, hips, legL, legR, torso, headG, eyes, armL, armR, foreL, foreR, gunPivot };
+  parts.seed = Math.random() * 100;
   root.userData.parts = parts;
-  root.traverse((o) => { if (o.isMesh) { o.castShadow = o !== face; o.receiveShadow = false; } });
+  root.traverse((m) => { if (m.isMesh) { m.castShadow = m.parent !== eyes; m.receiveShadow = false; } });
   return root;
 }
 
@@ -365,24 +499,33 @@ export function setHeldGun(model, type, att) {
   if (p.gun) { p.gunPivot.remove(p.gun); p.gun = null; }
   if (!type) return;
   const g = makeGun(type, att || {});
-  g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  g.traverse((m) => { if (m.isMesh) m.castShadow = true; });
   p.gunPivot.add(g);
   p.gun = g;
 }
 
-/** Pose a humanoid. state: {move (0..1), t, aiming, crouch, downed, dead, deadT} */
+/** Pose a humanoid. state: {move (0..1), t, aiming, aimPitch, crouch, downed, dead, deadT, reviving, surrender, roll, wave} */
 export function animateHumanoid(model, s) {
   const p = model.userData.parts;
-  const sw = Math.sin(s.t * 9) * 0.7 * s.move;
-  p.legL.rotation.x = sw; p.legR.rotation.x = -sw;
+  const now = performance.now() / 1000 + p.seed;
+  const ph = s.t * 9;
+  const sw = Math.sin(ph) * 0.75 * s.move;
+  const bob = Math.abs(Math.sin(ph)) * 0.055 * s.move;
+  p.legL.rotation.set(sw, 0, 0); p.legR.rotation.set(-sw, 0, 0);
   p.body.rotation.set(0, 0, 0);
-  p.body.position.set(0, 0, 0);
+  p.body.position.set(0, bob, 0);
   const crouch = s.crouch ? 1 : 0;
   p.hips.position.y = HIP - crouch * 0.28;
   p.torso.position.y = HIP - crouch * 0.28;
-  if (crouch) { p.legL.rotation.x = -1.1 + sw * 0.3; p.legR.rotation.x = 0.2 - sw * 0.3; p.torso.rotation.x = -0.15; }
-  else p.torso.rotation.x = 0;
-  p.torso.rotation.y = 0;
+  // Breathing, a little swagger from side to side, and a lean into the run.
+  const breathe = Math.sin(now * 2.2) * (1 - s.move) * 0.018;
+  p.torso.scale.set(1 - breathe * 0.4, 1 + breathe, 1 - breathe * 0.4);
+  p.torso.rotation.set(-0.1 * s.move, sw * (s.aiming ? 0.06 : 0.16), Math.sin(ph) * 0.03 * s.move);
+  p.headG.rotation.set(Math.abs(Math.sin(ph)) * 0.06 * s.move + Math.sin(now * 0.7) * 0.03 * (1 - s.move), -p.torso.rotation.y * 0.8 + Math.sin(now * 0.43) * 0.18 * (1 - s.move), 0);
+  if (crouch) { p.legL.rotation.x = -1.1 + sw * 0.3; p.legR.rotation.x = 0.2 - sw * 0.3; p.torso.rotation.x = -0.18; }
+  // Blink every few seconds.
+  const blink = (now % (3.1 + (p.seed % 1.7))) < 0.12;
+  p.eyes.scale.set(1, blink ? 0.12 : 1, 1);
   if (p.gun || s.aiming) {
     // Two-hand rifle hold.
     p.armR.rotation.set(-1.25 + (s.aimPitch || 0) * 0.8, 0, 0.1);
@@ -391,8 +534,12 @@ export function animateHumanoid(model, s) {
     p.foreL.rotation.set(-0.2, 0, 0);
     p.gunPivot.rotation.x = s.aimPitch || 0;
   } else {
-    p.armL.rotation.set(-sw * 0.8, 0, 0); p.armR.rotation.set(sw * 0.8, 0, 0);
-    p.foreL.rotation.set(-0.3, 0, 0); p.foreR.rotation.set(-0.3, 0, 0);
+    p.armL.rotation.set(-sw * 0.9, 0, -0.12 - Math.sin(now * 2.2) * 0.03); p.armR.rotation.set(sw * 0.9, 0, 0.12 + Math.sin(now * 2.2) * 0.03);
+    p.foreL.rotation.set(-0.35 - s.move * 0.5, 0, 0); p.foreR.rotation.set(-0.35 - s.move * 0.5, 0, 0);
+  }
+  if (s.wave) {
+    p.armR.rotation.set(-2.6, 0, 0.35 + Math.sin(now * 9) * 0.35);
+    p.foreR.rotation.set(-0.3, 0, 0);
   }
   if (s.surrender) {
     p.armL.rotation.set(-2.9, 0, -0.25); p.armR.rotation.set(-2.9, 0, 0.25);
@@ -412,9 +559,11 @@ export function animateHumanoid(model, s) {
   if (s.downed || s.dead) {
     const k = s.dead ? Math.min(1, (s.deadT || 0) * 3) : 1;
     p.body.rotation.x = (s.dead ? -1 : 1) * Math.PI / 2 * k * 0.97;
-    p.body.position.y = 0.18 * k;
+    p.body.position.y = 0.2 * k;
     p.body.position.z = (s.dead ? 0.1 : -0.1) * k;
     p.legL.rotation.x = 0.1; p.legR.rotation.x = -0.15;
+    p.torso.rotation.set(0, 0, 0);
+    if (s.dead) p.eyes.scale.set(1, 0.12, 1);
     if (s.downed) {
       p.armL.rotation.set(-0.4 + Math.sin(s.t * 3) * 0.3, 0, -0.4);
       p.armR.rotation.set(-1.0, 0, 0.3);

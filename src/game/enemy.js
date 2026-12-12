@@ -6,12 +6,12 @@ import { rand, pick, dist2D, yawTo, chance } from '../core/util.js';
 import { audio } from '../core/audio.js';
 
 export const ENEMY_TYPES = {
-  rifleman: { hp: 100, weapon: 'ak74', pref: [10, 22], acc: 0.42, look: { top: 0x55604a, pants: 0x3c4236, hat: 'helmet', vest: 0x2f3529 }, drop: 'ak74' },
-  gunner: { hp: 140, weapon: 'rpk', pref: [14, 28], acc: 0.38, look: { top: 0x4d5544, pants: 0x363b30, hat: 'ushanka', hatColor: 0x5a4a35, vest: 0x2c3126 }, drop: 'rpk' },
-  officer: { hp: 90, weapon: 'makarov', pref: [8, 16], acc: 0.45, look: { top: 0x4f5b45, pants: 0x3a4233, hat: 'cap', hatColor: 0x3b4a3a }, drop: 'makarov', speed: 4.6 },
-  rocketeer: { hp: 100, weapon: 'rpg', pref: [20, 40], acc: 0.4, look: { top: 0x5a5a48, pants: 0x3c4236, hat: 'beanie', hatColor: 0x2f3329, vest: 0x2f3529 }, drop: 'rpg' },
-  sniper: { hp: 90, weapon: 'svd', static: true, acc: 0.55, look: { top: 0xdfe3e0, pants: 0xc9cdc9, hat: 'ghillie' }, drop: 'ak74', part: 'optic', sight: 170 },
-  mg: { hp: 160, weapon: 'pkm', static: true, acc: 0.34, look: { top: 0x4d5544, pants: 0x363b30, hat: 'helmet', vest: 0x2c3126 }, drop: 'rpk', sight: 110 },
+  rifleman: { hp: 100, weapon: 'ak74', pref: [10, 22], acc: 0.42, look: { top: 0x55604a, pants: 0x3c4236, hat: 'helmet', vest: 0x2f3529, gloves: 0x2a2a26 }, drop: 'ak74' },
+  gunner: { hp: 140, weapon: 'rpk', pref: [14, 28], acc: 0.38, look: { top: 0x4d5544, pants: 0x363b30, hat: 'ushanka', hatColor: 0x5a4a35, vest: 0x2c3126, beard: 'mustache', hairColor: 0x6b4a2a }, drop: 'rpk' },
+  officer: { hp: 90, weapon: 'makarov', pref: [8, 16], acc: 0.45, look: { top: 0x4f5b45, pants: 0x3a4233, hat: 'peaked', hatColor: 0x3b4a3a, glasses: 'shades', beard: 'mustache', hairColor: 0x3a2a1c }, drop: 'makarov', speed: 4.6 },
+  rocketeer: { hp: 100, weapon: 'rpg', pref: [20, 40], acc: 0.4, look: { top: 0x5a5a48, pants: 0x3c4236, hat: 'balaclava', hatColor: 0x23262a, vest: 0x2f3529, backpack: 0x4a4a38, gloves: 0x1c1c1c }, drop: 'rpg' },
+  sniper: { hp: 90, weapon: 'svd', static: true, acc: 0.55, look: { top: 0xdfe3e0, pants: 0xc9cdc9, hat: 'ghillie', gloves: 0xdfe3e0 }, drop: 'ak74', part: 'optic', sight: 170 },
+  mg: { hp: 160, weapon: 'pkm', static: true, acc: 0.34, look: { top: 0x4d5544, pants: 0x363b30, hat: 'helmet', goggles: false, vest: 0x2c3126, beard: 'beard', hairColor: 0x5a3a22 }, drop: 'rpk', sight: 110 },
 };
 
 const _v = new THREE.Vector3();

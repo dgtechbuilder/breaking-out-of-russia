@@ -5,11 +5,14 @@ import { TouchInput } from './core/touch.js';
 import { audio } from './core/audio.js';
 import { Game, DIFFICULTY } from './game/game.js';
 import { STAGES, stageById } from './stages/index.js';
-import { PLAYER_LOOKS } from './game/player.js';
+import { squadLooks } from './game/player.js';
 import { fmtTime } from './core/util.js';
 import { Weapon } from './game/weapons.js';
 import { setupContract } from './story/contract.js';
 import { setupDating } from './story/dating.js';
+import { setupFactory } from './story/factory.js';
+import { setupPath } from './story/path.js';
+import { loadProfile, fillHero } from './story/profile.js';
 
 settings.load();
 const canvas = document.getElementById('view');
@@ -72,14 +75,19 @@ document.addEventListener('click', (e) => {
   audio.play('click', null, 0.4);
   const go = b.dataset.go;
   if (go === 'campaign') {
-    // The campaign opens with the prologue: a dating-app romance that lures you to Moscow,
-    // then the contract signing at the airport, then Stage 1's briefing.
+    // The campaign opens with a choice of prologue: the dating-app romance or the factory-job
+    // agent. Both build your character, end at the same airport and the same contract signing,
+    // then Stage 1's briefing.
     state.campaign = true;
-    setupDating((profile) => {
+    const toContract = (profile) => {
       setupContract(() => briefing(STAGES[0].id), profile);
       show('contract');
+    };
+    setupPath((path) => {
+      if (path === 'factory') { setupFactory(toContract); show('factory'); }
+      else { setupDating(toContract); show('dating'); }
     });
-    show('dating');
+    show('path');
   }
   else if (go === 'back') show(state.game && !state.game.over ? 'pause' : state.prev === 'pause' ? 'pause' : 'title');
   else show(go);
@@ -137,8 +145,9 @@ function renderDiff(el) {
 
 function renderSlots() {
   const slots = [{ label: 'Keyboard, mouse, touch or controller', on: true }, ...[0, 1, 2].map((i) => (pads[i] ? { label: `${pads[i].label} · ${pads[i].padType() === 'ps' ? 'PlayStation' : pads[i].padType() === 'switch' ? 'Switch' : 'Xbox'} layout`, on: true } : { label: 'Press A or Start on another controller', on: false }))];
+  const looks = squadLooks();
   $('#slots').innerHTML = slots.map((s, i) => {
-    const look = PLAYER_LOOKS[i];
+    const look = looks[i];
     const c = '#' + look.band.toString(16).padStart(6, '0');
     return `<div class="slot ${s.on ? 'on' : ''}" style="--c:${c}"><small>PLAYER ${i + 1}</small><b>${s.on ? look.name : 'AI · ' + look.name}</b><small>${s.on ? s.label : s.label}</small><br><small>${look.from}</small></div>`;
   }).join('');
@@ -267,7 +276,10 @@ function briefing(id) {
   state.stageId = id;
   $('#briefSub').textContent = `Stage ${STAGES.indexOf(s) + 1} · ${s.subtitle}`;
   $('#briefTitle').textContent = s.name;
-  $('#briefText').innerHTML = s.intro.map((l, i) => `<p style="animation-delay:${i * 0.35}s">${l}</p>`).join('');
+  // Intro lines can name the hero ({hero}) or differ by the opening path the player chose.
+  const prof = loadProfile();
+  const lines = s.intro.map((l) => fillHero(typeof l === 'object' ? (l[prof.path] ?? l.factory) : l, prof));
+  $('#briefText').innerHTML = lines.map((l, i) => `<p style="animation-delay:${i * 0.35}s">${l}</p>`).join('');
   renderModePick();
   show('brief');
   setTimeout(() => $('#briefGo').focus(), 50);
