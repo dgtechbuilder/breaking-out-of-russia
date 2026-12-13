@@ -10,6 +10,7 @@ import { fmtTime } from './core/util.js';
 import { Weapon } from './game/weapons.js';
 import { setupContract } from './story/contract.js';
 import { setupDating } from './story/dating.js';
+import { FLASHBACK_STAGES } from './story/scenes.js';
 
 settings.load();
 const canvas = document.getElementById('view');
@@ -33,6 +34,8 @@ const pads = []; // joined GamepadInput instances (P2..P4)
 const touch = new TouchInput();
 const freePads = () => [...(navigator.getGamepads?.() || [])].filter((g) => g && !pads.some((p) => p.index === g.index)).map((g) => g.index);
 const p1Input = new HybridInput(kbm, freePads, touch);
+// Flashbacks are Emeka's memories: one character, and every controller can drive him.
+const storyInput = new HybridInput(kbm, () => [...(navigator.getGamepads?.() || [])].filter(Boolean).map((g) => g.index), touch);
 const state = {
   screen: 'title', prev: 'title', game: null, stageId: 'camp', campaign: false,
   difficulty: 'veteran', progress: loadProgress(),
@@ -121,6 +124,7 @@ function renderSettings() {
   seg('afSeg', 'autoFire', [['auto', 'Touch only'], ['on', 'On'], ['off', 'Off']]);
   seg('rumbleSeg', 'rumble', [[true, 'On'], [false, 'Off']]);
   seg('modeSeg', 'playMode', [['pc', 'PC'], ['mobile', 'Mobile']], settings.mode);
+  seg('fbSeg', 'flashbacks', [[true, 'On'], [false, 'Off']]);
   seg('qualSeg', 'quality', [['auto', 'Auto'], ['high', 'High'], ['low', 'Low (mobile)']]);
   bind('fov', 'fov', (x) => `${x}°`);
   bind('vol', 'volume', (x) => `${Math.round(x * 100)}%`);
@@ -276,14 +280,18 @@ function briefing(id) {
 $('#briefGo').addEventListener('click', () => { audio.init(); startStage(state.stageId); });
 
 function startStage(id) {
+  endFlashbackState();
+  launch(stageById(id), [p1Input, ...pads], (r) => endStage(r));
+}
+
+function launch(stage, inputs, onEnd) {
   if (state.game) { state.game.dispose(); state.game = null; }
   hudRoot.innerHTML = '';
   applyMode();
-  const stage = stageById(id);
   state.game = new Game({
     renderer, hudRoot, stage, difficulty: state.difficulty,
-    inputs: [p1Input, ...pads],
-    onEnd: (r) => endStage(r),
+    inputs,
+    onEnd,
     onPause: () => pause(),
   });
   state.game.input0Relock = () => { if (state.screen === 'play') kbm.requestLock(); };
@@ -303,6 +311,9 @@ function pause() {
   if (!g || g.over || state.screen !== 'play') return;
   g.paused = true;
   const st = g.stash;
+  $('#skipFlash').style.display = state.flash ? '' : 'none';
+  $('#restart').textContent = state.flash ? 'Restart Flashback' : 'Restart Stage';
+  if (state.flash) { $('#pauseStash').innerHTML = `${g.stage.subtitle}<br>Flashback · walk up to people and things to choose`; show('pause'); return; }
   $('#pauseStash').innerHTML = `${g.stage.name} · ${DIFFICULTY[state.difficulty].label} · ${settings.mode === 'mobile' ? 'Mobile' : 'PC'} mode · ${fmtTime(g.time)}<br>Squad stash — optics ${st.optic}, drums ${st.drum}, suppressors ${st.suppressor}, fuel ${st.fuel}, flare kits ${st.flarekit}`;
   show('pause');
 }
@@ -315,8 +326,9 @@ function resume() {
   if (!touch.enabled && performance.now() - lastPadNav > 3000) kbm.requestLock();
 }
 $('#resume').addEventListener('click', resume);
-$('#restart').addEventListener('click', () => startStage(state.stageId));
-$('#quit').addEventListener('click', () => { if (state.game) { state.game.dispose(); state.game = null; } hudRoot.innerHTML = ''; show('title'); });
+$('#restart').addEventListener('click', () => (state.flash ? flashback(state.flash.stageId, state.flash.then) : startStage(state.stageId)));
+$('#skipFlash').addEventListener('click', () => endFlashback());
+$('#quit').addEventListener('click', () => { endFlashbackState(); if (state.game) { state.game.dispose(); state.game = null; } hudRoot.innerHTML = ''; show('title'); });
 
 function endStage(r) {
   const g = state.game;
@@ -349,8 +361,36 @@ function endStage(r) {
   $('#resBtns').innerHTML = btns.join('');
   $('#rNext')?.addEventListener('click', () => briefing(STAGES[idx + 1].id));
   $('#rRetry').addEventListener('click', () => startStage(s.id));
-  $('#rMenu').addEventListener('click', () => { g.dispose(); state.game = null; hudRoot.innerHTML = ''; show('title'); });
-  show('result');
+  $('#rMenu').addEventListener('click', () => { if (state.game) state.game.dispose(); state.game = null; hudRoot.innerHTML = ''; show('title'); });
+  if (r.win && settings.flashbacks) {
+    $('#resBtns').insertAdjacentHTML('beforeend', '<button class="b" id="rFlash">Rewatch flashback</button>');
+    $('#rFlash')?.addEventListener('click', () => flashback(s.id, () => show('result')));
+    flashback(s.id, () => show('result'));
+  } else show('result');
+}
+
+// ------------------------------------------------------------------ story flashbacks
+// After a cleared stage the game cuts back in time to a small playable scene: walk Emeka
+// up to people and things to make his choices. Choices are remembered across flashbacks
+// (and sessions), but every path leads to the same trap.
+function flashback(stageId, then) {
+  state.flash = { stageId, then };
+  document.body.classList.add('story-mode');
+  launch(FLASHBACK_STAGES[stageId], [storyInput], () => endFlashback());
+}
+
+function endFlashbackState() {
+  state.flash = null;
+  document.body.classList.remove('story-mode');
+}
+
+function endFlashback() {
+  const f = state.flash;
+  if (!f) return;
+  endFlashbackState();
+  if (state.game) { state.game.dispose(); state.game = null; }
+  hudRoot.innerHTML = '';
+  f.then();
 }
 
 // Pointer lock handling
@@ -362,7 +402,7 @@ window.addEventListener('touchstart', () => audio.init(), { passive: true });
 document.addEventListener('pointerlockchange', () => {
   const locked = document.pointerLockElement === canvas;
   $('#clickToPlay').style.display = state.screen === 'play' && !locked && !kbm.dragLook && !touch.enabled ? 'block' : 'none';
-  if (!locked && state.screen === 'play' && state.game && !state.game.over && !state.game.players.some((p) => p.ui)) pause();
+  if (!locked && state.screen === 'play' && state.game && !state.game.over && state.game.time > 0.4 && !state.game.players.some((p) => p.ui)) pause();
 });
 
 window.addEventListener('resize', () => {

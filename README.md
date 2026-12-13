@@ -83,6 +83,32 @@ signed, with your name written in Cyrillic. After the first time, both prologue 
 3. **The Border Dash** — waves of troops, MG bunkers, sniper nests and a final barricade that only
    explosives will open. Reach the Ukrainian trenches and lower your weapon.
 
+## Story flashbacks (playable)
+
+After every cleared stage the game cuts back in time to a short **playable** scene in first
+person, showing how Emeka got here:
+
+1. **The Offer** — a street in Lagos. Find money for Mama's medicine (ride the okada, ask
+   Uncle Chidi, or call the number), walk down to Tunde Travels & Jobs, pick a job off the
+   agent's card, raise the "processing fee" (sell the okada to a neighbour, the quick-loan
+   kiosk, or "pay from your salary"), collect a ticket that goes through Moscow, then say
+   goodbye to Mama and Ada at the taxi.
+2. **The Arrival** — Sheremetyevo arrivals hall: the man with your name takes your passport.
+   The van, a crowded dormitory where the job is "cancelled", and a government office with a
+   40-page contract in Russian.
+3. **The Front** — a training ground (instructor, the sergeant's phone call home), then the
+   truck west to the staging camp, where you choose between your bunk, the wire, or your
+   brothers.
+
+You make choices by walking up to people and things (`E` / `X` · `□` / USE) and picking a line
+(number keys, D-pad + `A`, or tap). Choices change what happens, what you owe and what later
+scenes remember, but every path leads to the same trap. A ledger tracks the salary you were
+promised against what you have actually sent home: nothing.
+
+Skip or restart a flashback from the pause menu, rewatch it from the results screen, or turn
+flashbacks off in Settings. Story text is in `src/story/flashbacks.js`; the places are in
+`src/story/scenes.js`.
+
 Stages are replayable from *Select Stage*; best times are saved locally. Three difficulties:
 Recruit, Veteran and Hardened.
 
@@ -119,6 +145,7 @@ src/game/             game orchestrator, player, aim assist, AI allies/enemies, 
                       weapons, momentum + call-ins, HUD, workbench
 src/story/dating.js   prologue: character creation + dating-app chat (Start Campaign)
 src/story/contract.js prologue: forced contract signing at the airport
+src/story/scenes.js   playable flashbacks after each stage (flashbacks.js story/choices, ui.js dialogue card)
 src/stages/           camp.js, convoy.js, border.js (+ shared builders in common.js)
 vendor/               three.js r170 (MIT)
 ```
