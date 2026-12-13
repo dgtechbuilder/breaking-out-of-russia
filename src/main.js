@@ -362,7 +362,8 @@ function endStage(r) {
   $('#rNext')?.addEventListener('click', () => briefing(STAGES[idx + 1].id));
   $('#rRetry').addEventListener('click', () => startStage(s.id));
   $('#rMenu').addEventListener('click', () => { if (state.game) state.game.dispose(); state.game = null; hudRoot.innerHTML = ''; show('title'); });
-  if (r.win && settings.flashbacks) {
+  // Frontline Duty has no flashback of its own; the story ones follow Camp Lockdown, Convoy and Border.
+  if (r.win && settings.flashbacks && FLASHBACK_STAGES[s.id]) {
     $('#resBtns').insertAdjacentHTML('beforeend', '<button class="b" id="rFlash">Rewatch flashback</button>');
     $('#rFlash')?.addEventListener('click', () => flashback(s.id, () => show('result')));
     flashback(s.id, () => show('result'));

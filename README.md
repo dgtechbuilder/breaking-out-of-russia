@@ -76,16 +76,24 @@ pen, or press `A` / `Enter` on it to scrawl). The stamp comes down, and then you
 signed, with your name written in Cyrillic. After the first time, both prologue scenes have a
 *Skip* button.
 
-1. **Camp Lockdown** — night. Sneak out of the sleeping quarters with shovel takedowns, raid the
+1. **Frontline Duty** — the day before the breakout. Every four in-game hours (06:00, 10:00, 14:00)
+   the handlers whistle the foreign conscripts into a column and march them up the road to the
+   trenches to shoot down Ukrainian FPV drones (and, later, a scout drone that calls in mortars).
+   Rifles stay slung on the march. **Fall behind the sergeant and the guards at the back shoot you
+   in the leg**: a lasting wound that never heals during the stage. One wound slows you, two take
+   away sprint and roll, three slow you further, and the next shot drops you (your brothers drag
+   you up while the column halts). Leaving your post in the trench or the camp gets the same
+   treatment. Survive three shifts, then sleep until night.
+2. **Camp Lockdown** — night. Sneak out of the sleeping quarters with shovel takedowns, raid the
    armory, scavenge the motor pool and open (or blow) the main gate.
-2. **Convoy Hijack** — dusk. One player drives the stolen Ural (`E` at the front of the bed) while
+3. **Convoy Hijack** — dusk. One player drives the stolen Ural (`E` at the front of the bed) while
    the rest hang out of the back fighting technicals; smash or clear roadblocks.
-3. **The Border Dash** — waves of troops, MG bunkers, sniper nests and a final barricade that only
+4. **The Border Dash** — waves of troops, MG bunkers, sniper nests and a final barricade that only
    explosives will open. Reach the Ukrainian trenches and lower your weapon.
 
 ## Story flashbacks (playable)
 
-After every cleared stage the game cuts back in time to a short **playable** scene in first
+After Camp Lockdown, Convoy Hijack and The Border Dash the game cuts back in time to a short **playable** scene in first
 person, showing how Emeka got here:
 
 1. **The Offer** — a street in Lagos. Find money for Mama's medicine (ride the okada, ask
@@ -146,7 +154,7 @@ src/game/             game orchestrator, player, aim assist, AI allies/enemies, 
 src/story/dating.js   prologue: character creation + dating-app chat (Start Campaign)
 src/story/contract.js prologue: forced contract signing at the airport
 src/story/scenes.js   playable flashbacks after each stage (flashbacks.js story/choices, ui.js dialogue card)
-src/stages/           camp.js, convoy.js, border.js (+ shared builders in common.js)
+src/stages/           duty.js, camp.js, convoy.js, border.js (+ shared builders in common.js)
 vendor/               three.js r170 (MIT)
 ```
 
