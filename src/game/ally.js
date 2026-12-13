@@ -111,6 +111,20 @@ export class Ally extends Soldier {
       return;
     }
 
+    // Column mode: hold a slot in a marching column (frontline duty), weapon slung.
+    if (this.column) {
+      const slot = this.column(this);
+      if (slot) {
+        const d = dist2D(slot, this.pos);
+        this.moveTo(slot, Math.min(7, 2 + d * 1.6), dt, 0.25);
+        if (this.speed2D() > 0.5) this.turnToward(Math.atan2(-this.vel.x, -this.vel.z), 7, dt);
+        else if (slot.yaw != null) this.turnToward(slot.yaw, 4, dt);
+        this.aimPitch = slot.pitch ?? 0;
+        this.finishMove(dt);
+        return;
+      }
+    }
+
     // Station mode: hold a fixed spot (e.g. truck bed) and shoot.
     if (this.station) {
       const dx = this.station.x - this.pos.x, dz = this.station.z - this.pos.z;
