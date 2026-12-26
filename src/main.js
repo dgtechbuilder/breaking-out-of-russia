@@ -1,5 +1,6 @@
 // Boot, menus, co-op lobby and the main loop.
 import * as THREE from 'three';
+import { getPads } from './core/pads.js';
 import { KeyboardMouse, GamepadInput, HybridInput, settings, isTouchDevice } from './core/input.js';
 import { TouchInput } from './core/touch.js';
 import { audio } from './core/audio.js';
@@ -31,7 +32,7 @@ renderer.autoClear = false;
 const kbm = new KeyboardMouse(canvas);
 const pads = []; // joined GamepadInput instances (P2..P4)
 const touch = new TouchInput();
-const freePads = () => [...(navigator.getGamepads?.() || [])].filter((g) => g && !pads.some((p) => p.index === g.index)).map((g) => g.index);
+const freePads = () => [...getPads()].filter((g) => g && !pads.some((p) => p.index === g.index)).map((g) => g.index);
 const p1Input = new HybridInput(kbm, freePads, touch);
 const state = {
   screen: 'title', prev: 'title', game: null, stageId: 'camp', campaign: false,
@@ -196,7 +197,7 @@ function navAdjust(dir) {
 }
 
 function pollPads() {
-  const gps = [...(navigator.getGamepads?.() || [])].filter(Boolean);
+  const gps = [...getPads()].filter(Boolean);
   let changed = false;
   for (const gp of gps) {
     const prev = padPrev[gp.index] || { b: [], ax: [] };
@@ -228,6 +229,7 @@ function pollPads() {
   if (changed) renderSlots();
 }
 window.addEventListener('gamepaddisconnected', (e) => {
+  if (state.screen === 'play' && state.game && !state.game.over) pause(); // the controller dropped out mid-fight
   const i = pads.findIndex((p) => p.index === e.gamepad.index);
   if (i >= 0) pads.splice(i, 1);
   if (state.screen === 'coop') renderSlots();
