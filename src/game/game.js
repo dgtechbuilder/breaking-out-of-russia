@@ -7,7 +7,7 @@ import { audio } from '../core/audio.js';
 import { settings } from '../core/input.js';
 import { mat, makeGun } from '../core/models.js';
 import { rand, pick, chance, spreadDir, dist2D, clamp } from '../core/util.js';
-import { Player, PLAYER_LOOKS } from './player.js';
+import { Player, squadLooks, squadBody } from './player.js';
 import { Ally } from './ally.js';
 import { Enemy, ENEMY_TYPES } from './enemy.js';
 import { Drone, TransportTruck, Rocket, Thrown } from './entities.js';
@@ -131,10 +131,11 @@ export class Game {
 
   spawnSquad(inputs) {
     const n = inputs.length;
+    const looks = squadLooks();
     for (let i = 0; i < 4; i++) {
       const sp = this.spawnPoints[i] || this.spawnPoints[0] || { x: 0, z: 0 };
       if (i < n) {
-        const p = new Player(this, i, inputs[i], PLAYER_LOOKS[i]);
+        const p = new Player(this, i, inputs[i], looks[i]);
         p.pos.set(sp.x, sp.y || 0, sp.z);
         p.yaw = this.stage.spawnYaw ?? 0;
         this.stage.loadout?.(p, this);
@@ -143,8 +144,8 @@ export class Game {
         this.players.push(p);
         this.squad.push(p);
       } else {
-        const look = PLAYER_LOOKS[i];
-        const a = new Ally(this, look.name, { skin: look.skin, top: look.top, pants: look.pants, hat: look.hat, hatColor: look.hatColor, band: look.band, band2: look.band, face: 'smile' }, i - n);
+        const look = looks[i];
+        const a = new Ally(this, look.name, squadBody(look), i - n);
         a.pos.set(sp.x, sp.y || 0, sp.z);
         a.yaw = this.stage.spawnYaw ?? 0;
         if (this.stage.allyWeapon) a.setWeapon(typeof this.stage.allyWeapon === 'function' ? this.stage.allyWeapon(i) : this.stage.allyWeapon);

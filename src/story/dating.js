@@ -4,32 +4,14 @@
 // Self-contained like contract.js: injects its own screen and styles. Calls onDone(profile).
 import { audio } from '../core/audio.js';
 
-const PROFILE_KEY = 'bfr_profile';
+import { HOMES, SKINS, HAIRS, SHIRTS, loadProfile, saveProfile, homeOf, esc } from './profile.js';
+import { fieldsHTML, stageHTML, bindCreator } from './creator.js';
+import { unmountPreview } from './preview3d.js';
+
 const SEEN_KEY = 'bfr_dating';
-
-export const HOMES = [
-  { id: 'ng', country: 'Nigeria', city: 'Lagos', code: 'LOS' },
-  { id: 'gh', country: 'Ghana', city: 'Accra', code: 'ACC' },
-  { id: 'ke', country: 'Kenya', city: 'Nairobi', code: 'NBO' },
-  { id: 'zw', country: 'Zimbabwe', city: 'Harare', code: 'HRE' },
-  { id: 'sn', country: 'Senegal', city: 'Dakar', code: 'DSS' },
-  { id: 'cm', country: 'Cameroon', city: 'Douala', code: 'DLA' },
-  { id: 'ug', country: 'Uganda', city: 'Kampala', code: 'EBB' },
-];
-const SKINS = ['#5a3420', '#7a4a2c', '#9a6440', '#c08a5e'];
-const HAIRS = ['Short', 'Fade', 'Locs', 'Bald'];
-const SHIRTS = ['#c4231a', '#2a6fdb', '#2f9e55', '#e0a21c', '#222428'];
-
-const DEFAULT_PROFILE = { name: 'Emeka', home: 'ng', age: 26, skin: 1, hair: 1, shirt: 0, bio: 'Hard worker. Looking for something real.' };
-
-export function loadProfile() {
-  try { return { ...DEFAULT_PROFILE, ...JSON.parse(localStorage.getItem(PROFILE_KEY) || '{}') }; } catch { return { ...DEFAULT_PROFILE }; }
-}
-function saveProfile(p) { try { localStorage.setItem(PROFILE_KEY, JSON.stringify(p)); } catch { /* ignore */ } }
+export { HOMES, loadProfile, homeOf };
 function seen() { try { return localStorage.getItem(SEEN_KEY) === '1'; } catch { return false; } }
 function markSeen() { try { localStorage.setItem(SEEN_KEY, '1'); } catch { /* ignore */ } }
-export const homeOf = (p) => HOMES.find((h) => h.id === p.home) || HOMES[0];
-const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 // ------------------------------------------------------------------ avatars (inline SVG)
 function playerAvatar(p) {
@@ -38,6 +20,7 @@ function playerAvatar(p) {
     Short: '<path d="M30 40c0-14 9-22 20-22s20 8 20 22c-3-6-9-9-20-9s-17 3-20 9z" fill="#141210"/>',
     Fade: '<path d="M31 38c1-12 9-19 19-19s18 7 19 19c-4-4-10-6-19-6s-15 2-19 6z" fill="#141210"/><path d="M31 38c0 4 1 7 2 9M69 38c0 4-1 7-2 9" stroke="#141210" stroke-width="2" opacity=".5"/>',
     Locs: '<path d="M28 44c0-17 10-26 22-26s22 9 22 26" fill="#1a1512"/>' + [30, 36, 42, 58, 64, 70].map((x) => `<rect x="${x - 2.5}" y="38" width="5" height="30" rx="2.5" fill="#1a1512"/>`).join(''),
+    Afro: '<ellipse cx="50" cy="30" rx="30" ry="22" fill="#141210"/>',
     Bald: '<path d="M38 26c6-3 14-3 20 0" stroke="#fff" stroke-width="2" opacity=".25" fill="none"/>',
   }[HAIRS[p.hair]] || '';
   return `<svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" fill="#d9e4f2"/>
@@ -121,17 +104,6 @@ const CSS = `
 .dt-body { flex: 1; overflow-y: auto; padding: 14px; background: #fbf7f8; }
 .dt-body h4 { margin: 0 0 4px; font-size: 20px; }
 .dt-body .dt-note { font-size: 13px; color: #776; margin: 0 0 12px; }
-.dt-field { margin-bottom: 12px; }
-.dt-field > label { display: block; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #8a7d82; margin-bottom: 5px; }
-.dt-field input[type=text] { width: 100%; font: inherit; font-size: 16px; padding: 9px 11px; border: 2px solid #ead9df; border-radius: 10px; background: #fff; color: #1d1b22; user-select: text; }
-.dt-field input[type=text]:focus { outline: none; border-color: #ff5a7e; }
-.dt-field input[type=range] { width: 100%; accent-color: #ff5a7e; }
-.dt-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.dt-chips button { font: inherit; font-size: 13px; font-weight: 600; padding: 6px 10px; border-radius: 999px; border: 2px solid #ead9df; background: #fff; color: #1d1b22; cursor: pointer; }
-.dt-chips button.on { background: #ff5a7e; border-color: #ff5a7e; color: #fff; }
-.dt-chips button.sw { width: 30px; height: 30px; padding: 0; }
-.dt-chips button.sw.on { box-shadow: 0 0 0 3px #fff, 0 0 0 5px #ff5a7e; }
-.dt-chips button:focus-visible, .dt-chips button.padfocus { outline: 3px solid #ffb000; }
 .dt-preview { display: flex; gap: 12px; align-items: center; margin-bottom: 12px; }
 .dt-preview .dt-big { width: 84px; height: 84px; border-radius: 18px; overflow: hidden; flex: none; box-shadow: 0 4px 12px rgba(0,0,0,.15); }
 .dt-preview b { font-size: 19px; }
@@ -208,6 +180,7 @@ export function setupDating(onDone) {
   mount();
   const sec = document.getElementById('s-dating');
   const prof = loadProfile();
+  prof.path = 'dating';
   sec.innerHTML = `<div class="inner">
     ${seen() ? '<button class="b small dt-skip" id="dtSkip">Skip</button>' : ''}
     <div class="sub" id="dtSub">Prologue · home</div>
@@ -223,49 +196,29 @@ export function setupDating(onDone) {
   const later = (fn, ms) => timers.push(setTimeout(fn, ms));
   const fill = (s) => s.replace(/\{name\}/g, prof.name.split(' ')[0]).replace(/\{country\}/g, homeOf(prof).country).replace(/\{city\}/g, homeOf(prof).city).replace(/\{code\}/g, homeOf(prof).code);
   const focusFirst = (root) => setTimeout(() => root.querySelector('button')?.focus({ preventScroll: true }), 30);
-  const finish = () => { timers.forEach(clearTimeout); saveProfile(prof); onDone?.(prof); };
+  const finish = () => { timers.forEach(clearTimeout); unmountPreview(); prof.path = 'dating'; saveProfile(prof); onDone?.(prof); };
   $('dtSkip')?.addEventListener('click', finish);
 
   // ---------------- 1. create your profile
   function profileStep() {
     bar.innerHTML = '<span class="dt-logo">♥ Sweetline</span>';
-    side.innerHTML = `<p>Work has been scarce for months. Your cousin says everyone is on <b>Sweetline</b> now. Foreign girls, serious ones.</p><p>Make your profile.</p>`;
-    const chips = (key, opts, cls = '') => `<div class="dt-chips" data-key="${key}">${opts.map((o, i) => `<button type="button" class="${cls} ${prof[key] === (key === 'home' ? o.id : i) ? 'on' : ''}" data-v="${key === 'home' ? o.id : i}" ${cls ? `style="background:${o}" aria-label="colour ${i + 1}"` : ''}>${cls ? '' : esc(key === 'home' ? o.country : o)}</button>`).join('')}</div>`;
-    const render = () => {
-      body.innerHTML = `<h4>Create your profile</h4><p class="dt-note">Real people. Real love. 💕</p>
-        <div class="dt-preview"><div class="dt-big" id="dtBig">${playerAvatar(prof)}</div><div><b id="dtPName">${esc(prof.name)}, ${prof.age}</b><br><small id="dtPHome">${homeOf(prof).city}, ${homeOf(prof).country}</small></div></div>
-        <div class="dt-field"><label for="dtName">Name</label><input type="text" id="dtName" maxlength="16" value="${esc(prof.name)}" autocomplete="off" spellcheck="false"></div>
-        <div class="dt-field"><label>From</label>${chips('home', HOMES)}</div>
-        <div class="dt-field"><label for="dtAge">Age · <span id="dtAgeV">${prof.age}</span></label><input type="range" id="dtAge" min="19" max="45" step="1" value="${prof.age}"></div>
-        <div class="dt-field"><label>Skin</label>${chips('skin', SKINS, 'sw')}</div>
-        <div class="dt-field"><label>Hair</label>${chips('hair', HAIRS)}</div>
-        <div class="dt-field"><label>Shirt</label>${chips('shirt', SHIRTS, 'sw')}</div>
-        <button class="dt-cta" id="dtMake" type="button">Start matching ♥</button>`;
-      const refresh = () => {
-        $('dtBig').innerHTML = playerAvatar(prof);
-        $('dtPName').textContent = `${prof.name}, ${prof.age}`;
-        $('dtPHome').textContent = `${homeOf(prof).city}, ${homeOf(prof).country}`;
-      };
-      $('dtName').addEventListener('input', (e) => { prof.name = e.target.value.replace(/[^\p{L} '-]/gu, '').slice(0, 16) || ''; refresh(); });
-      $('dtName').addEventListener('keydown', (e) => e.stopPropagation());
-      $('dtAge').addEventListener('input', (e) => { prof.age = Number(e.target.value); $('dtAgeV').textContent = prof.age; refresh(); });
-      body.querySelectorAll('.dt-chips').forEach((g) => g.addEventListener('click', (e) => {
-        const b = e.target.closest('button');
-        if (!b) return;
-        const key = g.dataset.key;
-        prof[key] = key === 'home' ? b.dataset.v : Number(b.dataset.v);
-        g.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
-        audio.play('click', null, 0.3);
-        refresh();
-      }));
-      $('dtMake').addEventListener('click', () => {
-        prof.name = (prof.name || '').trim() || 'Emeka';
-        saveProfile(prof);
-        audio.play('pickup', null, 0.4);
-        swipeStep();
-      });
-    };
-    render();
+    side.innerHTML = `<p>Work has been scarce for months. Your cousin says everyone is on <b>Sweetline</b> now. Foreign girls, serious ones.</p><p>Make your profile. This is who you'll be for the rest of the story.</p>${stageHTML(prof)}`;
+    body.innerHTML = `<h4>Create your profile</h4><p class="dt-note">Real people. Real love. 💕</p>
+      <div class="dt-preview"><div class="dt-big" id="dtBig">${playerAvatar(prof)}</div><div><b id="dtPName">${esc(prof.name)}, ${prof.age}</b><br><small id="dtPHome">${homeOf(prof).city}, ${homeOf(prof).country}</small></div></div>
+      ${fieldsHTML(prof)}
+      <button class="dt-cta" id="dtMake" type="button">Start matching ♥</button>`;
+    bindCreator(sec, prof, () => {
+      $('dtBig').innerHTML = playerAvatar(prof);
+      $('dtPName').textContent = `${prof.name}, ${prof.age}`;
+      $('dtPHome').textContent = `${homeOf(prof).city}, ${homeOf(prof).country}`;
+    });
+    $('dtMake').addEventListener('click', () => {
+      prof.name = (prof.name || '').trim() || 'Emeka';
+      saveProfile(prof);
+      audio.play('pickup', null, 0.4);
+      unmountPreview();
+      swipeStep();
+    });
   }
 
   // ---------------- 2. one profile shows up. Whatever you press, it's a match.
