@@ -29,6 +29,7 @@ export const border = {
   spawnYaw: 0,
   allyWeapon: (i) => (i === 2 ? 'rpk' : 'ak74'),
   lootBias: 1.6,
+  ambushOk() { return this.phase < 2; }, // no jump scares on the final run to surrender
   snowWind: 1.2,
 
   loadout(p) {

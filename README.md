@@ -58,6 +58,8 @@ works — ES modules just need to be served over HTTP, not opened as `file://`.)
   clouds (stars and a moon at night), distant artillery flashes and rumbles, sweeping searchlights,
   burning barrels, smoking wrecks and waving flags. Static props are merged into a handful of draw
   calls, so the busier levels render with fewer draw calls than before.
+- **Ambushes** — once the alarm is up, soldiers hide around random corners on your route in the camp
+  and at the border, then jump out with a shout. They hold fire for a beat, so quick reactions win.
 - **Bank hack alerts** — every 2–3 minutes of play a phone notification pops up: your Russian
   salary account has been hacked again, and a different random amount is gone. The balance starts
   at the promised 210,000 ₽ and carries over between runs (`localStorage` key `bfr_bank`); once it
@@ -116,7 +118,7 @@ index.html            menus, HUD styles, import map
 src/main.js           boot, menus, co-op lobby, main loop
 src/core/             input (keyboard/mouse, gamepad, touch), button glyphs, procedural audio,
                       particles/FX, collision + A* nav + static batching, procedural models, sky
-src/game/             game orchestrator, player, aim assist, AI allies/enemies, drones/vehicles/projectiles,
+src/game/             game orchestrator, player, aim assist, AI allies/enemies, ambushes, drones/vehicles/projectiles,
                       weapons, momentum + call-ins, HUD, workbench
 src/story/dating.js   prologue: character creation + dating-app chat (Start Campaign)
 src/story/contract.js prologue: forced contract signing at the airport
