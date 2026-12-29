@@ -29,6 +29,7 @@ works — ES modules just need to be served over HTTP, not opened as `file://`.)
   device: light on mouse, strong on controller and touch; adjustable in Settings.
 - **Fluid movement** — sprint, slide (`C` while sprinting), slide-jump, crouch, and a **dodge roll**
   (`Alt` or double-tap a direction; `B`/`○` on a controller) that makes you briefly immune to gunfire.
+  Shooting while you sprint makes you faster still, forward or sideways, even while aiming.
 - **Plays anywhere** — keyboard & mouse, controllers (Xbox, PlayStation, Switch Pro — with matching
   button icons, rumble and full menu navigation), and **phones/tablets** with on-screen touch
   controls: floating joystick, drag-to-look (also from the FIRE button), auto-fire, lighter graphics
