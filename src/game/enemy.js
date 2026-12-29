@@ -12,6 +12,7 @@ export const ENEMY_TYPES = {
   rocketeer: { hp: 100, weapon: 'rpg', pref: [20, 40], acc: 0.4, look: { top: 0x5a5a48, pants: 0x3c4236, hat: 'beanie', hatColor: 0x2f3329, vest: 0x2f3529 }, drop: 'rpg' },
   sniper: { hp: 90, weapon: 'svd', static: true, acc: 0.55, look: { top: 0xdfe3e0, pants: 0xc9cdc9, hat: 'ghillie' }, drop: 'ak74', part: 'optic', sight: 170 },
   mg: { hp: 160, weapon: 'pkm', static: true, acc: 0.34, look: { top: 0x4d5544, pants: 0x363b30, hat: 'helmet', vest: 0x2c3126 }, drop: 'rpk', sight: 110 },
+  driver: { hp: 150, weapon: null, static: true, acc: 0, look: { top: 0x55604a, pants: 0x3c4236, hat: 'beanie', hatColor: 0x2f3329 } },
 };
 
 const _v = new THREE.Vector3();
@@ -134,8 +135,9 @@ export class Enemy extends Soldier {
 
     if (this.mount) {
       // Riding a vehicle: position slaved to mount.
-      const m = this.mount;
-      this.pos.set(m.pos.x + this.mountOffset.x, m.pos.y + this.mountOffset.y, m.pos.z + this.mountOffset.z);
+      const m = this.mount, o = this.mountOffset;
+      const c = Math.cos(m.yaw || 0), s = Math.sin(m.yaw || 0);
+      this.pos.set(m.pos.x + o.x * c + o.z * s, m.pos.y + o.y, m.pos.z - o.x * s + o.z * c);
       this.vel.set(m.vel ? m.vel.x : 0, 0, m.vel ? m.vel.z : 0);
     }
 

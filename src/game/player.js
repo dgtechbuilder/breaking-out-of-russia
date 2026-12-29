@@ -415,13 +415,16 @@ export class Player extends Actor {
     if (it.pause) this.game.requestPause();
     const t = this.game.truck;
     if (t) {
-      this.camera.position.set(t.pos.x - 0.6, 2.75, -1.1);
-      this.camera.rotation.set(this.pitch, this.yaw, 0);
+      // Seated in the open cab, looking over the hood. The camera rides the truck's bumps.
+      const sh = this.shake * this.shake * 0.06;
+      this.camera.position.set(t.pos.x - 0.6, 2.72 + (t.bounce || 0), -0.75);
+      this.camera.rotation.set(this.pitch + (Math.random() - 0.5) * sh, this.yaw + (Math.random() - 0.5) * sh, (t.roll || 0) * 0.6);
     }
     this.camera.fov = settings.fov;
     this.camera.updateProjectionMatrix();
     const k = inputKind(this);
-    this.prompt = { text: k === 'pad' ? 'Driving — left stick: steer &amp; speed · <kbd>' + glyph(this, 'interact') + '</kbd> back to the truck bed'
+    this.driveT = (this.driveT || 0) + dt;
+    this.prompt = this.driveT > 8 && k !== 'touch' ? null : { text: k === 'pad' ? 'Driving — left stick: steer &amp; speed · <kbd>' + glyph(this, 'interact') + '</kbd> back to the truck bed'
       : k === 'touch' ? 'Driving — joystick: steer &amp; speed · <kbd>USE</kbd> back to the truck bed'
       : 'Driving — <kbd>W</kbd>/<kbd>S</kbd> speed · <kbd>A</kbd>/<kbd>D</kbd> steer · <kbd>E</kbd> back to the truck bed' };
     this.vmHolder.visible = false;

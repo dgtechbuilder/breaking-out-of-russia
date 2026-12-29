@@ -12,6 +12,12 @@ const V = (x, z, y = 0) => new THREE.Vector3(x, y, z);
 const _cs = new THREE.Vector3();
 const BED_Y = 1.22;
 const GOAL = 3300;
+// Four lanes: the asphalt runs to ±ROAD, the Ural's centre stays within ±DRIVE.
+const ROAD = 10.5, DRIVE = 8.9;
+const LANE = ROAD / 2;
+const LANES = [-1.5 * LANE, -0.5 * LANE, 0.5 * LANE, 1.5 * LANE];
+const EDGE = 3.5; // how far the roadside moved out compared with the old two-lane road
+const RESTOCK = 5; // seconds between ammo crate resupplies
 const SLOTS = [[-0.7, 3.6], [0.7, 3.6], [-0.7, 1.5], [0.7, 1.5]];
 
 export const convoy = {
@@ -21,7 +27,8 @@ export const convoy = {
   intro: [
     'You made it out of the camp in a stolen Ural. Every checkpoint between here and the front has your description.',
     'One of you drives. Everyone else hangs out of the back and keeps the pursuit off the truck.',
-    'Technicals will come up behind you. Roadblocks will try to stop you. If the Ural dies, so do you.',
+    'Technicals will ride your bumper and ram you. Killing the driver only buys time: shoot the engine or two tires and they crash.',
+    'The road is cratered and littered with barriers. Whoever drives has to dodge them. If the Ural dies, so do you.',
     'Press [E] at the front of the bed to take the wheel. Press [E] again to climb back out.',
   ],
   env: {
@@ -49,10 +56,15 @@ export const convoy = {
     const w = g.world;
     const S = g.scene;
     this._scene = S;
+    this.game = g;
+    this.lampMat = this.barrierProto = this.holeProto = this.aiDriver = this.warnedTech = null;
+    this.ramMsgT = 0; this.lastX = undefined;
     this.dist = 0;
     this.scenery = [];
     this.blocks = [];
     this.obstacles = [];
+    this.potholes = [];
+    this.nextRow = 110; this.nextHole = 30; this.wander = 0; this.shove = 0;
     this.events = [
       { d: 80, fn: () => this.spawnTech(g, -1, false) },
       { d: 260, fn: () => this.spawnTech(g, 1, true) },
@@ -66,26 +78,29 @@ export const convoy = {
       { d: 2900, fn: () => { this.spawnWreck(g, 1.5, -320); this.spawnBlock(g, 'partial'); } },
     ];
 
+    // Drop the snow plane well below the asphalt: nearly level, the two flickered and the road vanished.
+    g.groundMesh.position.y = -0.12;
     // Road (static — it is uniform along Z)
-    w.addBox(0, -0.02, -600, 14, 0.04, 2000, M.asphalt(), { collide: false });
+    w.addBox(0, -0.02, -600, ROAD * 2, 0.04, 2000, M.asphalt(), { collide: false });
     const lineM = mat(0xe8e8e0, { rough: 0.8 });
-    w.addBox(-6.6, 0.01, -600, 0.15, 0.02, 2000, lineM, { collide: false });
-    w.addBox(6.6, 0.01, -600, 0.15, 0.02, 2000, lineM, { collide: false });
-    w.addBox(-8.5, 0, -600, 2.5, 0.5, 2000, M.snow(), { collide: false });
-    w.addBox(8.5, 0, -600, 2.5, 0.5, 2000, M.snow(), { collide: false });
-    g.mapFeatures.push({ x: 0, z: -600, w: 14, d: 2000, color: 'rgba(50,52,56,0.95)' });
+    w.addBox(-ROAD + 0.4, 0.01, -600, 0.15, 0.02, 2000, lineM, { collide: false });
+    w.addBox(ROAD - 0.4, 0.01, -600, 0.15, 0.02, 2000, lineM, { collide: false });
+    for (const x of [-0.16, 0.16]) w.addBox(x, 0.01, -600, 0.12, 0.02, 2000, lineM, { collide: false }); // double centre line
+    w.addBox(-8.5 - EDGE, 0, -600, 2.5, 0.5, 2000, M.snow(), { collide: false });
+    w.addBox(8.5 + EDGE, 0, -600, 2.5, 0.5, 2000, M.snow(), { collide: false });
+    g.mapFeatures.push({ x: 0, z: -600, w: ROAD * 2, d: 2000, color: 'rgba(50,52,56,0.95)' });
     // Scrolling dashes, poles, trees and roadside clutter. Repeating pieces are merged into
     // long strips so the whole roadside costs a few dozen draw calls.
     for (let k = 0; k < 5; k++) {
       const strip = new THREE.Group();
-      for (let i = 0; i < 10; i++) box(0.18, 0.02, 3, lineM, 0, 0.015, -i * 12, strip);
+      for (let i = 0; i < 10; i++) for (const x of [-LANE, LANE]) box(0.18, 0.02, 3, lineM, x, 0.015, -i * 12, strip);
       this.addScenery(mergeGroup(strip), 0, -k * 120 + 60, 600, false, 70 + 108);
     }
     for (let i = 0; i < 16; i++) {
       const pole = new THREE.Group();
       cyl(0.1, 0.12, 7, M.woodDark(), 6, 0, 3.5, 0, pole);
       box(1.6, 0.1, 0.1, M.woodDark(), 0, 6.6, 0, pole);
-      this.addScenery(mergeGroup(pole), i % 2 ? 9.6 : -9.6, -i * 40 + 60, 640);
+      this.addScenery(mergeGroup(pole), (i % 2 ? 1 : -1) * (9.6 + EDGE), -i * 40 + 60, 640);
     }
     for (let k = 0; k < 6; k++) {
       const strip = new THREE.Group();
@@ -93,7 +108,7 @@ export const convoy = {
         const side = i % 2 ? 1 : -1;
         const t = makeTree(rand(1.1, 2.2), true);
         t.rotation.y = rand(0, 6);
-        t.position.set(side * rand(12, 70), 0, -i * 7);
+        t.position.set(side * rand(12 + EDGE, 72), 0, -i * 7);
         strip.add(t);
       }
       this.addScenery(mergeGroup(strip), 0, -k * 105 + 60, 630, true, 70 + 105);
@@ -120,7 +135,7 @@ export const convoy = {
       box(1.72, 0.42, 0.06, mat(0x141414), 0, 1.3, -0.82, w2);
       for (const [ox, oz] of [[-0.9, -1.3], [0.9, -1.3], [-0.9, 1.3], [0.9, 1.3]]) { const wh = cyl(0.35, 0.35, 0.25, mat(0x111111), 8, ox, 0.3, oz, w2); wh.rotation.z = Math.PI / 2; }
       w2.rotation.set(0, rand(-0.8, 0.8), verge(i) * rand(0.05, 0.25));
-      this.addScenery(mergeGroup(w2), verge(i) * rand(10.5, 15), -i * 100 - 30, 600, true);
+      this.addScenery(mergeGroup(w2), verge(i) * (EDGE + rand(10.5, 15)), -i * 100 - 30, 600, true);
     }
     for (let i = 0; i < 10; i++) {
       const j = new THREE.Group();
@@ -130,7 +145,7 @@ export const convoy = {
         box(1.46, 0.06, 0.44, mat(k % 2 ? 0xd8d4c8 : 0xb03a2a, { edge: 0.55 }), k * 1.5, 0.95, 0, j);
       }
       j.rotation.y = Math.PI / 2 + rand(-0.2, 0.2);
-      this.addScenery(mergeGroup(j), verge(i + 1) * rand(9.2, 10.5), -i * 61 - 10, 610, true);
+      this.addScenery(mergeGroup(j), verge(i + 1) * (EDGE + rand(9.2, 10.5)), -i * 61 - 10, 610, true);
     }
     for (let i = 0; i < 4; i++) {
       const b = new THREE.Group();
@@ -140,7 +155,7 @@ export const convoy = {
       box(4.6, 0.5, 0.17, mat(0xe8e2d0, { edge: 0.6 }), 0, 4.9, 0, b);
       box(3.0, 0.3, 0.17, mat(0xe8e2d0, { edge: 0.6 }), -0.6, 4.1, 0, b);
       b.rotation.y = verge(i) * 0.35;
-      this.addScenery(mergeGroup(b), verge(i) * rand(14, 18), -i * 150 - 80, 600, true);
+      this.addScenery(mergeGroup(b), verge(i) * (EDGE + rand(14, 18)), -i * 150 - 80, 600, true);
     }
     for (let i = 0; i < 2; i++) {
       const tk = new THREE.Group();
@@ -151,20 +166,20 @@ export const convoy = {
       box(2.3, 0.75, 2.6, tm, 0, 0, 0, tur);
       const gun = cyl(0.1, 0.12, 4.2, soot, 8, 0, 0, -3.2, tur); gun.rotation.x = Math.PI / 2 - 0.15;
       tk.rotation.set(0, rand(-0.6, 0.6), verge(i) * 0.08);
-      this.addScenery(mergeGroup(tk), verge(i) * rand(16, 24), -i * 300 - 180, 600, true);
+      this.addScenery(mergeGroup(tk), verge(i) * (EDGE + rand(16, 24)), -i * 300 - 180, 600, true);
     }
     for (let i = 0; i < 12; i++) {
       const post = new THREE.Group();
       box(0.14, 1.1, 0.14, mat(0xe8e8e0, { edge: 0.6 }), 0, 0.55, 0, post);
       box(0.15, 0.2, 0.15, mat(0xb03a2a, { edge: 0.6 }), 0, 0.95, 0, post);
-      this.addScenery(mergeGroup(post), verge(i) * 8.2, -i * 50 - 5, 600);
+      this.addScenery(mergeGroup(post), verge(i) * (EDGE + 8.2), -i * 50 - 5, 600);
     }
 
     // ---------- Our truck ----------
-    const model = makeTruck(0x56603e, false);
+    const model = makeTruck(0x56603e, false, true);
     S.add(model);
     const truck = {
-      pos: V(1.6, 0), vel: V(0, 0), speed: 0, hp: 1000, maxHp: 1000, friendly: true, model, team: 'squad',
+      pos: V(LANES[2], 0), vel: V(0, 0), vx: 0, bounce: 0, bounceV: 0, roll: 0, rollV: 0, speed: 0, hp: 1000, maxHp: 1000, friendly: true, model, team: 'squad',
       damage: (n, src, explosive) => {
         if (truck.dead) return;
         const k = explosive ? 0.2 : src ? 0.15 : 1;
@@ -190,14 +205,15 @@ export const convoy = {
       return c;
     };
     tcol(-1.3, 0.3, 0.2, 1.3, BED_Y, 4.6, { material: 'metal' }); // bed floor
-    tcol(-1.25, 0.3, -3.45, 1.25, 2.75, 0.2, { material: 'metal' }); // cab + hood
+    tcol(-1.25, 0.3, -3.45, 1.25, 1.75, -0.35, { material: 'metal' }); // hood + open cab
+    tcol(-1.25, 0.3, -0.35, 1.25, 2.15, 0.2, { material: 'metal' }); // seat backs + bed wall
     tcol(-1.34, BED_Y, 0.2, -1.22, 1.82, 4.6, { material: 'metal' });
     tcol(1.22, BED_Y, 0.2, 1.34, 1.82, 4.6, { material: 'metal' });
     tcol(-1.34, BED_Y, 4.52, 1.34, 1.82, 4.64, { material: 'metal' });
     tcol(-1.5, 1.82, 0.0, -1.34, 4.5, 4.8, { blocksShot: false, vehicle: false });
     tcol(1.34, 1.82, 0.0, 1.5, 4.5, 4.8, { blocksShot: false, vehicle: false });
     tcol(-1.5, 1.82, 4.64, 1.5, 4.5, 4.8, { blocksShot: false, vehicle: false });
-    tcol(-1.5, 2.75, -0.1, 1.5, 4.5, 0.2, { blocksShot: false, vehicle: false });
+    tcol(-1.5, 2.15, -0.1, 1.5, 4.5, 0.2, { blocksShot: false, vehicle: false });
 
     // Sandbag cover on the tailgate and rear sides: crouch to hide, stand to shoot over.
     {
@@ -224,7 +240,7 @@ export const convoy = {
       text: (p) => ((p._resupT || 0) > g.time ? `Ammo crate restocking… ${Math.ceil(p._resupT - g.time)}s` : '{key} Resupply from the ammo crate'),
       action: (p) => {
         if ((p._resupT || 0) > g.time) return;
-        p._resupT = g.time + 18;
+        p._resupT = g.time + RESTOCK;
         for (const wpn of p.weapons) if (wpn && !wpn.def.melee) wpn.addAmmo(wpn.def.slot === 2 ? 1 : Math.ceil(wpn.def.reserveMax * 0.5));
         audio.play('pickup', null, 0.6);
         g.popup('Resupplied', p, 'ammo');
@@ -237,7 +253,7 @@ export const convoy = {
     g.spawnPoints = SLOTS.map(([x, z]) => V(truck.pos.x + x, z, BED_Y + 0.05));
     g.alarm = true;
     g.droneLead = 0;
-    g.setObjective({ text: 'Get the Ural to the border highway', sub: () => `${Math.max(0, (GOAL - this.dist) / 1000).toFixed(2)} km to go · keep the technicals off the truck`, marker: false });
+    g.setObjective({ text: 'Get the Ural to the border highway', sub: () => `${Math.max(0, (GOAL - this.dist) / 1000).toFixed(2)} km to go · shoot engines and tires to stop the technicals`, marker: false });
     audio.startEngine();
   },
 
@@ -246,8 +262,8 @@ export const convoy = {
     g.allies.forEach((a, i) => {
       if (i === 0 && n < 4) {
         a.driving = true; a.hidden = true;
-        a.pos.set(this.truck.pos.x - 0.6, BED_Y, -1.1);
-        a.model.visible = false;
+        a.setWeapon(null);
+        a.crouch = true; a.yaw = 0; // seated at the wheel, in plain view now the cab is open
         this.aiDriver = a;
       } else {
         const s = SLOTS[n + i - (n < 4 ? 1 : 0)] || SLOTS[3];
@@ -272,8 +288,9 @@ export const convoy = {
       if (this.aiDriver) this.aiDriver.driving = true;
       return;
     }
-    p.driving = true; p.hidden = true;
-    p.yaw = 0; p.pitch = -0.05;
+    p.driving = true; p.hidden = true; p.driveT = 0;
+    p.yaw = 0; p.pitch = -0.1;
+    this.game.popup('Dodge the barriers and potholes. Swerve into technicals to shake them off', p, 'info');
     p.ads = 0;
     audio.play('click', null, 0.5);
   },
@@ -288,9 +305,10 @@ export const convoy = {
   truckScene() { return this._scene; },
 
   spawnTech(g, side, rocket) {
-    const t = new Technical(g, side * rand(3, 5), rand(80, 110), { homeX: side * rand(3.6, 4.8), homeZ: rand(13, 28), rocket, color: pick([0x6b6650, 0x5a5f62, 0x7a6a50, 0x3f4a3a]) });
+    const t = new Technical(g, side * rand(3, 7), rand(75, 100), { homeX: side * rand(2.5, 4.8), homeZ: rand(10.5, 16), rocket, color: pick([0x6b6650, 0x5a5f62, 0x7a6a50, 0x3f4a3a]) });
     g.vehicles.push(t);
-    g.popup('Technical closing in from behind!', null, 'warn');
+    g.popup(this.warnedTech ? 'Technical closing in from behind!' : 'Technical trying to ram you! Shoot the engine and tires', null, 'warn');
+    this.warnedTech = true;
   },
 
   spawnBlock(g, kind, z0 = -380) {
@@ -299,7 +317,7 @@ export const convoy = {
     g.scene.add(group);
     const gid = 'block' + Math.random();
     const b = { kind, z: z0, group, colliders: [], defenders: [], gid, gapSide: kind === 'partial' ? (chance(0.5) ? 1 : -1) : 0 };
-    const segs = kind === 'full' ? [[-7, 7]] : b.gapSide > 0 ? [[-7, 1.2]] : [[-1.2, 7]];
+    const segs = kind === 'full' ? [[-ROAD, ROAD]] : b.gapSide > 0 ? [[-ROAD, 3.6]] : [[-3.6, ROAD]];
     const barrierMeshes = [];
     for (const [x0, x1] of segs) {
       const n = Math.round((x1 - x0) / 1.8);
@@ -317,19 +335,20 @@ export const convoy = {
       for (let x = x0 + 0.5; x < x1; x += 1.4) barrierMeshes.push(box(0.5, 0.08, 1.02, mat(0xf2f2f2), x, 1.0, 0, group));
     }
     // Shoulder nests
+    const NEST = 10 + EDGE + 1.2;
     for (const side of [-1, 1]) {
       const nest = new THREE.Group();
       const bags = M.sandbag();
       for (let i = 0; i < 6; i++) box(0.62, 0.22, 0.42, bags, -1.6 + i * 0.62, 0.11, 0, nest);
       for (let i = 0; i < 6; i++) box(0.62, 0.22, 0.42, bags, -1.3 + i * 0.62 - 0.3, 0.33, 0, nest);
       for (let i = 0; i < 5; i++) box(0.62, 0.22, 0.42, bags, -1.3 + i * 0.62, 0.55, 0, nest);
-      nest.position.set(side * 10, 0, 2);
+      nest.position.set(side * NEST, 0, 2);
       group.add(nest);
-      const c = w.addCollider(side * 10 - 1.9, 0, z0 + 1.75, side * 10 + 1.9, 0.75, z0 + 2.25, { nav: false, material: 'sand' });
+      const c = w.addCollider(side * NEST - 1.9, 0, z0 + 1.75, side * NEST + 1.9, 0.75, z0 + 2.25, { nav: false, material: 'sand' });
       b.colliders.push(c);
       for (let k = 0; k < 2; k++) {
         const type = k === 0 && chance(0.5) ? 'gunner' : pick(['rifleman', 'rifleman', 'rocketeer']);
-        const e = g.spawnEnemy(type, V(side * 10 + (k ? 0.9 : -0.9), z0 + 1.0), { state: 'alert', yaw: Math.PI, static: true, crouch: true, sight: 110 });
+        const e = g.spawnEnemy(type, V(side * NEST + (k ? 0.9 : -0.9), z0 + 1.0), { state: 'alert', yaw: Math.PI, static: true, crouch: true, sight: 110 });
         b.defenders.push(e);
       }
     }
@@ -364,10 +383,118 @@ export const convoy = {
     group.rotation.y = rand(-0.3, 0.3);
     g.scene.add(group);
     const c = g.world.addCollider(x - 1.1, 0, z0 - 2.2, x + 1.1, 1.6, z0 + 2.2, { nav: false, material: 'metal' });
-    this.obstacles.push({ x, z: z0, group, c, hit: false });
+    this.obstacles.push({ x, z: z0, hw: 1.1, hd: 2.2, dmg: 70, slow: 0.5, name: 'Smashed a wreck!', group, c, hit: false });
+  },
+
+  // ------------------------------------------------------------ barriers and potholes
+  /** One lane's worth of red-and-white concrete barrier with warning lamps. */
+  spawnBarrier(g, lane, z0) {
+    if (!this.lampMat) this.lampMat = new THREE.MeshBasicMaterial({ color: 0xffb020 });
+    if (!this.barrierProto) {
+      const j = new THREE.Group();
+      for (let k = -1; k <= 1; k++) {
+        box(1.44, 0.4, 0.8, M.concrete(), k * 1.46, 0.2, 0, j);
+        box(1.44, 0.7, 0.44, M.concrete(), k * 1.46, 0.75, 0, j);
+        for (let s = 0; s < 3; s++) box(0.46, 0.42, 0.48, mat(s % 2 ? 0xf2f2ea : 0xc8321f, { edge: 0.4 }), k * 1.46 + (s - 1) * 0.47, 0.82, 0, j);
+      }
+      for (const x of [-1.9, 1.9]) { cyl(0.03, 0.03, 0.3, M.woodDark(), 6, x, 1.22, 0, j); box(0.26, 0.26, 0.14, this.lampMat, x, 1.46, 0, j); }
+      this.barrierProto = mergeGroup(j);
+    }
+    const group = this.barrierProto.clone();
+    const x = LANES[lane];
+    group.position.set(x, 0, z0);
+    g.scene.add(group);
+    const c = g.world.addCollider(x - 2.2, 0, z0 - 0.4, x + 2.2, 1.1, z0 + 0.4, { nav: false });
+    this.obstacles.push({ x, z: z0, hw: 2.2, hd: 0.4, dmg: 45, slow: 0.6, name: 'Hit a barrier!', breaks: true, group, c, hit: false });
+  },
+
+  /** A row across the road that always leaves at least one lane open. */
+  spawnRow(g, z0) {
+    const k = this.dist / GOAL;
+    const n = chance(0.15 + k * 0.4) ? 3 : chance(0.65) ? 2 : 1;
+    const lanes = [0, 1, 2, 3];
+    for (let i = 0; i < n; i++) this.spawnBarrier(g, lanes.splice(Math.floor(rand(0, lanes.length)), 1)[0], z0);
+  },
+
+  spawnPothole(g, x, z0) {
+    if (!this.holeProto) {
+      const h = new THREE.Group();
+      cyl(0.95, 0.95, 0.012, mat(0x6b665e, { rough: 1 }), 9, 0, 0.03, 0, h);
+      cyl(0.72, 0.72, 0.012, mat(0x17150f, { rough: 1 }), 8, 0.05, 0.04, 0, h);
+      for (let i = 0; i < 5; i++) box(0.16, 0.08, 0.14, mat(0x4a4742), Math.cos(i * 1.3) * 1.05, 0.05, Math.sin(i * 1.3) * 1.05, h);
+      this.holeProto = mergeGroup(h, { castShadow: false });
+    }
+    const group = this.holeProto.clone();
+    const s = rand(0.8, 1.35);
+    group.scale.set(s, 1, s * rand(0.9, 1.4));
+    group.rotation.y = rand(0, 6);
+    group.position.set(x, 0, z0);
+    g.scene.add(group);
+    this.potholes.push({ x, z: z0, r: s * 0.8, group });
+  },
+
+  streamRoad(g) {
+    const z0 = -330;
+    if (this.dist >= this.nextRow) {
+      const clear = !this.blocks.some((b) => Math.abs(b.z - z0) < 60) && !this.obstacles.some((o) => Math.abs(o.z - z0) < 45);
+      if (clear) { this.spawnRow(g, z0); this.nextRow = this.dist + rand(70, 105) - 20 * (this.dist / GOAL); }
+      else this.nextRow = this.dist + 15;
+    }
+    if (this.dist >= this.nextHole) {
+      this.spawnPothole(g, rand(-ROAD + 1, ROAD - 1), z0 + rand(-8, 8));
+      this.nextHole = this.dist + rand(9, 22);
+    }
+    if (this.lampMat) this.lampMat.color.setHex(g.time % 0.8 < 0.45 ? 0xffc030 : 0x4a2a08);
+  },
+
+  /** Things on the road that pursuers steer around, or crash into. */
+  hazards() {
+    if (this._hzT === this.dist && this._hz) return this._hz;
+    const out = this.obstacles.filter((o) => !o.c.dead).map((o) => ({ x: o.x, z: o.z, hw: o.hw, hd: o.hd }));
+    for (const b of this.blocks) {
+      if (!this.barrierIntact(b)) continue;
+      if (b.kind === 'full') out.push({ x: 0, z: b.z, hw: ROAD, hd: 0.5, gapX: 0 });
+      else out.push({ x: -b.gapSide * (ROAD - 3.6) / 2, z: b.z, hw: (ROAD + 3.6) / 2, hd: 0.5, gapX: b.gapSide * 7 });
+    }
+    for (const v of this.game.vehicles) if (v.wreck) out.push({ x: v.pos.x, z: v.pos.z, hw: 1.2, hd: 2.2, self: v });
+    this._hzT = this.dist;
+    return (this._hz = out);
+  },
+
+  onKill(g, e, src) { e.killedBy = src; },
+
+  /** A technical just hit the Ural. */
+  onRam(g, tech, { rear, side, closing, swipe }) {
+    const t = this.truck;
+    const won = !rear && swipe > 3; // we steered into them: they come off worse
+    t.damage((won ? 6 : 20 + Math.min(14, closing) * 1.3) * g.diff.playerDmg);
+    this.shove += rear ? rand(-2.5, 2.5) : -side * (won ? 1 : 5);
+    t.bounceV += 1.2; t.rollV += rear ? rand(-0.5, 0.5) : -side * 0.9;
+    if (rear) t.speed = Math.min(28, t.speed + 1.5);
+    audio.play('truckHit', null, 1);
+    for (const p of g.players) { p.shake = Math.max(p.shake, 0.75); p.rumble?.(0.9, 0.6, 250); }
+    for (let i = 0; i < 4; i++) g.fx.sparks(_cs.set(rear ? tech.pos.x + rand(-0.9, 0.9) : t.pos.x + side * 1.3, 0.9, rear ? 4.7 : clamp(tech.pos.z, -3, 4) + rand(-1, 1)), null);
+    if (won) g.popup('Sideswiped them!', null, 'good');
+    else if (!(this.ramMsgT > g.time)) { this.ramMsgT = g.time + 7; g.popup('RAMMED! Take out its engine or tires', null, 'warn'); }
   },
 
   barrierIntact(b) { return b.colliders.some((c) => !c.dead && c.hp != null); },
+
+  /** Lane for the AI driver: the open one that needs the least steering, looking a row ahead. */
+  pickLane(blockAhead) {
+    const t = this.truck;
+    const ahead = this.obstacles.filter((o) => !o.c.dead && o.z < -0.5 && o.z > -130);
+    if (!ahead.length) return null;
+    const nearZ = Math.max(...ahead.map((o) => o.z));
+    if (blockAhead && blockAhead.z > nearZ) return null; // deal with the roadblock first
+    let best = null, bs = Infinity;
+    for (const x of LANES) {
+      let s = Math.abs(x - t.pos.x) * 0.5 + Math.abs(x) * 0.1;
+      for (const o of ahead) if (Math.abs(o.x - x) < o.hw + 1.5) s += o.z > nearZ - 12 ? 100 : 6;
+      if (s < bs) { bs = s; best = x; }
+    }
+    return best;
+  },
 
   update(g, dt) {
     if (!this._scene) this._scene = g.scene;
@@ -375,7 +502,7 @@ export const convoy = {
     const human = g.players.find((p) => p.driving);
 
     // ------------ Speed & steering ------------
-    let targetSpeed = 22, targetX = 1.8, accel = 4.5;
+    let targetSpeed = 22, targetX = LANES[2], accel = 4.5, wantVx;
     let blockAhead = null;
     for (const b of this.blocks) {
       if (!this.barrierIntact(b)) continue;
@@ -385,11 +512,11 @@ export const convoy = {
       const it = human.intent;
       targetSpeed = it.moveZ > 0.1 ? 28 : it.moveZ < -0.1 ? 0 : t.speed;
       accel = it.moveZ < -0.1 ? 14 : 6;
-      t.pos.x = clamp(t.pos.x + it.moveX * 6 * dt * Math.min(1, t.speed / 6 + 0.2), -4.6, 4.6);
+      wantVx = it.moveX * 9 * Math.min(1, t.speed / 8 + 0.15);
     } else {
       if (blockAhead) {
         const gap = -3.4 - (blockAhead.z + 0.5);
-        if (blockAhead.kind === 'partial') { targetX = blockAhead.gapSide * 4.0; targetSpeed = 14; }
+        if (blockAhead.kind === 'partial') { targetX = blockAhead.gapSide * 7; targetSpeed = 14; }
         else {
           if (t.speed < 1) blockAhead.waitT = (blockAhead.waitT || 0) + dt;
           const cleared = blockAhead.defenders.every((e) => e.dead);
@@ -398,12 +525,18 @@ export const convoy = {
           else { targetSpeed = clamp((gap - 20) * 0.7, 0, 22); accel = 9; }
         }
       }
-      for (const o of this.obstacles) {
-        if (o.z < -3.4 && o.z > -90 && Math.abs(o.x - targetX) < 2.8) targetX = o.x > 0 ? o.x - 3.4 : o.x + 3.4;
-      }
-      targetX = clamp(targetX, -4.4, 4.4);
-      t.pos.x += clamp(targetX - t.pos.x, -2.6 * dt, 2.6 * dt);
+      const lane = this.pickLane(blockAhead);
+      if (lane != null) targetX = lane;
+      wantVx = clamp((clamp(targetX, -DRIVE, DRIVE) - t.pos.x) * 1.6, -5, 5) * Math.min(1, t.speed / 8);
     }
+    // The Ural is heavy and the surface is broken: steering lags, wanders and gets knocked about.
+    const v01 = t.speed / 28;
+    this.wander = (Math.sin(this.dist * 0.045) + Math.sin(this.dist * 0.113 + 1.7) * 0.7) * 0.75 * v01;
+    this.shove = damp(this.shove, 0, 2.2, dt);
+    t.vx = damp(t.vx, wantVx, human ? 4.5 : 3.5, dt);
+    const nx = clamp(t.pos.x + (t.vx + this.wander + this.shove) * dt, -DRIVE, DRIVE);
+    if (Math.abs(nx) >= DRIVE) { t.vx *= 0.8; if (t.speed > 5) t.bounceV += rand(-6, 9) * dt; } // rumbling along the snowbank
+    t.pos.x = nx;
     const dv = targetSpeed - t.speed;
     t.speed = clamp(t.speed + clamp(dv, -accel * 2 * dt, accel * dt), 0, 28);
     audio.setEngine(t.speed / 28);
@@ -417,14 +550,22 @@ export const convoy = {
       for (const p of g.players) if (!p.driving && p.pos.y > 1) p.pos.x += dx;
       for (const a of g.allies) { if (a.station) a.station.x += dx; if (a.pos.y > 1) a.pos.x += dx; }
     }
-    t.model.position.set(t.pos.x, Math.sin(g.time * 13) * 0.02 * Math.min(1, t.speed / 10), 0);
-    t.model.rotation.y = human ? -human.intent.moveX * 0.05 : clamp((t.pos.x - (this.prevX2 ?? t.pos.x)) * -2, -0.08, 0.08);
-    this.prevX2 = t.pos.x;
+    // Suspension: a sprung bounce and body roll, kicked by potholes and rams.
+    const sdt = Math.min(dt, 0.033);
+    t.bounceV += (-90 * t.bounce - 7 * t.bounceV) * sdt + rand(-1, 1) * 2.2 * v01 * sdt * 10;
+    t.bounce = clamp(t.bounce + t.bounceV * sdt, -0.1, 0.16);
+    t.rollV += (-60 * (t.roll - t.vx * 0.006) - 6 * t.rollV) * sdt;
+    t.roll = clamp(t.roll + t.rollV * sdt, -0.12, 0.12);
+    t.model.position.set(t.pos.x, t.bounce, 0);
+    t.model.rotation.z = t.roll;
+    if (t.model.userData.steering) t.model.userData.steering.rotation.z = -(wantVx || 0) * 0.16;
+    t.model.rotation.y = -(t.vx + this.wander) * 0.012;
     for (const wh of t.model.userData.wheels) wh.rotation.x -= t.speed * dt * 1.8;
     this.driveI.pos.set(t.pos.x, BED_Y, 0.7);
     this.ammoI.pos.set(t.pos.x + 0.6, BED_Y, 4.0);
-    this.crateMesh.position.set(t.pos.x + 0.6, BED_Y + 0.25, 4.05);
-    if (this.aiDriver) this.aiDriver.pos.set(t.pos.x - 0.6, BED_Y, -1.1);
+    this.crateMesh.position.set(t.pos.x + 0.6, BED_Y + 0.25 + t.bounce, 4.05);
+    // The AI driver sits at the wheel, or slides over when a human takes it.
+    if (this.aiDriver) this.aiDriver.pos.set(t.pos.x + (human ? 0.6 : -0.6), 1.32 + t.bounce, -0.62);
 
     // ------------ Scroll the world ------------
     const dz = t.speed * dt;
@@ -466,13 +607,33 @@ export const convoy = {
       o.c.min.z += dz; o.c.max.z += dz;
       if (!o.hit && o.c.max.z > -3.5 && o.c.min.z < 0 && o.c.max.x > t.pos.x - 1.3 && o.c.min.x < t.pos.x + 1.3) {
         o.hit = true;
-        t.damage(70); t.speed *= 0.5;
+        t.damage(o.dmg); t.speed *= o.slow;
+        t.bounceV += 1.6; t.rollV += rand(-0.8, 0.8);
         audio.play('truckHit', null, 1);
-        for (const p of g.players) p.shake = 0.8;
-        g.popup('Smashed a wreck!', null, 'warn');
+        for (const p of g.players) { p.shake = 0.8; p.rumble?.(1, 0.7, 300); }
+        g.popup(o.name, null, 'warn');
         g.world.removeCollider(o.c);
+        if (o.breaks) {
+          for (let i = 0; i < 5; i++) { _cs.set(o.x + rand(-2, 2), 0.7, o.z); g.fx.dust(_cs, null, [0.7, 0.68, 0.64]); g.fx.smoke(_cs, [0.6, 0.58, 0.55], 1.2); }
+          o.group.visible = false;
+        }
       }
     }
+    for (const h of this.potholes) {
+      h.z += dz; h.group.position.z = h.z;
+      if (h.hit || h.z < -2.4 || t.speed < 4) continue;
+      const off = h.x - t.pos.x;
+      h.hit = true;
+      if (Math.abs(Math.abs(off) - 1.2) > h.r + 0.25) continue; // passed between or beside the wheels
+      const k = Math.min(1, t.speed / 20);
+      t.damage(3 * k);
+      t.bounceV += 1.5 * k; t.rollV += Math.sign(off) * 0.8 * k;
+      this.shove += Math.sign(off) * 2.6 * k; // the wheel drops in and drags the truck that way
+      audio.play('truckHit', null, 0.35);
+      for (const p of g.players) { p.shake = Math.max(p.shake, 0.4 * k); p.rumble?.(0.4, 0.3, 120); }
+    }
+    this.potholes = this.potholes.filter((h) => { if (h.z < 60) return true; g.scene.remove(h.group); return false; });
+    this.streamRoad(g);
     // Clean up blocks and wrecks that are far behind.
     this.blocks = this.blocks.filter((b) => {
       if (b.z < 60) return true;

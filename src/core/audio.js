@@ -175,6 +175,9 @@ const SOUNDS = {
   // Weapon draw: cloth swipe, sling rattle and a solid bolt/slide rack.
   draw: { fn: (a, d) => { a.noiseBurst(d, { dur: 0.16, freq: 1100, sweepTo: 2400, q: 0.8, vol: 0.55, attack: 0.02 }); a.noiseBurst(d, { t: 0.1, dur: 0.05, freq: 3200, q: 4, vol: 0.85 }); a.noiseBurst(d, { t: 0.2, dur: 0.07, freq: 2200, q: 3, vol: 1.0 }); a.tone(d, { t: 0.2, dur: 0.06, freq: 260, to: 150, vol: 0.35, type: 'square' }); }, range: 20 },
   distant: { fn: (a, d) => { a.noiseBurst(d, { dur: 2.6, type: 'lowpass', freq: 220, sweepTo: 50, vol: 0.9, attack: 0.04 }); a.tone(d, { dur: 1.6, freq: 48, to: 26, vol: 0.5, attack: 0.03 }); }, range: 1000 },
+  tirePop: { fn: (a, d) => { a.noiseBurst(d, { dur: 0.09, freq: 1500, q: 0.6, vol: 1.2 }); a.noiseBurst(d, { t: 0.05, dur: 0.5, type: 'highpass', freq: 3500, vol: 0.4 }); }, range: 80 },
+  skid: { fn: (a, d) => { a.noiseBurst(d, { dur: 0.9, freq: 1700, sweepTo: 900, q: 6, vol: 1.1, attack: 0.05 }); a.tone(d, { dur: 0.7, freq: 900, to: 520, vol: 0.12, type: 'sawtooth', attack: 0.05 }); }, range: 90 },
+  rev: { fn: (a, d) => { a.tone(d, { dur: 1.1, freq: 55, to: 170, vol: 0.55, type: 'sawtooth', attack: 0.1 }); a.noiseBurst(d, { dur: 1.0, type: 'lowpass', freq: 300, sweepTo: 900, vol: 0.4, attack: 0.1 }); }, range: 80 },
   truckHit: { fn: (a, d) => { a.noiseBurst(d, { dur: 0.3, type: 'lowpass', freq: 400, vol: 1 }); a.tone(d, { dur: 0.3, freq: 80, to: 40, vol: 0.8 }); }, range: 60 },
 };
 
