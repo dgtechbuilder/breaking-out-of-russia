@@ -92,8 +92,6 @@ const C = {
   wood: () => mat(0x8a4a22, { rough: 0.6 }),
   woodDark: () => mat(0x5e3216, { rough: 0.65 }),
   olive: () => mat(0x4b5233, { rough: 0.8 }),
-  glass: () => mat(0x88aacc, { rough: 0.1, metal: 0.3, emissive: 0x223344 }),
-  red: () => mat(0xff2a2a, { emissive: 0xff0000, ei: 2 }),
 };
 
 /** Gun model pointing down -Z. Returns group with .muzzle (Object3D) and .length. */
@@ -142,7 +140,7 @@ export function makeGun(type, att = {}) {
     box(0.01, 0.015, 0.01, C.metal(), 0, 0.03, -0.09, g);
     len = 0.11;
     if (att.suppressor) { const s = cyl(0.02, 0.02, 0.16, C.metal(), 10, 0, 0.005, -0.18, g); s.rotation.x = Math.PI / 2; len = 0.27; }
-    if (att.optic) addOptic(g, 0.04, -0.03, 0.6);
+    if (att.optic) addOptic(g, 0.04, -0.03, 0.6, 0.026);
   } else if (type === 'rpg') {
     const t = cyl(0.04, 0.04, 0.95, C.olive(), 12, 0, 0, 0.05, g); t.rotation.x = Math.PI / 2;
     const wh = cyl(0.0, 0.07, 0.22, C.olive(), 12, 0, 0, -0.52, g); wh.rotation.x = -Math.PI / 2;
@@ -177,7 +175,7 @@ export function makeGun(type, att = {}) {
     box(0.055, 0.08, 0.45, C.metal(), 0, 0, 0, g);
     const b = cyl(0.012, 0.012, 0.6, C.metal(), 8, 0, 0.01, -0.5, g); b.rotation.x = Math.PI / 2;
     box(0.05, 0.12, 0.3, C.wood(), 0, -0.03, 0.33, g);
-    addOptic(g, 0.09, 0.0, 1.2);
+    addOptic(g, 0.09, 0.0, 1.2, 0.021);
     len = 0.8;
   }
   muzzle.position.set(0, type === 'rpg' ? 0 : 0.012, -len);
@@ -187,13 +185,19 @@ export function makeGun(type, att = {}) {
   return g;
 }
 
-function addOptic(g, y, z, s = 1, r = 0.021) {
+// Scope materials: a hollow tube you can look down and a faintly tinted, see-through lens.
+const tubeMat = new THREE.MeshStandardMaterial({ color: 0x2b2d30, roughness: 0.45, metalness: 0.6, side: THREE.DoubleSide });
+const lensMat = new THREE.MeshBasicMaterial({ color: 0xff8a7a, transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide });
+
+// The red aiming dot itself is drawn by the HUD (.reticle), so it always marks the true point of aim.
+function addOptic(g, y, z, s = 1, r = 0.034) {
   const o = new THREE.Group();
-  box(0.03, 0.03, 0.06, C.metal(), 0, -0.02, 0, o); // mount
-  const tube = cyl(r, r, 0.11 * s, C.metal(), 12, 0, 0.015, 0, o); tube.rotation.x = Math.PI / 2;
-  const lens = cyl(r * 0.85, r * 0.85, 0.005, C.glass(), 12, 0, 0.015, -0.056 * s, o); lens.rotation.x = Math.PI / 2;
-  const dot = box(0.006, 0.006, 0.002, C.red(), 0, 0.015, 0.03 * s, o);
-  dot.castShadow = false;
+  box(0.03, 0.03, 0.06, C.metal(), 0, -r, 0, o); // mount, ends at the bottom of the tube
+  const tube = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.11 * s, 24, 1, true), tubeMat);
+  tube.rotation.x = Math.PI / 2; tube.position.y = 0.015; tube.castShadow = true;
+  const lens = new THREE.Mesh(new THREE.CircleGeometry(r, 24), lensMat);
+  lens.position.set(0, 0.015, -0.05 * s);
+  o.add(tube, lens);
   o.position.set(0, y, z);
   g.add(o);
   g.optic = o;

@@ -457,7 +457,8 @@ export class Player extends Actor {
     this.swayY = damp(this.swayY, clamp(it.lookY * 1.5, -0.06, 0.06), 10, dt);
     this.sprintAmt = damp(this.sprintAmt, this.sprinting && this.reloadT <= 0 && this.shotAgo > 0.4 && !this.intent.fire ? 1 : 0, 14, dt);
     const type = this.vmType;
-    const sh2 = sightHeight(type, (this.gadget ? {} : w.att));
+    // Optics must line up exactly with the view centre, so account for the viewmodel's scale.
+    const sh2 = sightHeight(type, (this.gadget ? {} : w.att)) * (!this.gadget && w.att.optic ? vm.scale.y : 1);
     const ads = this.gadget ? 0 : this.ads;
     const hip = type === 'makarov' || type === 'flaregun' ? [0.17, -0.17, -0.38] : type === 'rpg' ? [0.2, -0.13, -0.3] : type === 'shovel' ? [0.25, -0.25, -0.35] : type === 'molotov' ? [0.2, -0.2, -0.35] : [0.2, -0.215, -0.42];
     const adsP = [0, -sh2, type === 'makarov' ? -0.32 : type === 'rpg' ? -0.2 : -0.24];
