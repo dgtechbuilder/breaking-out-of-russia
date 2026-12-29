@@ -19,6 +19,7 @@ export const PLAYER_LOOKS = [
 
 const _v = new THREE.Vector3(), _d = new THREE.Vector3();
 export const ROLL_TIME = 0.55;
+const RUN = 5.6, SPRINT = 8.3, SPRINT_FIRING = 11; // m/s
 
 export class Player extends Actor {
   constructor(game, index, input, look) {
@@ -206,11 +207,13 @@ export class Player extends Actor {
       this.rumble(0.25, 0.4, 120);
     }
     this.noSprintT = Math.max(0, this.noSprintT - dt);
-    // Run and gun: firing no longer breaks a sprint; aiming down sights does (you slow to aim).
-    this.sprinting = it.sprint && mz > 0.3 && !this.downed && !it.ads && !this.crouch;
+    // Run and gun: shooting while you sprint makes you faster, also sideways and while aiming.
+    // Aiming without shooting still slows you down. The window spans single taps on a pistol.
     this.shotAgo = (this.shotAgo ?? 9) + dt;
-    const firing = this.shotAgo < 0.3;
-    let speed = this.sprinting ? (firing ? 7.6 : 8.3) : 5.6;
+    const firing = this.shotAgo < 0.45;
+    const canSprintThisWay = firing ? ml > 0.3 && mz > -0.3 : mz > 0.3 && !it.ads;
+    this.sprinting = it.sprint && canSprintThisWay && !this.downed && !this.crouch;
+    let speed = this.sprinting ? (firing ? SPRINT_FIRING : SPRINT) : RUN;
     if (this.crouch) speed = 2.9;
     speed *= lerp(1, 0.85, this.ads) * (w.def.moveMult || 1);
     if (this.downed) speed = 0.9;
