@@ -264,6 +264,7 @@ export class Soldier extends Actor {
     if (t.crouch) p *= 0.8;
     if (this.team === 'enemy') {
       p *= g.diff.enemyAcc;
+      p *= 0.5 + 0.5 * g.lightLevel(t);
       if (g.spottedBy(t)) p *= 1.35;
     }
     if (this.blind > 0) p *= 0.08;
