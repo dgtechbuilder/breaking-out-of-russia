@@ -16,6 +16,7 @@ import { Momentum } from './momentum.js';
 import { HUD } from './hud.js';
 import { WorkbenchUI } from './workbench.js';
 import { BankHacks } from './bank.js';
+import { DroneRaids } from './raids.js';
 import { glyph } from '../core/glyphs.js';
 
 export const DIFFICULTY = {
@@ -60,6 +61,8 @@ export class Game {
     this.spawnPoints = [];
     this.truck = null;
     this.truckHpText = '';
+
+    this.raids = new DroneRaids(this);
 
     this.setupScene();
     this.world.shadows = !settings.lowQuality;
@@ -700,10 +703,10 @@ export class Game {
     this.fx.electric(pos, 0.6);
   }
 
-  explode(pos, { radius = 6, dmg = 200, owner = null, fort = 0, fx = 1 } = {}) {
+  explode(pos, { radius = 6, dmg = 200, owner = null, fort = 0, fx = 1, quiet = false } = {}) {
     this.fx.explosion(pos, fx);
     audio.play('explosion', pos, 1);
-    const enemyOwned = owner && owner.team === 'enemy' || owner === null;
+    const enemyOwned = !owner || owner.team !== 'squad';
     for (const p of this.players) {
       const d = p.pos.distanceTo(pos);
       if (d < radius * 4) { const k = clamp(1.2 - d / (radius * 4), 0, 1); p.shake = Math.max(p.shake, k); p.rumble(k, k * 0.6, 300); }
@@ -743,7 +746,7 @@ export class Game {
       const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
       if (d < radius) this.damageCollider(c, fd * (1 - d / radius * 0.6), owner);
     }
-    this.noise(pos, 90, owner && owner.team === 'squad' ? owner : null);
+    if (!quiet) this.noise(pos, 90, owner && owner.team === 'squad' ? owner : null);
   }
 
   damageCollider(c, n, src) {
@@ -852,7 +855,8 @@ export class Game {
     }
     for (const a of this.allies) a.update(dt);
     for (const e of this.enemies) e.update(dt);
-    for (const d of this.drones) d.update(dt);
+    for (const d of this.drones) if (!d.lock || d.dead) d.update(dt); // locked drones are flown by raids
+    this.raids.update(dt);
     this.drones = this.drones.filter((d) => !d.removed);
     for (const v of this.vehicles) v.update(dt);
     this.vehicles = this.vehicles.filter((v) => { if (v.removed) { v.cleanup?.(); return false; } return true; });

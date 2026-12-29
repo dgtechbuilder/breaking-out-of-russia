@@ -2,7 +2,7 @@
 import { audio } from '../core/audio.js';
 
 export const CALLINS = [
-  { id: 'jammer', name: 'Jammer Pulse', cost: 25, key: 'Z', pad: 'D-Left', desc: 'Fries every scout drone and jams enemy radios, delaying reinforcements.' },
+  { id: 'jammer', name: 'Jammer Pulse', cost: 25, key: 'Z', pad: 'D-Left', desc: 'Fries every drone and jams enemy radios, delaying reinforcements.' },
   { id: 'rally', name: 'Brotherhood Rally', cost: 50, key: 'X', pad: 'D-Up', desc: 'Revives downed brothers and grants the squad heavy armor.' },
   { id: 'mortar', name: 'Stolen Mortar', cost: 75, key: 'B', pad: 'D-Right', desc: 'Shells the point you aim at. Flattens fortified roadblocks.' },
 ];

@@ -31,6 +31,8 @@ export const border = {
   lootBias: 1.6,
   snowWind: 1.2,
 
+  droneRaids: { first: 12, every: () => [18, 28], size: () => [3, 5] },
+
   loadout(p) {
     p.weapons = [new Weapon('ak74', { reserve: 180, att: { optic: true } }), new Weapon('makarov'), new Weapon('rpg', { reserve: 2 })];
     p.cur = 0;
@@ -262,7 +264,7 @@ export const border = {
     // Trucks never start beyond the barricade wall.
     const startZ = Math.max(-312, stopZ - 120);
     g.spawnTransport([V(x, startZ), V(x, stopZ)], troops);
-    if (g.drones.filter((d) => !d.dead).length < 2 && front < -150) g.spawnDrone(V(rand(-20, 20), front - 40, 18));
+    if (g.drones.filter((d) => !d.dead && !d.fpv).length < 2 && front < -150) g.spawnDrone(V(rand(-20, 20), front - 40, 18));
   },
 
   onBarricade(g) {

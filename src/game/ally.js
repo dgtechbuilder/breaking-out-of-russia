@@ -78,7 +78,8 @@ export class Ally extends Soldier {
     }
 
     // Holding position (e.g. hiding in the bunks before the breakout).
-    if (this.holdPos) {
+    // A player bleeding out is worth breaking cover for.
+    if (this.holdPos && !g.players.some((p) => p.downed)) {
       this.vel.x = this.vel.z = 0;
       this.crouch = true;
       if (this.target && this.weaponType) { this.lookAtTarget(this.target, dt, 8); this.fireControl(dt, this.target, this.canSeeTarget); }
