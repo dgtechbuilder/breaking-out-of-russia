@@ -29,6 +29,13 @@ export const camp = {
   spawnYaw: 0,
   snowWind: 0.4,
 
+  // FPV drones hunt the whole camp from the start, guards included.
+  droneRaids: {
+    first: 18,
+    every: (g) => (g.alarm ? [18, 28] : [22, 32]),
+    size: (g) => (g.alarm ? [3, 5] : [2, 3]),
+  },
+
   loadout(p) {
     // Nothing but camp gear.
     p.molotovs = 0;

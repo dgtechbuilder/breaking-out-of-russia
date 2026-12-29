@@ -46,9 +46,12 @@ works — ES modules just need to be served over HTTP, not opened as `file://`.)
   enemies and **snipers** (`F`).
 - **Squad Momentum** — kills fill a shared meter; chained multi-kills fill it much faster.
   Spend it on call-ins:
-  - **Jammer Pulse** (25, `Z`) — fries every scout drone, jams radios and delays reinforcements.
+  - **Jammer Pulse** (25, `Z`) — fries every drone, jams radios and delays reinforcements.
   - **Brotherhood Rally** (50, `X`) — revives the downed and gives the whole squad heavy armor.
   - **Stolen Mortar** (75, `B`) — shells the point you aim at; flattens fortified roadblocks.
+- **Drone raids** — explosive FPV drones hit every stage, camp included, and dive on anyone in the
+  open: guards, brothers and you. Half of the drones you see lock on, and a lock kills you 3 seconds
+  later unless you shoot the drone down (or fry it with the Jammer Pulse). Roofs hide you from sight.
 - **Pressure** — scout drones spot you and call in mortar fire; reinforcement trucks roll in on a
   visible countdown.
 - **Cover everywhere** — shipping containers, jersey barriers, sand-basket walls, sheds and ruined
@@ -119,7 +122,7 @@ src/main.js           boot, menus, co-op lobby, main loop
 src/core/             input (keyboard/mouse, gamepad, touch), button glyphs, procedural audio,
                       particles/FX, collision + A* nav + static batching, procedural models, sky
 src/game/             game orchestrator, player, aim assist, AI allies/enemies, ambushes, drones/vehicles/projectiles,
-                      weapons, momentum + call-ins, HUD, workbench
+                      weapons, momentum + call-ins, drone raids, HUD, workbench
 src/story/dating.js   prologue: character creation + dating-app chat (Start Campaign)
 src/story/contract.js prologue: forced contract signing at the airport
 src/stages/           camp.js, convoy.js, border.js (+ shared builders in common.js)

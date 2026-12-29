@@ -43,6 +43,8 @@ export const convoy = {
     p.flares = 1;
   },
 
+  droneRaids: { first: 14, every: () => [16, 26], size: () => [2, 3] },
+
   label(g) { return `${(this.dist / 1000).toFixed(2)} / ${(GOAL / 1000).toFixed(1)} KM`; },
 
   build(g) {
