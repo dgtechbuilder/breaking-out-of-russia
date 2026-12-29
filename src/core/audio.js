@@ -175,6 +175,9 @@ const SOUNDS = {
   // Weapon draw: cloth swipe, sling rattle and a solid bolt/slide rack.
   draw: { fn: (a, d) => { a.noiseBurst(d, { dur: 0.16, freq: 1100, sweepTo: 2400, q: 0.8, vol: 0.55, attack: 0.02 }); a.noiseBurst(d, { t: 0.1, dur: 0.05, freq: 3200, q: 4, vol: 0.85 }); a.noiseBurst(d, { t: 0.2, dur: 0.07, freq: 2200, q: 3, vol: 1.0 }); a.tone(d, { t: 0.2, dur: 0.06, freq: 260, to: 150, vol: 0.35, type: 'square' }); }, range: 20 },
   distant: { fn: (a, d) => { a.noiseBurst(d, { dur: 2.6, type: 'lowpass', freq: 220, sweepTo: 50, vol: 0.9, attack: 0.04 }); a.tone(d, { dur: 1.6, freq: 48, to: 26, vol: 0.5, attack: 0.03 }); }, range: 1000 },
+  // Ambush: a dissonant stab over a low thump, and the soldier's barked shout.
+  ambush: { fn: (a, d) => { [622, 660, 933, 1245].forEach((f) => a.tone(d, { dur: 0.7, freq: f, to: f * 0.92, vol: 0.2, type: 'sawtooth', attack: 0.004 })); a.tone(d, { dur: 0.5, freq: 95, to: 32, vol: 1, type: 'triangle' }); a.noiseBurst(d, { dur: 0.3, freq: 2600, sweepTo: 500, q: 0.6, vol: 0.7 }); }, range: 1000 },
+  ambushShout: { fn: (a, d) => { for (const [t, dur, f] of [[0, 0.16, 210], [0.2, 0.34, 260]]) { a.tone(d, { t, dur, freq: f, to: f * 0.7, vol: 0.45, type: 'sawtooth', attack: 0.015 }); a.noiseBurst(d, { t, dur, freq: 900, sweepTo: 600, q: 2.5, vol: 0.9, attack: 0.015 }); } }, range: 50 },
   truckHit: { fn: (a, d) => { a.noiseBurst(d, { dur: 0.3, type: 'lowpass', freq: 400, vol: 1 }); a.tone(d, { dur: 0.3, freq: 80, to: 40, vol: 0.8 }); }, range: 60 },
 };
 

@@ -15,6 +15,7 @@ import { Weapon, WEAPONS, PART_NAMES } from './weapons.js';
 import { Momentum } from './momentum.js';
 import { HUD } from './hud.js';
 import { WorkbenchUI } from './workbench.js';
+import { Ambushes } from './ambush.js';
 import { BankHacks } from './bank.js';
 import { glyph } from '../core/glyphs.js';
 
@@ -45,6 +46,7 @@ export class Game {
     this.fx = new FX(this.scene);
     this.momentum = new Momentum(this);
     this.bank = new BankHacks(this, hudRoot);
+    this.ambushes = new Ambushes(this);
 
     this.players = []; this.allies = []; this.squad = [];
     this.enemies = []; this.drones = []; this.vehicles = [];
@@ -864,6 +866,7 @@ export class Game {
     this.updateSquadState(dt);
     this.momentum.update(dt);
     this.bank.update(dt);
+    this.ambushes.update(dt);
     if (this.jammed > 0) this.jammed -= dt;
 
     if (this.reinf.active && this.reinf.spawn) {

@@ -118,6 +118,14 @@ export class HUD {
     setTimeout(() => d.remove(), 5000);
   }
 
+  /** Red jolt around the screen edge when an ambusher jumps out. */
+  scare() {
+    const el = document.createElement('div');
+    el.className = 'scare';
+    this.el.appendChild(el);
+    setTimeout(() => el.remove(), 700);
+  }
+
   damageFrom(dir) {
     const p = this.p;
     const ang = Math.atan2(-dir.x, -dir.z) - p.yaw; // direction the shot travelled

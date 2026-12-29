@@ -68,7 +68,7 @@ export class Enemy extends Soldier {
   }
 
   enterCombat(t) {
-    if (this.dead) return;
+    if (this.dead || this.state === 'lurk' || this.state === 'leap') return; // ambushers finish their jump first
     const wasCombat = this.state === 'combat';
     this.state = 'combat';
     this.target = t;
@@ -81,6 +81,7 @@ export class Enemy extends Soldier {
 
   onDamaged(src) {
     this.flinch = 0.15;
+    if (this.state === 'lurk') { this.state = 'alert'; this.crouch = false; }
     if (src && src.team === 'squad') this.enterCombat(src);
   }
 
@@ -110,7 +111,7 @@ export class Enemy extends Soldier {
     const g = this.game;
     if (this.blind > 0) this.blind -= dt;
     if (this.flinch > 0) this.flinch -= dt;
-    this.percT -= dt;
+    if (this.state !== 'lurk' && this.state !== 'leap') this.percT -= dt;
     if (this.percT <= 0) {
       this.percT = 0.22;
       const seen = this.blind > 0 ? null : this.perceive();
@@ -139,7 +140,9 @@ export class Enemy extends Soldier {
       this.vel.set(m.vel ? m.vel.x : 0, 0, m.vel ? m.vel.z : 0);
     }
 
-    if (this.state === 'idle') this.updateIdle(dt);
+    if (this.state === 'lurk') this.updateLurk(dt);
+    else if (this.state === 'leap') this.updateLeap(dt);
+    else if (this.state === 'idle') this.updateIdle(dt);
     else if (this.state === 'alert') this.updateAlert(dt);
     else this.updateCombat(dt);
 
@@ -149,6 +152,41 @@ export class Enemy extends Soldier {
     }
     this.updateModel(dt);
     if (this.laser) this.updateLaser(dt);
+  }
+
+  /** Hidden behind a corner, waiting for a player to come close (see ambush.js). */
+  updateLurk(dt) {
+    this.vel.x = this.vel.z = 0;
+    const p = this.blind > 0 ? null : this.game.ambushes.watch(this, dt);
+    if (!p) return;
+    this.state = 'leap';
+    this.target = p;
+    this.leapT = 0;
+    this.clearedCorner = false;
+    this.crouch = false;
+    this.vel.y = 4.6;
+    this.game.ambushes.scare(this, p);
+  }
+
+  /** Bursting out: round the corner, then straight at the player. Holds fire so you can react. */
+  updateLeap(dt) {
+    const t = this.target;
+    this.leapT += dt;
+    this.lookAtTarget(t, dt, 16);
+    if (dist2D(this.pos, this.out) < 0.5 || this.leapT > 0.45) this.clearedCorner = true;
+    const to = this.clearedCorner ? t.pos : this.out;
+    const d = dist2D(this.pos, to) || 1;
+    if (t.dead || t.downed || this.leapT > 1.1 || (this.clearedCorner && d < 2.4)) {
+      this.vel.x = this.vel.z = 0;
+      this.state = 'alert';
+      this.pref = rand(5, 9);
+      this.enterCombat(t);
+      this.canSeeTarget = this.canSee(t);
+      this.reactT = rand(0.35, 0.6) * this.game.diff.react;
+      return;
+    }
+    this.vel.x = ((to.x - this.pos.x) / d) * 8.5;
+    this.vel.z = ((to.z - this.pos.z) / d) * 8.5;
   }
 
   updateIdle(dt) {

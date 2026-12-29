@@ -30,7 +30,7 @@ export class Ally extends Soldier {
     let best = null, bestD = Infinity;
     const eye = this.eye(_v.clone());
     for (const e of g.enemies) {
-      if (e.dead) continue;
+      if (e.dead || e.state === 'lurk') continue; // nobody spots an ambusher before he jumps
       const d = this.pos.distanceTo(e.pos);
       if (d > 75) continue;
       // Hold fire on unaware guards unless the alarm is up or they are close.
