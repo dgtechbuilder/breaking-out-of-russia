@@ -65,7 +65,7 @@ works — ES modules just need to be served over HTTP, not opened as `file://`.)
 ## Stages
 
 **Prologue: Looking for love.** *Start Campaign* opens on your phone. Create your profile on the
-Sweetline dating app (name, home country, age, look), and match with Anastasia from Moscow, whether
+Sweetline dating app over three short pages (name and country, age and skin, hair and shirt), and match with Anastasia from Moscow, whether
 you swipe right or not. A week of sweet messages (you pick your replies) always ends the same way:
 a one-way ticket to Moscow and a promise she'll be waiting at arrivals with flowers.
 

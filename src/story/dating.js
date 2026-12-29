@@ -137,6 +137,20 @@ const CSS = `
 .dt-preview b { font-size: 19px; }
 .dt-cta { display: block; width: 100%; font: inherit; font-weight: 800; font-size: 16px; letter-spacing: .04em; padding: 13px; border: 0; border-radius: 999px; color: #fff; background: linear-gradient(90deg, #ff5a7e, #ff8a5b); cursor: pointer; margin-top: 6px; }
 .dt-cta:focus-visible, .dt-cta.padfocus { outline: 3px solid #ffb000; outline-offset: 2px; }
+.dt-make { min-height: 100%; display: flex; flex-direction: column; }
+.dt-steps { display: flex; gap: 6px; margin-bottom: 14px; }
+.dt-steps i { flex: 1; height: 5px; border-radius: 3px; background: #ead9df; }
+.dt-steps i.on { background: #ff5a7e; }
+.dt-make .dt-preview { flex-direction: column; text-align: center; gap: 8px; margin: 0 0 12px; }
+.dt-make .dt-big { width: 96px; height: 96px; border-radius: 22px; }
+.dt-make .dt-field { margin-bottom: 16px; }
+.dt-make .dt-chips button { padding: 8px 12px; }
+.dt-make .dt-chips { gap: 8px; }
+.dt-make .dt-chips button.sw { width: 40px; height: 40px; padding: 0; }
+.dt-nav { display: flex; gap: 10px; margin-top: auto; }
+.dt-nav .dt-cta { flex: 1; margin: 0; padding-left: 8px; padding-right: 8px; white-space: nowrap; }
+.dt-back { font: inherit; font-weight: 700; font-size: 16px; padding: 11px 18px; border-radius: 999px; border: 2px solid #ead9df; background: #fff; color: #1d1b22; cursor: pointer; }
+.dt-back:focus-visible, .dt-back.padfocus { outline: 3px solid #ffb000; outline-offset: 2px; }
 .dt-card { position: relative; border-radius: 18px; overflow: hidden; box-shadow: 0 8px 24px rgba(0,0,0,.18); background: #fff; animation: dtpop .35s; }
 .dt-card .dt-photo { height: 300px; }
 .dt-card .dt-photo svg, .dt-av svg, .dt-big svg, .dt-msg .dt-mav svg { width: 100%; height: 100%; display: block; }
@@ -186,7 +200,46 @@ const CSS = `
   .dt-phone { height: 94vh; border-width: 7px; border-radius: 24px; }
   .dt-bar { padding-top: 18px; padding-bottom: 6px; }
   .dt-card .dt-photo { height: 150px; }
+}
+@media (max-width: 700px) and (min-height: 561px) {
+  #s-dating .inner { padding-top: 14px; }
+  #s-dating h2 { font-size: 30px; line-height: 1.1; margin: 2px 0 4px; padding-right: 70px; }
+  .dt-wrap { margin-top: 0; }
+  .dt-phone { height: min(660px, calc(100vh - 100px)); height: min(660px, calc(100dvh - 100px)); }
+}
+@media (max-height: 740px) {
+  .dt-body:has(.dt-make) { padding: 8px 12px; }
+  .dt-steps { margin-bottom: 8px; }
+  .dt-make h4, .dt-make .dt-note { display: none; }
+  .dt-make .dt-preview { flex-direction: row; text-align: left; margin: 0 0 6px; }
+  .dt-make .dt-big { width: 44px; height: 44px; border-radius: 12px; }
+  .dt-make .dt-preview b { font-size: 16px; }
+  .dt-make .dt-field { margin-bottom: 7px; }
+  .dt-make .dt-field > label { margin-bottom: 3px; }
+  .dt-make .dt-field input[type=text] { padding: 5px 10px; }
+  .dt-make .dt-chips { gap: 5px; }
+  .dt-make .dt-chips button { padding: 4px 9px; }
+  .dt-make .dt-chips button.sw { width: 32px; height: 32px; }
+  .dt-nav .dt-cta, .dt-back { padding-top: 7px; padding-bottom: 7px; font-size: 15px; }
   .dt-side p { font-size: 15px; }
+}
+@media (min-height: 640px) and (max-height: 740px) {
+  .dt-make .dt-preview { margin-bottom: 14px; }
+  .dt-make .dt-big { width: 92px; height: 92px; border-radius: 20px; }
+  .dt-make .dt-preview b { font-size: 19px; }
+  .dt-make .dt-field { margin-bottom: 14px; }
+  .dt-make .dt-chips { gap: 7px; }
+  .dt-make .dt-chips button { padding: 7px 11px; }
+  .dt-make .dt-chips button.sw { width: 38px; height: 38px; }
+}
+@media (max-height: 560px) {
+  #s-dating .inner:has(.dt-make) { padding-top: 0; }
+  #s-dating .inner:has(.dt-make) .sub { display: none; }
+}
+@media (max-height: 360px) {
+  .dt-make .dt-big { width: 34px; height: 34px; border-radius: 9px; }
+  .dt-make .dt-field { margin-bottom: 4px; }
+  .dt-steps { margin-bottom: 5px; }
 }
 `;
 
@@ -231,24 +284,45 @@ export function setupDating(onDone) {
     bar.innerHTML = '<span class="dt-logo">♥ Sweetline</span>';
     side.innerHTML = `<p>Work has been scarce for months. Your cousin says everyone is on <b>Sweetline</b> now. Foreign girls, serious ones.</p><p>Make your profile.</p>`;
     const chips = (key, opts, cls = '') => `<div class="dt-chips" data-key="${key}">${opts.map((o, i) => `<button type="button" class="${cls} ${prof[key] === (key === 'home' ? o.id : i) ? 'on' : ''}" data-v="${key === 'home' ? o.id : i}" ${cls ? `style="background:${o}" aria-label="colour ${i + 1}"` : ''}>${cls ? '' : esc(key === 'home' ? o.country : o)}</button>`).join('')}</div>`;
-    const render = () => {
-      body.innerHTML = `<h4>Create your profile</h4><p class="dt-note">Real people. Real love. 💕</p>
-        <div class="dt-preview"><div class="dt-big" id="dtBig">${playerAvatar(prof)}</div><div><b id="dtPName">${esc(prof.name)}, ${prof.age}</b><br><small id="dtPHome">${homeOf(prof).city}, ${homeOf(prof).country}</small></div></div>
-        <div class="dt-field"><label for="dtName">Name</label><input type="text" id="dtName" maxlength="16" value="${esc(prof.name)}" autocomplete="off" spellcheck="false"></div>
-        <div class="dt-field"><label>From</label>${chips('home', HOMES)}</div>
+    // Three short pages, two choices each. The picture stays on every page and changes as you go.
+    const pages = [
+      { title: 'Who are you?', note: 'Real people. Real love. 💕', next: 'Next', fields: () => `
+        <div class="dt-field"><label for="dtName">Name</label><input type="text" id="dtName" maxlength="16" value="${esc(prof.name)}" autocomplete="off" spellcheck="false" enterkeyhint="next"></div>
+        <div class="dt-field"><label>From</label>${chips('home', HOMES)}</div>` },
+      { title: 'A bit about you', note: 'She will want to know.', next: 'Next', fields: () => `
         <div class="dt-field"><label for="dtAge">Age · <span id="dtAgeV">${prof.age}</span></label><input type="range" id="dtAge" min="19" max="45" step="1" value="${prof.age}"></div>
-        <div class="dt-field"><label>Skin</label>${chips('skin', SKINS, 'sw')}</div>
+        <div class="dt-field"><label>Skin</label>${chips('skin', SKINS, 'sw')}</div>` },
+      { title: 'Look your best', note: 'First impressions matter.', next: 'Start matching ♥', fields: () => `
         <div class="dt-field"><label>Hair</label>${chips('hair', HAIRS)}</div>
-        <div class="dt-field"><label>Shirt</label>${chips('shirt', SHIRTS, 'sw')}</div>
-        <button class="dt-cta" id="dtMake" type="button">Start matching ♥</button>`;
-      const refresh = () => {
-        $('dtBig').innerHTML = playerAvatar(prof);
-        $('dtPName').textContent = `${prof.name}, ${prof.age}`;
-        $('dtPHome').textContent = `${homeOf(prof).city}, ${homeOf(prof).country}`;
-      };
-      $('dtName').addEventListener('input', (e) => { prof.name = e.target.value.replace(/[^\p{L} '-]/gu, '').slice(0, 16) || ''; refresh(); });
-      $('dtName').addEventListener('keydown', (e) => e.stopPropagation());
-      $('dtAge').addEventListener('input', (e) => { prof.age = Number(e.target.value); $('dtAgeV').textContent = prof.age; refresh(); });
+        <div class="dt-field"><label>Shirt</label>${chips('shirt', SHIRTS, 'sw')}</div>` },
+    ];
+    const refresh = () => {
+      $('dtBig').innerHTML = playerAvatar(prof);
+      $('dtPName').textContent = `${prof.name}, ${prof.age}`;
+      $('dtPHome').textContent = `${homeOf(prof).city}, ${homeOf(prof).country}`;
+    };
+    const go = (n) => {
+      prof.name = (prof.name || '').trim() || 'Emeka';
+      saveProfile(prof);
+      if (n >= pages.length) { audio.play('pickup', null, 0.4); swipeStep(); return; }
+      audio.play('click', null, 0.4);
+      render(n);
+      // Keep keyboard and controller players on the page: start them on its first control.
+      setTimeout(() => body.querySelector('.dt-fields input[type=range], .dt-fields button.on')?.focus({ preventScroll: true }), 30);
+    };
+    const render = (n) => {
+      const page = pages[n];
+      body.innerHTML = `<div class="dt-make">
+        <div class="dt-steps" role="img" aria-label="Step ${n + 1} of ${pages.length}">${pages.map((_, i) => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}</div>
+        <h4>${page.title}</h4><p class="dt-note">${page.note}</p>
+        <div class="dt-preview"><div class="dt-big" id="dtBig"></div><div><b id="dtPName"></b><br><small id="dtPHome"></small></div></div>
+        <div class="dt-fields">${page.fields()}</div>
+        <div class="dt-nav">${n ? '<button class="dt-back" id="dtBack" type="button">Back</button>' : ''}<button class="dt-cta" id="dtNext" type="button">${page.next}</button></div></div>`;
+      body.scrollTop = 0;
+      refresh();
+      $('dtName')?.addEventListener('input', (e) => { prof.name = e.target.value.replace(/[^\p{L} '-]/gu, '').slice(0, 16) || ''; refresh(); });
+      $('dtName')?.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); go(n + 1); } });
+      $('dtAge')?.addEventListener('input', (e) => { prof.age = Number(e.target.value); $('dtAgeV').textContent = prof.age; refresh(); });
       body.querySelectorAll('.dt-chips').forEach((g) => g.addEventListener('click', (e) => {
         const b = e.target.closest('button');
         if (!b) return;
@@ -258,14 +332,10 @@ export function setupDating(onDone) {
         audio.play('click', null, 0.3);
         refresh();
       }));
-      $('dtMake').addEventListener('click', () => {
-        prof.name = (prof.name || '').trim() || 'Emeka';
-        saveProfile(prof);
-        audio.play('pickup', null, 0.4);
-        swipeStep();
-      });
+      $('dtNext').addEventListener('click', () => go(n + 1));
+      $('dtBack')?.addEventListener('click', () => go(n - 1));
     };
-    render();
+    render(0);
   }
 
   // ---------------- 2. one profile shows up. Whatever you press, it's a match.
