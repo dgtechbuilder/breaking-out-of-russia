@@ -490,7 +490,7 @@ export class Game {
     } else if (h.world) {
       this.impactFX(h.point, h.normal, h.collider);
       if (h.collider) {
-        if (h.collider.vehicle && !h.collider.vehicle.friendly) { h.collider.vehicle.damage(w.dmg, p, false); p.hitmarker = 0.1; p.hitKill = false; }
+        if (h.collider.vehicle && !h.collider.vehicle.friendly) { h.collider.vehicle.damage(w.dmg, p, false, h.collider); p.hitmarker = 0.1; p.hitKill = false; audio.play('hit', null, 0.3); }
         else if (h.collider.hp != null && !h.collider.explosiveOnly) this.damageCollider(h.collider, w.dmg, p);
       }
     }

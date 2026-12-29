@@ -118,7 +118,7 @@ export const border = {
       text: (p) => ((p._cacheT || 0) > g.time ? `Cache restocking… ${Math.ceil(p._cacheT - g.time)}s` : '{key} Take RPG rockets + ammo from the cache'),
       action: (p) => {
         if ((p._cacheT || 0) > g.time) return;
-        p._cacheT = g.time + 25;
+        p._cacheT = g.time + 5;
         if (!p.weapons[2]) p.giveWeapon(new Weapon('rpg', { reserve: 2 }));
         else p.weapons[2].addAmmo(2);
         for (const wp of p.weapons) if (wp && !wp.def.melee && wp.def.slot !== 2) wp.addAmmo(Math.ceil(wp.def.reserveMax * 0.4));

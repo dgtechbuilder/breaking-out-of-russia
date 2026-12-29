@@ -85,7 +85,11 @@ signed, with your name written in Cyrillic. After the first time, both prologue 
 1. **Camp Lockdown** — night. Sneak out of the sleeping quarters with shovel takedowns, raid the
    armory, scavenge the motor pool and open (or blow) the main gate.
 2. **Convoy Hijack** — dusk. One player drives the stolen Ural (`E` at the front of the bed) while
-   the rest hang out of the back fighting technicals; smash or clear roadblocks.
+   the rest hang out of the back; smash or clear roadblocks. Technicals tailgate you and **ram the
+   truck**. Killing the driver only buys a few seconds before someone else grabs the wheel: destroy
+   the engine, blow two tires or take out the whole crew and the vehicle crashes. The highway has
+   four potholed lanes with concrete barriers to dodge, for you and for them. The ammo crate
+   restocks every 5 seconds.
 3. **The Border Dash** — waves of troops, MG bunkers, sniper nests and a final barricade that only
    explosives will open. Reach the Ukrainian trenches and lower your weapon.
 

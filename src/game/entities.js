@@ -1,7 +1,7 @@
 // Drones, vehicles and projectiles.
 import * as THREE from 'three';
-import { makeDrone, makeTruck, makeTechnical, makeGun } from '../core/models.js';
-import { rand, raySphere, dist2D, chance, clamp } from '../core/util.js';
+import { makeDrone, makeTruck, makeTechnical, makeGun, TECH_WHEELS } from '../core/models.js';
+import { rand, raySphere, dist2D, chance, clamp, damp } from '../core/util.js';
 import { audio } from '../core/audio.js';
 import { Enemy } from './enemy.js';
 
@@ -166,96 +166,342 @@ export class TransportTruck {
 }
 
 // --------------------------------------------------------------------------
-// Convoy pursuit vehicle (lives in truck frame; stage handles scrolling).
+// Convoy pursuit vehicle (lives in truck frame; stage handles scrolling). It tailgates the Ural and
+// rams it. Killing the driver only buys a few seconds while someone else grabs the wheel; to stop it
+// for good, destroy the engine, blow two tires or take out the whole crew, and it crashes.
+const DRIVER_SEAT = new THREE.Vector3(-0.42, 0.74, -0.25);
+const ROAD_X = 9.4; // furthest a vehicle's centre can go before leaving the asphalt
+const REAR_CONTACT = 7.15, SIDE_CONTACT = 2.55; // centre distances at which bodywork touches
+
 export class Technical {
   constructor(game, x, z, opts = {}) {
     this.game = game;
     this.pos = new THREE.Vector3(x, 0, z);
     this.vel = new THREE.Vector3();
-    this.hp = 320 * (game.diff.enemyHp || 1);
-    this.dead = false; this.wreck = false; this.retreat = false;
+    this.yaw = 0;
+    const k = game.diff.enemyHp || 1;
+    this.hp = 320 * k;
+    this.dead = false; this.wreck = false; this.crash = null;
     this.model = makeTechnical(opts.color || 0x6b6650);
     game.scene.add(this.model);
-    this.home = { x: opts.homeX ?? (x < 0 ? -4.4 : 4.4), z: opts.homeZ ?? rand(14, 26) };
+    this.home = { x: opts.homeX ?? (x < 0 ? -4.4 : 4.4), z: opts.homeZ ?? rand(11, 18) };
     this.phase = rand(0, 6);
-    this.collider = game.world.addCollider(0, 0, 0, 0, 0, 0, { nav: false, blocksMove: false });
-    this.collider.vehicle = this;
-    this.gunner = game.spawnEnemy('mg', this.pos, { mount: this, mountOffset: new THREE.Vector3(0, 1.15, 1.85), state: 'combat', yaw: 0, noDrop: true });
-    this.gunner.model.userData.parts.gunPivot.visible = true;
-    this.riders = [this.gunner];
-    if (opts.rocket) {
-      const r = game.spawnEnemy('rocketeer', this.pos, { mount: this, mountOffset: new THREE.Vector3(0.55, 1.15, 0.9), state: 'combat', noDrop: true });
-      this.riders.push(r);
-    }
+    this.mode = 'chase'; this.ramT = rand(0.3, 1.5); this.ram = null; this.hitCd = 0;
+    this.flats = 0; this.swerveT = 0; this.tilt = 0;
+
+    // Hit zones: each collider knows its box relative to the vehicle, and the part it belongs to.
+    this.colliders = [];
+    const zone = (x0, y0, z0, x1, y1, z1, part = null) => {
+      const c = game.world.addCollider(0, y0, 0, 0, y1, 0, { nav: false, blocksMove: false, material: 'metal' });
+      c.vehicle = this; c.part = part; c.box = [x0, z0, x1, z1];
+      this.colliders.push(c);
+      if (part) part.collider = c;
+      return c;
+    };
+    this.collider = zone(-1, 0.42, -2.42, 1, 1.3, 2.42);
+    zone(-1, 1.3, 0.47, 1, 1.6, 2.42); // cab back + bed sides
+    zone(-0.95, 2.12, -1.1, 0.95, 2.22, 0.5); // roof
+    this.engine = { kind: 'engine', hp: 270 * k, maxHp: 270 * k, dead: false };
+    zone(-0.68, 0.7, -2.6, 0.68, 1.62, -1.2, this.engine);
+    this.tires = TECH_WHEELS.map(([wx, wz], i) => {
+      const t = { kind: 'tire', i, hp: 75 * k, dead: false };
+      zone(wx - 0.22, 0, wz - 0.54, wx + 0.22, 1.02, wz + 0.54, t);
+      return t;
+    });
+    this.parts = [this.engine, ...this.tires];
+
+    const crew = (type, offset, o = {}) => game.spawnEnemy(type, this.pos, { mount: this, mountOffset: offset.clone(), state: 'combat', yaw: 0, noDrop: true, ...o });
+    this.driver = crew('driver', DRIVER_SEAT, { crouch: true });
+    this.gunner = crew('mg', new THREE.Vector3(0, 1.15, 1.85));
+    this.riders = [this.driver, this.gunner];
+    if (opts.rocket) this.riders.push(crew('rocketeer', new THREE.Vector3(0.55, 1.15, 0.9)));
     for (const r of this.riders) { r.target = game.players[0]; r.lastKnown = r.target.pos.clone(); }
     this.syncCollider();
   }
 
   cleanup() {
     this.game.scene.remove(this.model);
-    for (const r of this.riders) { r.dead = true; r.removeModel(); }
-    if (!this.collider.dead) this.game.world.removeCollider(this.collider);
+    for (const r of this.riders) if (r.mount === this) { r.dead = true; r.removeModel(); }
+    this.removeColliders();
+  }
+
+  removeColliders() {
+    for (const c of this.colliders) if (!c.dead) this.game.world.removeCollider(c);
   }
 
   syncCollider() {
-    const c = this.collider;
-    c.min.x = this.pos.x - 1.05; c.max.x = this.pos.x + 1.05;
-    c.min.z = this.pos.z - 2.45; c.max.z = this.pos.z + 2.45;
-    c.min.y = 0.4; c.max.y = 1.95;
+    for (const c of this.colliders) {
+      const b = c.box;
+      c.min.x = this.pos.x + b[0]; c.max.x = this.pos.x + b[2];
+      c.min.z = this.pos.z + b[1]; c.max.z = this.pos.z + b[3];
+    }
   }
 
-  damage(n, src, explosive) {
+  damage(n, src, explosive, collider = null) {
     if (this.dead) return;
-    this.hp -= explosive ? n * 1.3 : n * 0.55;
+    if (!explosive && src && src.team === 'enemy') return; // stray rounds from their own side
+    const part = collider && collider.part;
+    if (!explosive && part && !part.dead) {
+      part.hp -= n;
+      if (part.hp <= 0) {
+        part.dead = true;
+        if (part.kind === 'engine') this.startCrash(src, 'Engine destroyed');
+        else this.blowTire(part, src);
+      }
+      return;
+    }
+    this.hp -= explosive ? n * 1.3 : n * 0.15; // bodywork soaks up bullets
     if (this.hp <= 0) this.destroy(src);
   }
 
-  destroy(src) {
-    this.dead = true; this.wreck = true;
+  blowTire(t, src) {
     const g = this.game;
-    g.explode(this.pos.clone().setY(1), { radius: 5, dmg: 80, owner: src, fx: 1.4 });
-    for (const r of this.riders) if (!r.dead) g.killEnemy(r, src, { explosive: true });
-    this.model.traverse((o) => { if (o.isMesh) { o.material = o.material.clone(); o.material.color.multiplyScalar(0.22); } });
-    this.model.rotation.z = rand(-0.4, 0.4);
-    if (src && src.isHuman) { g.momentum.add(14, src); g.popup('Technical destroyed', src, 'kill'); }
-    g.world.removeCollider(this.collider);
+    this.flats++;
+    this.model.userData.wheels[t.i].scale.set(0.62, 1, 0.62);
+    this.model.userData.wheels[t.i].position.y = 0.31;
+    this.tilt += TECH_WHEELS[t.i][0] < 0 ? 0.05 : -0.05;
+    const p = new THREE.Vector3(this.pos.x + TECH_WHEELS[t.i][0], 0.4, this.pos.z + TECH_WHEELS[t.i][1]);
+    g.fx.dust(p, null, [0.2, 0.2, 0.2]);
+    g.fx.sparks(p, null);
+    audio.play('tirePop', p, 1);
+    this.vel.x += Math.sign(TECH_WHEELS[t.i][0]) * 5; // it lurches toward the blown side
+    if (this.flats >= 2) { this.startCrash(src, 'Tires shot out'); return; }
+    if (this.mode === 'ram') this.endRam();
+    if (src && src.isHuman) g.popup('Tire blown! One more and it crashes', src, 'good');
+  }
+
+  /** Lose control: swerve, skid and roll, then blow up. */
+  startCrash(src, why) {
+    if (this.dead) return;
+    this.dead = true;
+    const g = this.game;
+    const away = Math.sign(this.pos.x - g.truck.pos.x) || (chance(0.5) ? 1 : -1);
+    const dir = this.pos.z < 9 ? away : (Math.sign(this.vel.x) || away); // never roll through the Ural
+    this.crash = { t: 0, len: rand(1.1, 1.7), dir, spin: -dir * rand(1.2, 2.4), roll: 0, src };
+    this.removeColliders();
+    audio.play('skid', this.pos, 1);
+    if (src && src.isHuman) { g.momentum.add(14, src); g.popup(`${why}: technical out of control!`, src, 'kill'); }
+    else g.popup(`${why}: technical out of control!`, null, 'good');
+  }
+
+  updateCrash(dt) {
+    const g = this.game, c = this.crash;
+    c.t += dt;
+    this.vel.z = damp(this.vel.z, g.truck.speed + 3, 2.2, dt); // drops back as it stops
+    this.vel.x = damp(this.vel.x, c.dir * 7, 4, dt);
+    this.pos.addScaledVector(this.vel, dt);
+    this.yaw += c.spin * dt;
+    if (c.t > 0.4) {
+      c.roll -= c.dir * 4.6 * dt;
+      if (!c.thrown) { // the crew is flung out as it goes over
+        c.thrown = true;
+        for (const r of this.riders) {
+          if (!r.dead) g.killEnemy(r, c.src, { explosive: true });
+          if (r.mount !== this) continue;
+          if (r === this.driver) r.model.visible = false;
+          else { r.mount = null; (this.fallen ||= []).push(r); }
+        }
+      }
+    }
+    this.pos.y = Math.abs(Math.sin(c.roll)) * 1.05 + Math.abs(Math.sin(c.roll / 2)) * 0.9;
+    this.model.position.copy(this.pos);
+    this.model.rotation.set(0, this.yaw, c.roll);
+    g.fx.sparks(new THREE.Vector3(this.pos.x + rand(-1, 1), 0.2, this.pos.z + rand(-2, 2)), null);
+    if (chance(dt * 30)) g.fx.smoke(this.pos.clone().setY(1), [0.25, 0.25, 0.25], 1.2);
+    let done = c.t > c.len || Math.abs(this.pos.x) > 12.5;
+    // It takes anything it hits with it.
+    for (const v of g.vehicles) {
+      if (v === this || !v.parts || v.dead) continue;
+      if (Math.abs(v.pos.x - this.pos.x) < 2.4 && Math.abs(v.pos.z - this.pos.z) < 4.8) { v.startCrash(c.src, 'Pile-up'); done = true; }
+    }
+    if (!done && this.hazardHit()) done = true;
+    if (done) this.destroy(c.src);
+  }
+
+  destroy(src) {
+    if (this.wreck) return;
+    const g = this.game;
+    const scored = this.dead;
+    this.dead = true; this.wreck = true;
+    for (const r of this.riders) {
+      if (!r.dead) g.killEnemy(r, src, { explosive: true });
+      if (r.mount === this) r.model.visible = false;
+    }
+    g.explode(this.pos.clone().setY(1), { radius: 5, dmg: 80, owner: src || g.players[0], fx: 1.4 });
+    this.model.traverse((o) => { if (o.isMesh) { o.material = o.material.clone(); o.material.color.multiplyScalar(0.22); o.material.emissive?.setHex(0); } });
+    if (!this.crash) this.model.rotation.z = rand(-0.4, 0.4);
+    if (!scored && src && src.isHuman) { g.momentum.add(14, src); g.popup('Technical destroyed', src, 'kill'); }
+    this.removeColliders();
+  }
+
+  // ------------------------------------------------------------ hazards on the road
+  hazardHit() {
+    for (const h of this.game.stage.hazards?.() || []) {
+      if (h.self === this) continue;
+      if (Math.abs(this.pos.x - h.x) < h.hw + 0.95 && Math.abs(this.pos.z - h.z) < h.hd + 2.3) return h;
+    }
+    return null;
+  }
+
+  /** Steer around barriers and wrecks. Returns the x to aim for, or null if the way is clear. */
+  avoid() {
+    const list = this.game.stage.hazards?.() || [];
+    let near = null, nd = Infinity;
+    for (const h of list) {
+      const d = this.pos.z - h.z;
+      if (h.self === this || d < -h.hd - 1 || d > (h.gapX != null ? 80 : 30) || d > nd) continue;
+      if (Math.abs(this.pos.x - h.x) < h.hw + 1.7) { near = h; nd = d; }
+    }
+    if (!near) return null;
+    if (near.gapX != null) return near.gapX;
+    let best = null, bd = Infinity;
+    for (const h of list) {
+      if (Math.abs(h.z - near.z) > 8) continue;
+      for (const s of [-1, 1]) {
+        const x = h.x + s * (h.hw + 2);
+        if (Math.abs(x) > ROAD_X || list.some((o) => Math.abs(o.z - near.z) <= 8 && Math.abs(o.x - x) < o.hw + 1.4)) continue;
+        const d = Math.abs(x - this.pos.x);
+        if (d < bd) { bd = d; best = x; }
+      }
+    }
+    return best;
+  }
+
+  // ------------------------------------------------------------ driving
+  startRam() {
+    const truck = this.game.truck;
+    const side = Math.sign(this.pos.x - truck.pos.x) || 1;
+    const room = Math.abs(truck.pos.x + side * 4.4) < ROAD_X;
+    this.mode = 'ram';
+    this.ram = { kind: room && chance(0.45) ? 'side' : 'rear', side, t: 0, slam: false };
+    audio.play('rev', this.pos, 1);
+  }
+
+  endRam() { this.mode = 'chase'; this.ram = null; this.ramT = rand(2.2, 4.5) + this.flats; }
+
+  updateCrew(dt) {
+    const g = this.game;
+    for (const r of this.riders) {
+      if (!r.dead || r.mount !== this) continue;
+      if (r.mountOffset.z < 0.3) r.model.visible = false; // slumped below the dashboard
+      else { r.mount = null; (this.fallen ||= []).push(r); } // tumbles off onto the road
+    }
+    if (this.riders.every((r) => r.dead)) { this.startCrash(this.riders.find((r) => r.killedBy?.isHuman)?.killedBy || null, 'Crew wiped out'); return; }
+    if (this.driver.dead && this.swerveT <= 0) {
+      if (!this.swerving) {
+        this.swerving = true;
+        this.swerveT = 2.2;
+        this.swerveX = (Math.sign(this.pos.x) || 1) * ROAD_X * (chance(0.5) ? 1 : -1);
+        if (this.mode === 'ram') this.endRam();
+        audio.play('skid', this.pos, 0.7);
+        g.popup('Driver hit! Someone else is grabbing the wheel', null, 'good');
+      } else {
+        // The next crew member slides into the seat, so a gun goes quiet but the car keeps coming.
+        const r = this.riders.find((x) => !x.dead);
+        this.swerving = false;
+        r.type = 'driver'; r.crouch = true;
+        r.setWeapon(null);
+        r.mountOffset.copy(DRIVER_SEAT);
+        this.driver = r;
+        this.ramT = rand(1.5, 3);
+      }
+    }
+    if (this.swerveT > 0) this.swerveT -= dt;
+  }
+
+  /** Bodywork contact with the Ural. */
+  contact() {
+    const g = this.game, truck = g.truck;
+    const dx = this.pos.x - truck.pos.x;
+    const penX = SIDE_CONTACT - Math.abs(dx), penZ = REAR_CONTACT - this.pos.z;
+    if (penX <= 0 || penZ <= 0 || this.pos.z < -6) return;
+    const rear = penZ < penX * 1.6;
+    const side = Math.sign(dx) || 1;
+    const swipe = Math.max(0, (truck.vx || 0) * side); // the Ural steering into it
+    const closing = rear ? Math.max(0, -this.vel.z) : Math.max(0, -this.vel.x * side + (truck.vx || 0) * side);
+    if (rear) { this.pos.z = REAR_CONTACT; this.vel.z = 7; }
+    else { this.pos.x = truck.pos.x + side * SIDE_CONTACT; this.vel.x = side * (4 + swipe); }
+    if (this.hitCd > 0) return;
+    this.hitCd = 1.2;
+    g.stage.onRam?.(g, this, { rear, side, closing, swipe });
+    if (this.mode === 'ram') this.endRam();
+    if (!rear && swipe > 3) this.damage(40 + swipe * 14, g.players.find((p) => p.driving) || null, true);
   }
 
   update(dt) {
     const g = this.game;
+    if (this.fallen) for (const r of this.fallen) if (r.pos.y > 0.02) r.pos.y = Math.max(0, r.pos.y - 5 * dt);
     if (this.wreck) {
       if (chance(dt * 8)) g.fx.smoke(this.pos.clone().setY(1.5), [0.1, 0.1, 0.1], 1.4);
+      if (this.crash) this.pos.y = Math.max(Math.abs(Math.sin(this.crash.roll)) * 1.05 + Math.abs(Math.sin(this.crash.roll / 2)) * 0.9, 0);
       this.model.position.copy(this.pos);
       if (this.pos.z > 160) this.removed = true;
       return;
     }
-    if (!this.retreat && this.riders.every((r) => r.dead)) this.retreat = true;
+    if (this.crash) { this.updateCrash(dt); return; }
+    this.updateCrew(dt);
+    if (this.dead) return;
+
     this.phase += dt;
+    this.hitCd = Math.max(0, this.hitCd - dt);
     const truck = g.truck;
-    let tx, tz;
-    if (this.retreat) { tx = this.home.x * 1.5; tz = this.pos.z + 30; }
-    else {
-      tx = truck.pos.x + this.home.x + Math.sin(this.phase * 0.7) * 1.2;
-      tz = this.home.z + Math.sin(this.phase * 0.43) * 4;
+    const dx = this.pos.x - truck.pos.x;
+    let tx, tz, lat = 6 - this.flats * 1.5, close = 19 - this.flats * 4;
+    if (this.swerveT > 0) { tx = this.swerveX; tz = 24; lat = 4.5; }
+    else if (this.mode === 'ram') {
+      const r = this.ram;
+      r.t += dt;
+      if (r.kind === 'rear') {
+        tx = truck.pos.x; tz = Math.abs(dx) < 1.6 ? 4 : 10;
+      } else if (!r.slam) {
+        tx = truck.pos.x + r.side * 4.4;
+        tz = Math.abs(dx) > 3 ? 1.5 : 9.5;
+        if (Math.abs(dx) > 3.4 && this.pos.z < 3.5) r.slam = true;
+      } else { tx = truck.pos.x; tz = 1.5; lat = 9; }
+      if (r.t > 7) this.endRam();
+    } else {
+      // Sit right on the tailgate between hits.
+      tx = truck.pos.x + this.home.x * 0.7 + Math.sin(this.phase * 0.7) * 1.4;
+      tz = this.home.z + Math.sin(this.phase * 0.43) * 3;
+      if (this.pos.z < 24) this.ramT -= dt;
+      const ramming = g.vehicles.reduce((n, v) => n + (v.mode === 'ram' && !v.dead ? 1 : 0), 0);
+      if (this.ramT <= 0 && ramming < 2 && this.pos.z < 24) this.startRam();
     }
-    tx = clamp(tx, -5.2, 5.2);
-    // Avoid ramming the player's truck.
-    if (Math.abs(this.pos.z) < 8 && Math.abs(this.pos.x - truck.pos.x) < 3.4) tx = truck.pos.x + Math.sign(this.pos.x - truck.pos.x || 1) * 3.6;
-    this.vel.x = clamp((tx - this.pos.x) * 1.4, -4, 4);
-    this.vel.z = clamp((tz - this.pos.z) * 0.9, -9, 12);
+    if (this.flats) tx += Math.sin(this.phase * 5) * 1.6; // fishtailing on the rim
+    if (this.swerveT <= 0) { const a = this.avoid(); if (a != null) { tx = a; lat = Math.max(lat, 7); } }
+    tx = clamp(tx, -ROAD_X, ROAD_X);
+    // Keep pursuers from driving through each other.
+    for (const v of g.vehicles) {
+      if (v === this || !v.parts || v.dead) continue;
+      const ox = this.pos.x - v.pos.x, oz = this.pos.z - v.pos.z;
+      if (Math.abs(ox) < 2.7 && Math.abs(oz) < 5.4) {
+        this.pos.x += (Math.sign(ox) || 1) * 2.5 * dt;
+        if (oz > 0) tz = Math.max(tz, v.pos.z + 5.8);
+      }
+    }
+    this.vel.x = damp(this.vel.x, clamp((tx - this.pos.x) * 2.4, -lat, lat), 5, dt);
+    this.vel.z = damp(this.vel.z, clamp((tz - this.pos.z) * 1.3, -close, 12), 4, dt);
     this.pos.x += this.vel.x * dt;
     this.pos.z += this.vel.z * dt;
-    this.model.position.copy(this.pos);
-    this.model.rotation.y = -this.vel.x * 0.04;
-    this.model.position.y = Math.sin(this.phase * 9) * 0.03;
+    this.contact();
+    if (this.dead) return;
+    if (this.hazardHit()) { this.startCrash(null, 'Hit a barrier'); return; }
+
+    this.yaw = -this.vel.x * 0.045;
+    this.model.position.set(this.pos.x, Math.sin(this.phase * 9) * 0.03, this.pos.z);
+    this.model.rotation.set(0, this.yaw, damp(this.model.rotation.z, this.tilt + this.vel.x * 0.012, 6, dt));
+    for (const w of this.model.userData.wheels) w.rotation.x -= (truck.speed - this.vel.z) * dt * 1.8;
     const mg = this.model.userData.mg;
-    if (this.gunner && !this.gunner.dead) {
-      mg.visible = true;
+    const manned = !this.gunner.dead && this.gunner !== this.driver;
+    if (manned) {
       this.gunner.model.userData.parts.gunPivot.visible = false;
-      mg.rotation.y = this.gunner.yaw - this.model.rotation.y;
+      mg.rotation.y = this.gunner.yaw - this.yaw;
       mg.rotation.x = this.gunner.aimPitch;
     } else mg.rotation.x = -0.4;
-    if (this.pos.z > 140) this.removed = true;
+    // Damage you can read at a glance: a hurt engine smokes, a flat tire throws sparks.
+    const hurt = 1 - this.engine.hp / this.engine.maxHp;
+    if (hurt > 0.35 && chance(dt * 22 * hurt)) g.fx.smoke(_v.set(this.pos.x, 1.6, this.pos.z - 1.7), hurt > 0.7 ? [0.1, 0.1, 0.1] : [0.6, 0.6, 0.6], 0.8);
+    for (const t of this.tires) if (t.dead && chance(dt * 25)) g.fx.sparks(_v.set(this.pos.x + TECH_WHEELS[t.i][0], 0.08, this.pos.z + TECH_WHEELS[t.i][1]), null);
     this.syncCollider();
   }
 }

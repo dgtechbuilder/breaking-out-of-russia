@@ -179,6 +179,9 @@ const SOUNDS = {
   // Ambush: a dissonant stab over a low thump, and the soldier's barked shout.
   ambush: { fn: (a, d) => { [622, 660, 933, 1245].forEach((f) => a.tone(d, { dur: 0.7, freq: f, to: f * 0.92, vol: 0.2, type: 'sawtooth', attack: 0.004 })); a.tone(d, { dur: 0.5, freq: 95, to: 32, vol: 1, type: 'triangle' }); a.noiseBurst(d, { dur: 0.3, freq: 2600, sweepTo: 500, q: 0.6, vol: 0.7 }); }, range: 1000 },
   ambushShout: { fn: (a, d) => { for (const [t, dur, f] of [[0, 0.16, 210], [0.2, 0.34, 260]]) { a.tone(d, { t, dur, freq: f, to: f * 0.7, vol: 0.45, type: 'sawtooth', attack: 0.015 }); a.noiseBurst(d, { t, dur, freq: 900, sweepTo: 600, q: 2.5, vol: 0.9, attack: 0.015 }); } }, range: 50 },
+  tirePop: { fn: (a, d) => { a.noiseBurst(d, { dur: 0.09, freq: 1500, q: 0.6, vol: 1.2 }); a.noiseBurst(d, { t: 0.05, dur: 0.5, type: 'highpass', freq: 3500, vol: 0.4 }); }, range: 80 },
+  skid: { fn: (a, d) => { a.noiseBurst(d, { dur: 0.9, freq: 1700, sweepTo: 900, q: 6, vol: 1.1, attack: 0.05 }); a.tone(d, { dur: 0.7, freq: 900, to: 520, vol: 0.12, type: 'sawtooth', attack: 0.05 }); }, range: 90 },
+  rev: { fn: (a, d) => { a.tone(d, { dur: 1.1, freq: 55, to: 170, vol: 0.55, type: 'sawtooth', attack: 0.1 }); a.noiseBurst(d, { dur: 1.0, type: 'lowpass', freq: 300, sweepTo: 900, vol: 0.4, attack: 0.1 }); }, range: 80 },
   truckHit: { fn: (a, d) => { a.noiseBurst(d, { dur: 0.3, type: 'lowpass', freq: 400, vol: 1 }); a.tone(d, { dur: 0.3, freq: 80, to: 40, vol: 0.8 }); }, range: 60 },
 };
 

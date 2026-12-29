@@ -427,14 +427,35 @@ export function animateHumanoid(model, s) {
 }
 
 // ---------------- Vehicles ----------------
-export function makeTruck(color = 0x4e5a3a, canvas = false) {
+export function makeTruck(color = 0x4e5a3a, canvas = false, openCab = false) {
   const g = new THREE.Group();
   const body = mat(color, { rough: 0.7 });
   const dark = mat(0x1c1c1c);
   // Cab (front at -Z)
   box(2.4, 1.1, 2.0, body, 0, 1.15, -2.3, g); // hood/engine
-  box(2.5, 1.5, 1.7, body, 0, 1.95, -1.0, g); // cab
-  box(2.3, 0.6, 0.05, mat(0x8fb3c9, { rough: 0.1, metal: 0.4, emissive: 0x1a2a33 }), 0, 2.25, -1.86, g); // windshield
+  if (openCab) {
+    // Roof and windshield cut away: the driver sits in the open with a clear view of the road.
+    box(2.5, 0.5, 1.7, body, 0, 1.4, -1.0, g); // cab floor and sills
+    box(0.1, 0.35, 1.5, body, -1.2, 1.8, -0.95, g); // doors
+    box(0.1, 0.35, 1.5, body, 1.2, 1.8, -0.95, g);
+    box(2.3, 0.22, 0.3, dark, 0, 1.76, -1.68, g); // dashboard
+    for (const sx of [-0.6, 0.6]) {
+      box(0.75, 0.16, 0.6, mat(0x3a2f26), sx, 1.72, -0.65, g); // seats
+      box(0.75, 0.5, 0.14, mat(0x3a2f26), sx, 1.95, -0.28, g);
+    }
+    const wheel = new THREE.Group();
+    wheel.position.set(-0.6, 1.98, -1.42);
+    wheel.rotation.x = -1.0;
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.025, 8, 24), dark);
+    wheel.add(ring);
+    box(0.4, 0.035, 0.02, dark, 0, 0, 0, wheel);
+    box(0.035, 0.2, 0.02, dark, 0, -0.1, 0, wheel);
+    g.add(wheel);
+    g.userData.steering = wheel;
+  } else {
+    box(2.5, 1.5, 1.7, body, 0, 1.95, -1.0, g); // cab
+    box(2.3, 0.6, 0.05, mat(0x8fb3c9, { rough: 0.1, metal: 0.4, emissive: 0x1a2a33 }), 0, 2.25, -1.86, g); // windshield
+  }
   box(2.6, 0.25, 0.3, dark, 0, 0.75, -3.35, g); // bumper
   const lightM = mat(0xfff3c0, { emissive: 0xfff0b0, ei: 1.5 });
   box(0.3, 0.2, 0.06, lightM, -0.9, 1.35, -3.32, g);
@@ -461,31 +482,49 @@ export function makeTruck(color = 0x4e5a3a, canvas = false) {
   return g;
 }
 
+/** Pursuit pickup: open windows show the driver; engine, tires and crew can all be shot. */
 export function makeTechnical(color = 0x6b6650) {
   const g = new THREE.Group();
   const body = mat(color, { rough: 0.6, metal: 0.2 });
   const dark = mat(0x1a1a1a);
+  const steel = mat(0x8d9399, { rough: 0.4, metal: 0.6, edge: 0.6 });
   box(2.0, 0.7, 4.8, body, 0, 0.85, 0, g);
-  box(1.9, 0.75, 1.6, body, 0, 1.55, -0.3, g);
-  box(1.8, 0.5, 0.05, mat(0x8fb3c9, { rough: 0.1, emissive: 0x1a2a33 }), 0, 1.6, -1.12, g);
+  // Open cab: cowl, pillars and roof
+  box(1.9, 0.16, 1.6, body, 0, 1.24, -0.3, g);
+  for (const [x, z] of [[-0.9, -1.05], [0.9, -1.05], [-0.9, 0.46], [0.9, 0.46]]) box(0.09, 0.9, 0.09, body, x, 1.7, z, g);
+  box(1.9, 0.08, 1.65, body, 0, 2.18, -0.3, g);
+  box(1.9, 0.5, 0.06, body, 0, 1.5, 0.5, g);
+  // Exposed engine block with a red rocker cover, plus grille
+  box(1.1, 0.26, 1.0, steel, 0, 1.31, -1.75, g);
+  box(0.7, 0.12, 0.8, mat(0xc23a22, { rough: 0.5, edge: 0.6 }), 0, 1.49, -1.75, g);
+  box(1.2, 0.36, 0.06, dark, 0, 0.92, -2.43, g);
+  // Ram bar
+  box(2.2, 0.22, 0.2, steel, 0, 0.62, -2.52, g);
   box(0.06, 0.4, 2.0, body, -0.97, 1.4, 1.4, g);
   box(0.06, 0.4, 2.0, body, 0.97, 1.4, 1.4, g);
   box(2.0, 0.4, 0.06, body, 0, 1.4, 2.4, g);
   // MG mount
-  cyl(0.05, 0.05, 0.9, dark, 8, 0, 1.6, 1.2, g);
+  cyl(0.05, 0.05, 1.15, dark, 8, 0, 1.75, 1.2, g);
   const lightM = mat(0xfff3c0, { emissive: 0xfff0b0, ei: 1.5 });
-  box(0.3, 0.15, 0.05, lightM, -0.7, 1.0, -2.42, g);
-  box(0.3, 0.15, 0.05, lightM, 0.7, 1.0, -2.42, g);
+  box(0.3, 0.15, 0.05, lightM, -0.8, 1.0, -2.42, g);
+  box(0.3, 0.15, 0.05, lightM, 0.8, 1.0, -2.42, g);
+  // Tires stick out past the body so they can be shot from the front
   const wm = mat(0x151515, { rough: 0.9 });
-  for (const [x, z] of [[-0.95, -1.5], [0.95, -1.5], [-0.95, 1.5], [0.95, 1.5]]) {
-    const w = cyl(0.42, 0.42, 0.3, wm, 12, x, 0.42, z, g); w.rotation.z = Math.PI / 2;
+  const wheels = [];
+  for (const [x, z] of TECH_WHEELS) {
+    const w = cyl(0.5, 0.5, 0.36, wm, 12, x, 0.5, z, g); w.rotation.z = Math.PI / 2;
+    const hub = cyl(0.22, 0.22, 0.38, steel, 8, 0, 0, 0, w);
+    hub.castShadow = false;
+    wheels.push(w);
   }
+  g.userData.wheels = wheels;
   const mg = makeGun('pkm');
-  mg.position.set(0, 2.1, 1.2);
+  mg.position.set(0, 2.36, 1.2);
   g.add(mg);
   g.userData.mg = mg;
   return g;
 }
+export const TECH_WHEELS = [[-1.16, -1.5], [1.16, -1.5], [-1.16, 1.5], [1.16, 1.5]];
 
 export function makeDrone() {
   const g = new THREE.Group();

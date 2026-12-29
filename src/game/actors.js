@@ -290,12 +290,13 @@ export class Soldier extends Actor {
       if (this.team === 'squad') {
         head = Math.random() < 0.18;
         dmg = (WEAPONS[this.weaponType].dmg || 30) * (head ? 2 : 1) * 0.9;
+        if (t.mount) dmg *= 0.45; // vehicle crews are the players' problem
       }
       g.damageActor(t, dmg, this, { head, dir: _dir.clone() });
     } else if (res) {
       end = res.point;
       g.impactFX(res.point, res.normal, res.collider);
-      if (res.collider && res.collider.vehicle) res.collider.vehicle.damage(def.aiDmg || 8, this);
+      if (res.collider && res.collider.vehicle) res.collider.vehicle.damage(def.aiDmg || 8, this, false, res.collider);
     } else {
       end = muz.clone().addScaledVector(_dir, dist + 30);
     }
