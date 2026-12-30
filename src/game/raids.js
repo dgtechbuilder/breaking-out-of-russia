@@ -167,7 +167,7 @@ export class DroneRaids {
   // ------------------------------------------------------------------ raids
   updateRaids(dt) {
     const g = this.game, cfg = this.cfg;
-    if (!cfg || g.over || g.jammed > 0 || (cfg.when && !cfg.when(g))) return;
+    if (!cfg || g.over || g.jammed > 0 || g.pacing.quiet > 0 || (cfg.when && !cfg.when(g))) return;
     this.t -= dt;
     if (this.t <= 0) {
       this.t = rand(...cfg.every(g));
