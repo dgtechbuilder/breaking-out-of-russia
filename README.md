@@ -56,12 +56,8 @@ works — ES modules just need to be served over HTTP, not opened as `file://`.)
 - **Cover everywhere** — shipping containers, jersey barriers, sand-basket walls, sheds and ruined
   houses break up every sightline. Barriers are 1.2 m tall: crouch to hide, stand to shoot over. In
   the convoy, sandbags on the Ural's tailgate do the same job.
-- **Fun 3D characters** — rounded, toy-like figures with 3D eyes that blink, breathing idles, a
-  swaggering walk and a lean into the run. Every squadmate has their own style (Kofi's pom-pom beanie,
-  round glasses and backpack; Tendai's backwards cap, goatee and gold chain; Moussa's afro and beard),
-  and enemy types read at a glance (goggled helmets, moustached ushanka gunners, officers in peaked
-  caps and shades, balaclava rocketeers, ghillie snipers). About 9 draw calls per character, and
-  lighter meshes in low-quality / mobile mode.
+- **Character looks** — each squad member has their own face, build, hair, headgear and clothes,
+  and the player's character is the one you made in the opening
 - **A living world** — a gradient sky with drifting
   clouds (stars and a moon at night), distant artillery flashes and rumbles, sweeping searchlights,
   burning barrels, smoking wrecks and waving flags. Static props are merged into a handful of draw
