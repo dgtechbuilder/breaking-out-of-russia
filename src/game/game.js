@@ -160,7 +160,9 @@ export class Game {
   spawnSquad(inputs) {
     const n = inputs.length;
     const looks = squadLooks();
-    for (let i = 0; i < 4; i++) {
+    // Story flashbacks are solo memories: no AI squad.
+    const total = this.stage.solo ? n : 4;
+    for (let i = 0; i < total; i++) {
       const sp = this.spawnPoints[i] || this.spawnPoints[0] || { x: 0, z: 0 };
       if (i < n) {
         const p = new Player(this, i, inputs[i], looks[i]);
@@ -1088,7 +1090,7 @@ export class Game {
       this.fx.setScale(v.h, p.camera.fov);
       this.sky.follow(p.camera.position);
       r.render(this.scene, p.camera);
-      if (!p.dead && !p.driving) {
+      if (!p.dead && !p.driving && !this.stage.unarmed) {
         r.clearDepth();
         r.render(p.vmScene, p.vmCam);
       }

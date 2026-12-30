@@ -175,6 +175,7 @@ const SOUNDS = {
   grenadeShout: { fn: (a, d) => { for (const [t, f] of [[0, 190], [0.14, 240], [0.28, 200]]) { a.tone(d, { t, dur: 0.12, freq: f, to: f * 0.8, vol: 0.4, type: 'sawtooth', attack: 0.012 }); a.noiseBurst(d, { t, dur: 0.12, freq: 1000, q: 2.5, vol: 0.7, attack: 0.012 }); } }, range: 50 },
   whiz: { fn: (a, d) => a.noiseBurst(d, { dur: 0.12, freq: 3200, sweepTo: 1200, q: 2, vol: 0.25 }), range: 1000 },
   objective: { fn: (a, d) => { [523, 659, 784].forEach((f, i) => a.tone(d, { t: i * 0.11, dur: 0.3, freq: f, vol: 0.25, type: 'square' })); }, range: 1000 },
+  whistle: { fn: (a, d) => { a.tone(d, { dur: 0.35, freq: 2900, vol: 0.28, type: 'triangle' }); a.tone(d, { t: 0.45, dur: 0.9, freq: 2900, to: 2750, vol: 0.3, type: 'triangle' }); }, range: 1000 },
   click: { fn: (a, d) => a.tone(d, { dur: 0.04, freq: 1200, vol: 0.2, type: 'square' }), range: 1000 },
   mortarWhistle: { fn: (a, d) => a.tone(d, { dur: 1.3, freq: 1800, to: 500, vol: 0.25 }), range: 120 },
   // Weapon draw: cloth swipe, sling rattle and a solid bolt/slide rack.

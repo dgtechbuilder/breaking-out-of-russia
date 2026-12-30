@@ -14,6 +14,7 @@ import { setupDating } from './story/dating.js';
 import { setupFactory } from './story/factory.js';
 import { setupPath } from './story/path.js';
 import { loadProfile, fillHero } from './story/profile.js';
+import { FLASHBACK_STAGES } from './story/scenes.js';
 
 const { Feel } = window;
 
@@ -40,6 +41,8 @@ const pads = []; // joined GamepadInput instances (P2..P4)
 const touch = new TouchInput();
 const freePads = () => [...getPads()].filter((g) => g && !pads.some((p) => p.index === g.index)).map((g) => g.index);
 const p1Input = new HybridInput(kbm, freePads, touch);
+// Flashbacks are Emeka's memories: one character, and every controller can drive him.
+const storyInput = new HybridInput(kbm, () => [...(navigator.getGamepads?.() || [])].filter(Boolean).map((g) => g.index), touch);
 const state = {
   screen: 'title', prev: 'title', game: null, stageId: 'camp', campaign: false,
   difficulty: 'veteran', progress: loadProgress(),
@@ -101,9 +104,9 @@ function renderStages() {
   $('#stageCards').innerHTML = STAGES.map((s, i) => {
     const best = state.progress[s.id];
     return `<div class="card" tabindex="0" role="button" data-stage="${s.id}"><div class="num">STAGE ${i + 1}</div><h3>${s.name}</h3><p>${s.subtitle}</p>
-      <p>${['Close-quarters shootout through the sleeping quarters, armory and main gate. Start with nothing but a shovel.',
-        'One of you drives the stolen Ural; everyone else hangs out the back and fends off technicals and roadblocks.',
-        'Waves of troops, snipers and fortified roadblocks across a cratered highway to the Ukrainian line.'][i]}</p>
+      <p>${{ duty: 'March to the trenches, shoot down drones, march back. Fall behind and the guards shoot you in the leg.', camp: 'Close-quarters shootout through the sleeping quarters, armory and main gate. Start with nothing but a shovel.',
+        convoy: 'One of you drives the stolen Ural; everyone else hangs out the back and fends off technicals and roadblocks.',
+        border: 'Waves of troops, snipers and fortified roadblocks across a cratered highway to the Ukrainian line.' }[s.id]}</p>
       <div class="best">${best ? `Cleared · best ${fmtTime(best.time)} · ${best.kills} kills` : 'Not cleared yet'}</div></div>`;
   }).join('');
   document.querySelectorAll('[data-stage]').forEach((c) => c.addEventListener('click', () => {
@@ -134,6 +137,7 @@ function renderSettings() {
   segment($('#feelSeg'), [[2, 'Full'], [1, 'Gentle'], [0, 'Off']], Feel.level, (v) => Feel.set(+v));
   seg('rumbleSeg', 'rumble', [[true, 'On'], [false, 'Off']]);
   seg('modeSeg', 'playMode', [['pc', 'PC'], ['mobile', 'Mobile']], settings.mode);
+  seg('fbSeg', 'flashbacks', [[true, 'On'], [false, 'Off']]);
   seg('qualSeg', 'quality', [['auto', 'Auto'], ['high', 'High'], ['low', 'Low (mobile)']]);
   bind('fov', 'fov', (x) => `${x}°`);
   bind('vol', 'volume', (x) => `${Math.round(x * 100)}%`);
@@ -295,15 +299,19 @@ $('#briefGo').addEventListener('click', () => { audio.init(); startStage(state.s
 
 /** `from` is a checkpoint and the clock when the last try ended (see pacing.js). */
 function startStage(id, from = null) {
+  endFlashbackState();
+  launch(stageById(id), [p1Input, ...pads], (r) => endStage(r), from);
+}
+
+function launch(stage, inputs, onEnd, from = null) {
   if (state.game) { state.game.dispose(); state.game = null; }
   hudRoot.innerHTML = '';
   applyMode();
-  const stage = stageById(id);
   state.game = new Game({
     renderer, hudRoot, stage, difficulty: state.difficulty,
-    inputs: [p1Input, ...pads],
+    inputs,
     from,
-    onEnd: (r) => endStage(r),
+    onEnd,
     onPause: () => pause(),
   });
   state.game.input0Relock = () => { if (state.screen === 'play') kbm.requestLock(); };
@@ -323,6 +331,9 @@ function pause() {
   if (!g || g.over || state.screen !== 'play') return;
   g.paused = true;
   const st = g.stash;
+  $('#skipFlash').style.display = state.flash ? '' : 'none';
+  $('#restart').textContent = state.flash ? 'Restart Flashback' : 'Restart Stage';
+  if (state.flash) { $('#pauseStash').innerHTML = `${g.stage.subtitle}<br>Flashback · walk up to people and things to choose`; show('pause'); return; }
   $('#pauseStash').innerHTML = `${g.stage.name} · ${DIFFICULTY[state.difficulty].label} · ${settings.mode === 'mobile' ? 'Mobile' : 'PC'} mode · ${fmtTime(g.time)}<br>Squad stash — optics ${st.optic}, drums ${st.drum}, suppressors ${st.suppressor}, fuel ${st.fuel}, flare kits ${st.flarekit}`;
   show('pause');
 }
@@ -335,8 +346,9 @@ function resume() {
   if (!touch.enabled && performance.now() - lastPadNav > 3000) kbm.requestLock();
 }
 $('#resume').addEventListener('click', resume);
-$('#restart').addEventListener('click', () => startStage(state.stageId));
-$('#quit').addEventListener('click', () => { if (state.game) { state.game.dispose(); state.game = null; } hudRoot.innerHTML = ''; show('title'); });
+$('#restart').addEventListener('click', () => (state.flash ? flashback(state.flash.stageId, state.flash.then) : startStage(state.stageId)));
+$('#skipFlash').addEventListener('click', () => endFlashback());
+$('#quit').addEventListener('click', () => { endFlashbackState(); if (state.game) { state.game.dispose(); state.game = null; } hudRoot.innerHTML = ''; show('title'); });
 
 function endStage(r) {
   const g = state.game;
@@ -378,8 +390,38 @@ function endStage(r) {
   $('#rNext')?.addEventListener('click', () => briefing(STAGES[idx + 1].id));
   $('#rLast')?.addEventListener('click', () => startStage(s.id, { checkpoint: cp, time: st.time }));
   $('#rRetry').addEventListener('click', () => startStage(s.id));
-  $('#rMenu').addEventListener('click', () => { g.dispose(); state.game = null; hudRoot.innerHTML = ''; show('title'); });
-  show('result');
+  $('#rMenu').addEventListener('click', () => { if (state.game) state.game.dispose(); state.game = null; hudRoot.innerHTML = ''; show('title'); });
+  // Frontline Duty has no flashback of its own; the story ones follow Camp Lockdown, Convoy and Border.
+  // The Offer tells how the job agent recruited you, so it is left out when the dating app did.
+  if (r.win && settings.flashbacks && FLASHBACK_STAGES[s.id] && !(s.id === 'camp' && loadProfile().path === 'dating')) {
+    $('#resBtns').insertAdjacentHTML('beforeend', '<button class="b" id="rFlash">Rewatch flashback</button>');
+    $('#rFlash')?.addEventListener('click', () => flashback(s.id, () => show('result')));
+    flashback(s.id, () => show('result'));
+  } else show('result');
+}
+
+// ------------------------------------------------------------------ story flashbacks
+// After a cleared stage the game cuts back in time to a small playable scene: walk Emeka
+// up to people and things to make his choices. Choices are remembered across flashbacks
+// (and sessions), but every path leads to the same trap.
+function flashback(stageId, then) {
+  state.flash = { stageId, then };
+  document.body.classList.add('story-mode');
+  launch(FLASHBACK_STAGES[stageId], [storyInput], () => endFlashback());
+}
+
+function endFlashbackState() {
+  state.flash = null;
+  document.body.classList.remove('story-mode');
+}
+
+function endFlashback() {
+  const f = state.flash;
+  if (!f) return;
+  endFlashbackState();
+  if (state.game) { state.game.dispose(); state.game = null; }
+  hudRoot.innerHTML = '';
+  f.then();
 }
 
 // Pointer lock handling
@@ -391,7 +433,7 @@ window.addEventListener('touchstart', () => audio.init(), { passive: true });
 document.addEventListener('pointerlockchange', () => {
   const locked = document.pointerLockElement === canvas;
   $('#clickToPlay').style.display = state.screen === 'play' && !locked && !kbm.dragLook && !touch.enabled ? 'block' : 'none';
-  if (!locked && state.screen === 'play' && state.game && !state.game.over && !state.game.players.some((p) => p.ui)) pause();
+  if (!locked && state.screen === 'play' && state.game && !state.game.over && state.game.time > 0.4 && !state.game.players.some((p) => p.ui)) pause();
 });
 
 window.addEventListener('resize', () => {
