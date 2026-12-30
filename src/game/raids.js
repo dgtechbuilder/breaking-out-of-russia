@@ -17,6 +17,8 @@ import { audio } from '../core/audio.js';
 export const LOCK_CHANCE = 0.5;
 export const LOCK_TIME = 3;
 const START_GRACE = 8; // seconds to get your bearings before any drone can lock on
+const BLAST_R = 4.5;
+const WARN_TIME = 3; // the red circle shows up this many seconds before impact
 const SIGHT = 75; // how far away a drone still counts as seen
 const MAX_FPV = 8;
 
@@ -144,7 +146,23 @@ function pose(d, dt) {
 function blast(g, pos) {
   // fort: 1 keeps gates and barricades standing. Until the alarm is up, guards take it for the
   // war outside and do not come looking for you.
-  g.explode(pos.clone(), { radius: 4.5, dmg: 140, owner: BLAST, fort: 1, fx: 0.8, quiet: !g.alarm });
+  g.explode(pos.clone(), { radius: BLAST_R, dmg: 140, owner: BLAST, fort: 1, fx: 0.8, quiet: !g.alarm });
+}
+
+/** Red circle the size of the blast, with an inner ring that closes as the drone comes down. */
+function makeWarning() {
+  const w = new THREE.Group();
+  const part = (geo, opacity) => {
+    // Normal blending: additive red washes out to white on snow.
+    const m = new THREE.Mesh(geo.rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xff1408, transparent: true, opacity, depthWrite: false, fog: false, toneMapped: false }));
+    m.renderOrder = 4;
+    w.add(m);
+    return m;
+  };
+  w.userData.fill = part(new THREE.CircleGeometry(BLAST_R, 40), 0.2);
+  part(new THREE.RingGeometry(BLAST_R - 0.3, BLAST_R, 48), 0.95);
+  w.userData.closing = part(new THREE.RingGeometry(BLAST_R - 0.35, BLAST_R, 48), 0.9);
+  return w;
 }
 
 export class DroneRaids {
@@ -161,6 +179,7 @@ export class DroneRaids {
     this.updateRaids(dt);
     this.updateSightings(dt);
     this.updateLocks(dt);
+    this.updateWarnings();
     this.updateFlak(dt);
   }
 
@@ -276,6 +295,39 @@ export class DroneRaids {
     if (n) { el.innerHTML = `<b>${n}</b>DRONE LOCKED ON${p.weapons.some((w) => w && !w.def.melee) ? ' — SHOOT IT DOWN' : ''}`; audio.play('click', null, 0.8); }
     el._n = n;
     el.style.display = n ? 'block' : 'none';
+  }
+
+  // ------------------------------------------------------------------ red circle underfoot
+  /** Seconds until this drone hits p, or Infinity if it is not coming down on them. */
+  impactIn(d, p) {
+    if (d.dead) return Infinity;
+    if (d.lock) return d.lock.p === p ? d.lock.t : Infinity;
+    if (!d.fpv || d.target !== p) return Infinity;
+    const c = d.aim || p.chest(_v);
+    const t = d.pos.distanceTo(c) / (d.speed * 1.5);
+    return t < WARN_TIME && (d.diving || this.game.world.clear(d.pos, c)) ? t : Infinity;
+  }
+
+  updateWarnings() {
+    const g = this.game;
+    for (const p of g.players) {
+      let t = Infinity, from = null;
+      if (!p.dead && !p.downed && !p.surrendered && !g.over) {
+        for (const d of g.drones) { const k = this.impactIn(d, p); if (k < t) { t = k; from = d; } }
+      }
+      let w = p._droneWarn;
+      if (!from) { if (w) w.visible = false; continue; }
+      if (!w) { w = p._droneWarn = makeWarning(); g.scene.add(w); }
+      // It follows you until the drone commits, then stays on the spot it will hit.
+      const at = !from.lock && from.aim ? from.aim : p.driving ? p.camera.getWorldPosition(_v) : p.pos;
+      if (p.driving) w.position.y = g.world.groundY + 0.08;
+      else if (p.onGround || !w.visible) w.position.y = p.pos.y + 0.08;
+      w.position.x = at.x; w.position.z = at.z;
+      const { fill, closing } = w.userData;
+      fill.material.opacity = 0.2 + 0.14 * Math.sin(g.time * 16);
+      closing.scale.setScalar(Math.max(0.08, Math.min(1, t / WARN_TIME))); // shuts on you as it lands
+      w.visible = true;
+    }
   }
 
   // ------------------------------------------------------------------ everyone shoots back

@@ -33,6 +33,7 @@ export function squadBody(look) {
 
 const _v = new THREE.Vector3(), _d = new THREE.Vector3();
 export const ROLL_TIME = 0.55;
+const LIMP = [1, 0.82, 0.7, 0.62];
 const RUN = 5.6, SPRINT = 8.3, SPRINT_FIRING = 11; // m/s
 
 export class Player extends Actor {
@@ -92,8 +93,12 @@ export class Player extends Actor {
     this.viewport = { x: 0, y: 0, w: 1, h: 1 };
     this.driving = false;
     this.surrendered = false;
+    this.legWounds = 0; // lasting leg injuries (frontline duty): slower, then no sprint or roll
     this.rebuildViewmodel();
   }
+
+  /** Movement multiplier from leg wounds. They never heal within a stage. */
+  get limp() { return LIMP[Math.min(this.legWounds, LIMP.length - 1)]; }
 
   get weapon() { return this.weapons[this.cur]; }
 
@@ -162,6 +167,21 @@ export class Player extends Actor {
       it.reload = false; it.molotov = it.flare = it.melee = false; it.callin = -1; it.slot = -1; it.cycle = 0; it.roll = false; it.crouchPressed = false;
     }
 
+    if (g.stage.unarmed) {
+      // Flashbacks: no weapons, just walking and talking.
+      it.fire = it.firePressed = it.ads = it.adsPressed = false;
+      it.reload = it.molotov = it.flare = it.melee = it.roll = false;
+      it.callin = -1; it.slot = -1; it.cycle = 0;
+    }
+    this.slung = !!g.stage.weaponsDown?.(g, this);
+    if (this.slung) {
+      // Weapons slung (e.g. marching under guard): walk, look and interact only.
+      it.fire = it.firePressed = it.ads = it.adsPressed = false;
+      it.reload = it.molotov = it.flare = it.melee = false;
+      it.callin = -1;
+    }
+    if (this.legWounds >= 2) it.roll = false;
+
     if (this.driving) { this.updateDriving(dt); return; }
 
     // ---------------- Look ----------------
@@ -226,10 +246,11 @@ export class Player extends Actor {
     this.shotAgo = (this.shotAgo ?? 9) + dt;
     const firing = this.shotAgo < 0.45;
     const canSprintThisWay = firing ? ml > 0.3 && mz > -0.3 : mz > 0.3 && !it.ads;
-    this.sprinting = it.sprint && canSprintThisWay && !this.downed && !this.crouch;
+    this.sprinting = it.sprint && canSprintThisWay && !this.downed && !this.crouch && this.legWounds < 2; // two leg wounds: no sprint
     let speed = this.sprinting ? (firing ? SPRINT_FIRING : SPRINT) : RUN;
     if (this.crouch) speed = 2.9;
     speed *= lerp(1, 0.85, this.ads) * (w.def.moveMult || 1);
+    speed *= this.limp;
     if (this.downed) speed = 0.9;
 
     if (this.rollT > 0) {
@@ -452,7 +473,9 @@ export class Player extends Actor {
     const w = this.weapon;
     this.camY = damp(this.camY, this.eyeH, 14, dt);
     const bobA = this.onGround ? Math.min(1, Math.hypot(this.vel.x, this.vel.z) / 6) * (1 - this.ads * 0.85) : 0;
-    const by = Math.sin(this.bobT * 2) * 0.035 * bobA;
+    let by = Math.sin(this.bobT * 2) * 0.035 * bobA;
+    // Limp: the view dips on every step onto the wounded leg.
+    if (this.legWounds) by -= Math.max(0, Math.sin(this.bobT)) * 0.03 * Math.min(this.legWounds, 3) * bobA;
     const bx = Math.cos(this.bobT) * 0.025 * bobA;
     const c = this.camera;
     c.position.set(this.pos.x + Math.cos(this.yaw) * bx, this.pos.y + this.camY + by, this.pos.z - Math.sin(this.yaw) * bx);
@@ -489,6 +512,9 @@ export class Player extends Actor {
     y += Math.abs(Math.sin(this.bobT)) * 0.012 * bobA + this.swayY * (1 - ads * 0.7);
     // sprint
     rx += -0.25 * this.sprintAmt; ry += 0.7 * this.sprintAmt; x -= 0.04 * this.sprintAmt; y -= 0.05 * this.sprintAmt;
+    // Slung: muzzle down, held low across the body.
+    this.slungAmt = damp(this.slungAmt || 0, this.slung ? 1 : 0, 8, dt);
+    rx += -0.9 * this.slungAmt; ry += 0.35 * this.slungAmt; y -= 0.12 * this.slungAmt; x -= 0.03 * this.slungAmt;
     // recoil
     z += this.kick * (type === 'rpg' ? 0.12 : 0.045); rx += this.kick * (type === 'makarov' ? 0.18 : 0.05);
     // reload dip

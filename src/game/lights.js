@@ -1,7 +1,7 @@
 // Shootable lights. Every light that gets shot out makes the camp darker, on screen and for the
 // guards: in the dark they have to be much closer to spot you, and they shoot worse.
 import * as THREE from 'three';
-import { mat, box, cyl } from '../core/models.js';
+import { mat, box, lampPost } from '../core/models.js';
 import { audio } from '../core/audio.js';
 import { clamp, dist2D } from '../core/util.js';
 
@@ -48,8 +48,7 @@ export class Lights {
   post(x, z, h = 5, side = 1, point = []) {
     const g = this.game, w = g.world;
     const post = new THREE.Group();
-    cyl(0.06, 0.08, h, mat(0x333333, { metal: 0.5 }), 6, x, h / 2, z, post);
-    box(0.7, 0.06, 0.06, mat(0x333333), x + 0.3 * side, h, z, post);
+    lampPost(post, x, z, h, side);
     w.addStatic(post);
     w.addCollider(x - 0.1, 0, z - 0.1, x + 0.1, h, z + 0.1, { material: 'metal' });
     const bx = x + 0.6 * side;

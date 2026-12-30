@@ -53,7 +53,7 @@ export function setupPath(onPick) {
       <button class="pt-card love" type="button" data-path="dating">
         <div class="pt-kind">DATING SIMULATOR</div>
         <h3>Looking for love</h3>
-        <p>Make a profile on the Sweetline app. Match with Anastasia from Moscow. Pick your replies as she falls for you, fast.</p>
+        <p>Make a profile on the Sweetline app. Choose between Anastasia, Daria, Alina, Yulia and Polina. Pick your replies as she falls for you, fast.</p>
         <span class="pt-go">Open the app ♥</span><span class="pt-art">♥</span>
       </button>
       <button class="pt-card work" type="button" data-path="factory">

@@ -1,7 +1,7 @@
 // Stage 1 — Camp Lockdown: close-quarters breakout through barracks, armory and gate.
 import * as THREE from 'three';
-import { M, wall, building, crate, crateStack, sandbags, barrel, bunk, workbench, pointLight, parkedTruck, jersey, hesco, container, shed, lowWall, fireBarrel, waveFlag, redBarrel, free, undergrowth, copse, forest } from './common.js';
-import { mat, box, makeTruck, makeFlag } from '../core/models.js';
+import { M, wall, building, crate, crateStack, sandbags, barrel, bunk, workbench, pointLight, parkedTruck, jersey, hesco, container, shed, lowWall, fireBarrel, waveFlag, redBarrel, free, undergrowth, copse, forest, lockers, messTable, windowOn, timberBarricade, wireRest, wireCoil, tyreWall, tippedTable, tankTrap, concreteBlock } from './common.js';
+import { mat, box, hull, mergeGroup, makeTruck, makeFlag } from '../core/models.js';
 import { Weapon } from '../game/weapons.js';
 import { audio } from '../core/audio.js';
 import { settings } from '../core/input.js';
@@ -95,6 +95,13 @@ export const camp = {
       const len = Math.hypot(x1 - x0, z1 - z0);
       const m = box(x1 === x0 ? 0.06 : len, 0.06, x1 === x0 ? len : 0.06, wireM, (x0 + x1) / 2, 3.9, (z0 + z1) / 2);
       S.add(m);
+      // Razor wire on leaning brackets
+      const run = new THREE.Group();
+      if (!settings.lowQuality) wireCoil(run, len, 4.02, 0.24, 0.5);
+      for (let a = -len / 2 + 0.3; a < len / 2; a += 4.2) box(0.05, 0.62, 0.05, wireM, a, 3.92, 0, run).rotation.x = 0.35;
+      run.position.set((x0 + x1) / 2, 0, (z0 + z1) / 2);
+      if (x1 === x0) run.rotation.y = Math.PI / 2;
+      w.addStatic(run);
     }
     g.mapFeatures.push({ x: 0, z: -72, w: 18, d: 18, color: 'rgba(40,42,45,0.9)' });
     g.mapFeatures.push({ x: 48, z: -47, w: 32, d: 8, color: 'rgba(40,42,45,0.9)' });
@@ -102,9 +109,13 @@ export const camp = {
     // ---------- Barracks (start) ----------
     building(w, -9, -5, 9, 9, 3.2, M.wood(), M.roof(), [{ side: 'n', at: 0, w: 2.8 }, { side: 'w', at: 0, w: 2.8 }], { floor: M.plank() });
     for (const z of [7.2, 4.4, 1.6, -1.2]) { bunk(w, -7.8, z); bunk(w, 7.8, z); }
-    w.addBox(0, 0, 3, 1.6, 0.8, 3.0, M.plank(), { material: 'wood' }); // table
-    w.addBox(-3.2, 0, -4.4, 2.6, 2.0, 0.6, M.metal(), { material: 'metal' }); // lockers
-    w.addBox(3.2, 0, -4.4, 2.6, 2.0, 0.6, M.metal(), { material: 'metal' });
+    messTable(w, 0, 3);
+    lockers(w, -3.2, -4.4); lockers(w, 3.2, -4.4);
+    tippedTable(w, -4.4, 3.2); tippedTable(w, 4.4, 3.2); // something to duck behind before you reach the door
+    for (const z of [5.8, 3, -2.9]) windowOn(w, 9, 1.75, z, false, 0.3, { lit: z === 3, style: z > 5 ? 'boards' : 'glass' });
+    for (const z of [5.8, 3]) windowOn(w, -9, 1.75, z, false, 0.3, { style: z > 5 ? 'glass' : 'boards' });
+    for (const x of [-6, 0, 6]) windowOn(w, x, 1.75, 9, true, 0.3);
+    for (const x of [-6.6, 6.6]) windowOn(w, x, 1.75, -5, true, 0.3, { lit: true });
     ceilingLight(g, 0, 3.15, 2, pointLight(S, 0, 2.8, 2, 0xffcf8a, 6, 16));
     // A Makarov hidden in a locker gap
     g.spawnPickup('weapon', V(-5.6, -3.6), new Weapon('makarov', { mag: 8, reserve: 16 }), { permanent: true });
@@ -123,8 +134,20 @@ export const camp = {
     waveFlag(w, flag);
     w.addCollider(-1.1, 0, -30.1, -0.9, 6, -29.9);
 
+    // Barricades between the barracks door and the yard: a broken line, so there is always a next
+    // piece of cover, and always a gap. The guards' patrol lines (z -18 and z -26) stay open.
+    timberBarricade(w, -4.4, -9.4, 3); timberBarricade(w, 4.6, -10.2, 3);
+    tankTrap(w, 0.8, -11.2); tankTrap(w, 8.4, -13.4); tankTrap(w, -11.6, -11.8);
+    tyreWall(w, 5, -13, 2); tyreWall(w, -8.9, -13.4, 3); tyreWall(w, 10.2, -16.2, 3, false);
+    timberBarricade(w, -14.4, -9.2, 3, false); timberBarricade(w, -7.6, -22.6, 3); timberBarricade(w, 16.6, -22.4, 3);
+    concreteBlock(w, -11.4, -20.4, 2.5); concreteBlock(w, 8.6, -21.8, 2.5); concreteBlock(w, -2.6, -20.8, 2.2);
+    wireRest(w, -18.4, -17.6, 3.4, false); wireRest(w, 13.6, -14.4, 3.4); wireRest(w, -16.6, -13.4, 2.8);
+    hesco(w, -20.5, -20.8, 2); jersey(w, 14.4, -18.4, 3, false);
+
     // ---------- Armory ----------
-    building(w, -27, -45, -13, -32, 3.4, M.concrete(), M.roof(), [{ side: 'e', at: -38, w: 2.8 }, { side: 's', at: -24, w: 1.8 }], { floor: mat(0x55524c) });
+    windowOn(w, -13, 1.9, -34.4, false, 0.3, { style: 'bars' }); windowOn(w, -13, 1.9, -42.6, false, 0.3, { style: 'bars' });
+    windowOn(w, -23.5, 1.9, -45, true, 0.3, { style: 'bars' }); windowOn(w, -16.5, 1.9, -45, true, 0.3, { style: 'bars' }); windowOn(w, -16.5, 1.9, -32, true, 0.3, { style: 'bars' });
+    building(w, -27, -45, -13, -32, 3.4, M.concrete(), M.roof(), [{ side: 'e', at: -38, w: 2.8 }, { side: 's', at: -24, w: 1.8 }], { floor: mat(0x68645c, { surf: 'concrete' }) });
     this.looseBoards(g, -24, -32);
     ceilingLight(g, -20, 3.35, -38.5, pointLight(S, -20, 3, -38.5, 0xffe0b0, 6, 16));
     // Weapon racks along the west wall
@@ -168,14 +191,21 @@ export const camp = {
     g.lights.post(-4.6, -62.9, 5, 1, gateLight); g.lights.post(4.6, -62.9, 5, -1, gateLight);
     // The gate itself — sliding steel. Destructible by explosives.
     const gateMesh = new THREE.Group();
-    const gm = mat(0x3c4247, { metal: 0.6, rough: 0.5 });
-    box(8, 3.2, 0.25, gm, 0, 1.6, 0, gateMesh);
-    for (let i = 0; i < 6; i++) box(0.12, 3.0, 0.4, mat(0x2a2f33, { metal: 0.6 }), -3.5 + i * 1.4, 1.6, 0, gateMesh);
-    const star = box(0.9, 0.9, 0.05, mat(0xb02020, { emissive: 0x500000 }), 0, 2.1, 0.16, gateMesh);
-    star.rotation.z = Math.PI / 4;
-    gateMesh.position.set(0, 0, -64);
-    S.add(gateMesh);
-    this.gateMesh = gateMesh;
+    const gm = mat(0x4a5157, { metal: 0.5, rough: 0.55, edge: 0.4, surf: 'metal' }), frame = mat(0x32383c, { metal: 0.6, edge: 0.5, surf: 'metal' });
+    box(8, 3.0, 0.16, gm, 0, 1.6, 0, gateMesh);
+    for (const s of [-1, 1]) for (const cx of [-2, 2]) { // two framed leaves, each braced corner to corner
+      for (const y of [0.16, 1.55, 3.1]) box(3.96, 0.2, 0.12, frame, cx, y, s * 0.13, gateMesh);
+      for (const x of [-1.9, 1.9]) box(0.18, 3.1, 0.12, frame, cx + x, 1.6, s * 0.13, gateMesh);
+      box(3.95, 0.14, 0.08, frame, cx, 0.86, s * 0.12, gateMesh).rotation.z = Math.sign(cx) * 0.31;
+      box(3.95, 0.14, 0.08, frame, cx, 2.32, s * 0.12, gateMesh).rotation.z = -Math.sign(cx) * 0.32;
+    }
+    for (let i = 0; i < 17; i++) hull(0.09, 0.32, 0.09, { f: 0.04, b: 0.04, s: 0.04 }, frame, -3.84 + i * 0.48, 3.34, 0, gateMesh); // spikes
+    for (const x of [-3.2, -1, 1, 3.2]) { const r = box(0.2, 0.2, 0.2, frame, x, 0.08, 0, gateMesh); r.rotation.z = 0.785; } // rollers
+    for (const s of [-1, 1]) { const star = box(0.9, 0.9, 0.05, mat(0xb02020, { emissive: 0x500000 }), 0, 2.1, s * 0.22, gateMesh); star.rotation.z = Math.PI / 4; const c = box(0.5, 0.5, 0.06, mat(0xd8c24a), 0, 2.1, s * 0.225, gateMesh); c.rotation.z = Math.PI / 4; }
+    const gateBody = mergeGroup(gateMesh);
+    gateBody.position.set(0, 0, -64);
+    S.add(gateBody);
+    this.gateMesh = gateBody;
     this.gate = w.addCollider(-4, 0, -64.3, 4, 3.2, -63.7, { hp: 350, explosiveOnly: true, material: 'metal', onDestroy: (game) => this.openGate(game, true) });
     this.gateOpen = false;
     this.gateSlide = 0;
@@ -474,6 +504,17 @@ function makeTower(g, x, z) {
   w.addBox(x - 1.9, 5.2, z, 0.15, 1.0, 4, M.plank(), { material: 'wood' });
   w.addBox(x + 1.9, 5.2, z, 0.15, 1.0, 4, M.plank(), { material: 'wood' });
   w.addBox(x, 7.6, z, 4.4, 0.2, 4.4, M.roof(), { collide: false });
+  const d = new THREE.Group(); // cross-braces, ladder, roof and sandbagged rail
+  hull(4.5, 0.9, 4.5, { f: 1.9, b: 1.9, s: 1.9 }, M.roof(), 0, 8.25, 0, d);
+  for (const s of [-1, 1]) for (const r of [-1, 1]) {
+    box(3.9, 0.12, 0.08, legM, 0, 1.4, s * 1.72, d).rotation.z = r * 0.62; box(0.08, 0.12, 3.9, legM, s * 1.72, 1.4, 0, d).rotation.x = r * 0.62;
+    box(3.7, 0.12, 0.08, legM, 0, 3.75, s * 1.72, d).rotation.z = r * 0.5; box(0.08, 0.12, 3.7, legM, s * 1.72, 3.75, 0, d).rotation.x = r * 0.5;
+    box(0.07, 5.6, 0.07, legM, r * 0.26, 2.7, 2.2 + s * 0.001, d);
+  }
+  for (const s of [-1, 1]) { box(3.4, 0.14, 0.14, legM, 0, 2.6, s * 1.6, d); box(0.14, 0.14, 3.4, legM, s * 1.6, 2.6, 0, d); box(4.2, 0.09, 0.26, legM, 0, 6.24, s * 1.92, d); box(0.26, 0.09, 4.2, legM, s * 1.92, 6.24, 0, d); }
+  for (let i = 0; i < 13; i++) box(0.52, 0.05, 0.06, legM, 0, 0.35 + i * 0.4, 2.22, d);
+  d.position.set(x, 0, z);
+  w.addStatic(d);
   for (const [ox, oz] of [[-2, -2], [2, -2], [-2, 2], [2, 2]]) w.addBox(x + ox, 6.2, z + oz, 0.12, 1.4, 0.12, legM, { collide: false });
   const spot = pointLight(g.scene, x - 2, 6.5, z, 0xfff2cc, 5, 20);
   return spot;

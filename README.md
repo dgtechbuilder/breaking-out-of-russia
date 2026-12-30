@@ -57,7 +57,8 @@ works — ES modules just need to be served over HTTP, not opened as `file://`.)
   - **Stolen Mortar** (75, `B`) — shells the point you aim at; flattens fortified roadblocks.
 - **Drone raids** — explosive FPV drones hit every stage, camp included, and dive on anyone in the
   open: guards, brothers and you. Half of the drones you see lock on, and a lock kills you 3 seconds
-  later unless you shoot the drone down (or fry it with the Jammer Pulse). Roofs hide you from sight.
+  later unless you shoot the drone down (or fry it with the Jammer Pulse). A red circle on the
+  ground closes in under you for the last 3 to 4 seconds before a drone lands on you. Roofs hide you from sight.
 - **Quiet spells and checkpoints** (`src/game/pacing.js`) — a fight of six kills or more is followed by
   24 seconds (12 on the road) when no wave, truck, raid or ambush starts. Each one saves a
   checkpoint: after a defeat, *Retry from the last fight* puts the squad, its gear and the cleared
@@ -81,6 +82,11 @@ works — ES modules just need to be served over HTTP, not opened as `file://`.)
 - **Red barrels explode** when shot, and set each other off.
 - **Waves on the way out** — five waves close in as you push from the barracks through the gate
   (`src/game/waves.js`).
+- **Weathered surfaces** — cracked concrete, brick under flaking plaster, planks, rust and canvas are
+  painted by the shaders in `src/core/surface.js` (pass `surf: 'brick'` etc. to `mat()`); `wall()`
+  adds posts, copings and broken tops. Low graphics keeps the paint but skips the relief.
+- **Barricades outside the barracks** — timber, tyres, barbed wire, tank traps and concrete blocks
+  give you cover from the first step. Bullets pass through wire.
 - **Cover everywhere** — shipping containers, jersey barriers, sand-basket walls, sheds and ruined
   houses break up every sightline. Barriers are 1.2 m tall: crouch to hide, stand to shoot over. In
   the convoy, sandbags on the Ural's tailgate do the same job.
@@ -113,8 +119,9 @@ boxes in the yellow zone, leave the damaged red ones; Space / A / tap). Whatever
 hired. The ticket routes through Moscow, and there is no connecting flight.
 
 **Prologue: Looking for love.** The dating path opens on your phone. Create your profile on the
-Sweetline dating app over three short pages (name and country, age and skin, hair and shirt), and match with Anastasia from Moscow, whether
-you swipe right or not. A week of sweet messages (you pick your replies) always ends the same way:
+Sweetline dating app over three short pages (name and country, age and skin, hair and shirt), then choose who to talk to:
+Anastasia (Moscow), Daria (Saint Petersburg), Alina (Kazan), Yulia (Sochi) or Polina (Novosibirsk). Each has
+her own portrait, job and conversation, and all of them come on just as sweet and just as fast. A week of sweet messages (you pick your replies) always ends the same way:
 a one-way ticket to Moscow and a promise she'll be waiting at arrivals with flowers.
 
 **Prologue: Sign the papers.** She isn't there. Two men in uniform take your passport and lead you
@@ -124,16 +131,50 @@ pen, or press `A` / `Enter` on it to scrawl). The stamp comes down, and then you
 signed, with your name written in Cyrillic. After the first time, both prologue scenes have a
 *Skip* button.
 
-1. **Camp Lockdown** — night. Sneak out of the sleeping quarters with shovel takedowns, raid the
+1. **Frontline Duty** — the day before the breakout. Every four in-game hours (06:00, 10:00, 14:00)
+   the handlers whistle the foreign conscripts into a column and march them up the road to the
+   trenches to shoot down Ukrainian FPV drones (and, later, a scout drone that calls in mortars).
+   Rifles stay slung on the march. **Fall behind the sergeant and the guards at the back shoot you
+   in the leg**: a lasting wound that never heals during the stage. One wound slows you, two take
+   away sprint and roll, three slow you further, and the next shot drops you (your brothers drag
+   you up while the column halts). Leaving your post in the trench or the camp gets the same
+   treatment. Survive three shifts, then sleep until night.
+2. **Camp Lockdown** — night. Sneak out of the sleeping quarters with shovel takedowns, raid the
    armory, scavenge the motor pool and open (or blow) the main gate.
-2. **Convoy Hijack** — dusk. One player drives the stolen Ural (`E` at the front of the bed) while
+3. **Convoy Hijack** — dusk. One player drives the stolen Ural (`E` at the front of the bed) while
    the rest hang out of the back; smash or clear roadblocks. Technicals tailgate you and **ram the
    truck**. Killing the driver only buys a few seconds before someone else grabs the wheel: destroy
    the engine, blow two tires or take out the whole crew and the vehicle crashes. The highway has
    four potholed lanes with concrete barriers to dodge, for you and for them. The ammo crate
    restocks every 5 seconds.
-3. **The Border Dash** — waves of troops, MG bunkers, sniper nests and a final barricade that only
+4. **The Border Dash** — waves of troops, MG bunkers, sniper nests and a final barricade that only
    explosives will open. Reach the Ukrainian trenches and lower your weapon.
+
+## Story flashbacks (playable)
+
+After Camp Lockdown, Convoy Hijack and The Border Dash the game cuts back in time to a short **playable** scene in first
+person, showing how Emeka got here:
+
+1. **The Offer** (job-agent opening only; the dating app replaces it on the other path) — a street in Lagos. Find money for Mama's medicine (ride the okada, ask
+   Uncle Chidi, or call the number), walk down to Tunde Travels & Jobs, pick a job off the
+   agent's card, raise the "processing fee" (sell the okada to a neighbour, the quick-loan
+   kiosk, or "pay from your salary"), collect a ticket that goes through Moscow, then say
+   goodbye to Mama and Ada at the taxi.
+2. **The Arrival** — Sheremetyevo arrivals hall: the man with your name takes your passport.
+   The van, a crowded dormitory where the job is "cancelled", and a government office with a
+   40-page contract in Russian.
+3. **The Front** — a training ground (instructor, the sergeant's phone call home), then the
+   truck west to the staging camp, where you choose between your bunk, the wire, or your
+   brothers.
+
+You make choices by walking up to people and things (`E` / `X` · `□` / USE) and picking a line
+(number keys, D-pad + `A`, or tap). Choices change what happens, what you owe and what later
+scenes remember, but every path leads to the same trap. A ledger tracks the salary you were
+promised against what you have actually sent home: nothing.
+
+Skip or restart a flashback from the pause menu, rewatch it from the results screen, or turn
+flashbacks off in Settings. Story text is in `src/story/flashbacks.js`; the places are in
+`src/story/scenes.js`.
 
 Stages are replayable from *Select Stage*; best times are saved locally. Three difficulties:
 Recruit, Veteran and Hardened.
@@ -174,9 +215,11 @@ src/story/profile.js  your character (name, home, look), saved and used in every
 src/story/creator.js  character-creation fields + 3D preview, shared by both openings
 src/story/preview3d.js turntable that shows 3D characters in menus
 src/story/factory.js  prologue: job application, agent chat with fees, packing-line mini-game
-src/story/dating.js   prologue: dating-app profile + chat
+src/story/dating.js   prologue: dating-app profile, swiping + chat
+src/story/matches.js  the five women on the app: portraits, bios and conversations
 src/story/contract.js prologue: forced contract signing at the airport
-src/stages/           camp.js, convoy.js, border.js (+ shared builders in common.js)
+src/story/scenes.js   playable flashbacks after each stage (flashbacks.js story/choices, ui.js dialogue card)
+src/stages/           duty.js, camp.js, convoy.js, border.js (+ shared builders in common.js)
 vendor/               three.js r170 (MIT)
 ```
 
