@@ -1,6 +1,6 @@
 // The camp before the breakout: who is held here, what they are living through, and the errands
 // that walk you around it. All characters and lines are fictional.
-import { box, mat } from '../core/models.js';
+import { box, hull, mat } from '../core/models.js';
 import { M, crate, pointLight } from './common.js';
 import { settings } from '../core/input.js';
 import { Talk } from '../game/talk.js';
@@ -75,6 +75,8 @@ export function populate(g) {
   w.addBox(2.6, 0, -30.6, 0.12, 1.1, 0.12, M.woodDark(), { material: 'wood' });
   w.addBox(4.2, 0, -30.6, 0.12, 1.1, 0.12, M.woodDark(), { material: 'wood' });
   w.addBox(3.4, 1.0, -30.6, 1.9, 1.1, 0.1, M.plank(), { material: 'wood' });
+  for (const y of [1.02, 2.08]) w.addBox(3.4, y, -30.6, 2.0, 0.08, 0.16, M.woodDark(), { collide: false });
+  w.addStatic(hull(2.3, 0.2, 0.6, { f: 0.24, b: 0.24, s: 0.04 }, M.roof(), 3.4, 2.27, -30.6)); // little roof
   for (const [x, y, r] of [[2.95, 1.6, 0.04], [3.5, 1.52, -0.05], [3.95, 1.62, 0.03]]) {
     const sheet = box(0.4, 0.55, 0.02, mat(0xe8e2d0, { rough: 1, edge: 0.4 }), x, y, -30.53);
     sheet.rotation.z = r;

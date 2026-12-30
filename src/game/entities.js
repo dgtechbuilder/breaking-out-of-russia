@@ -1,6 +1,6 @@
 // Drones, vehicles and projectiles.
 import * as THREE from 'three';
-import { makeDrone, makeTruck, makeTechnical, makeGun, TECH_WHEELS } from '../core/models.js';
+import { makeDrone, makeTruck, makeTechnical, makeGun, scorch, TECH_WHEELS } from '../core/models.js';
 import { rand, raySphere, dist2D, chance, clamp, damp } from '../core/util.js';
 import { audio } from '../core/audio.js';
 import { Enemy } from './enemy.js';
@@ -120,8 +120,7 @@ export class TransportTruck {
     if (this.hp <= 0) {
       this.dead = true;
       this.game.explode(this.pos.clone().setY(1.2), { radius: 7, dmg: 120, owner: src, fx: 1.6 });
-      this.model.traverse((o) => { if (o.isMesh) o.material = o.material.clone(); });
-      this.model.traverse((o) => { if (o.isMesh) o.material.color.multiplyScalar(0.25); });
+      scorch(this.model, 0.25);
       // Remaining troops die inside.
       this.troops = [];
       if (src && src.isHuman) this.game.momentum.add(12, src);
@@ -328,7 +327,7 @@ export class Technical {
       if (r.mount === this) r.model.visible = false;
     }
     g.explode(this.pos.clone().setY(1), { radius: 5, dmg: 80, owner: src || g.players[0], fx: 1.4 });
-    this.model.traverse((o) => { if (o.isMesh) { o.material = o.material.clone(); o.material.color.multiplyScalar(0.22); o.material.emissive?.setHex(0); } });
+    scorch(this.model, 0.22, false);
     if (!this.crash) this.model.rotation.z = rand(-0.4, 0.4);
     if (!scored && src && src.isHuman) { g.momentum.add(14, src); g.popup('Technical destroyed', src, 'kill'); }
     this.removeColliders();

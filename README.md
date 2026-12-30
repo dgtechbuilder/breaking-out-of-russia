@@ -68,6 +68,11 @@ works — ES modules just need to be served over HTTP, not opened as `file://`.)
 - **Red barrels explode** when shot, and set each other off.
 - **Waves on the way out** — five waves close in as you push from the barracks through the gate
   (`src/game/waves.js`).
+- **Weathered surfaces** — cracked concrete, brick under flaking plaster, planks, rust and canvas are
+  painted by the shaders in `src/core/surface.js` (pass `surf: 'brick'` etc. to `mat()`); `wall()`
+  adds posts, copings and broken tops. Low graphics keeps the paint but skips the relief.
+- **Barricades outside the barracks** — timber, tyres, barbed wire, tank traps and concrete blocks
+  give you cover from the first step. Bullets pass through wire.
 - **Cover everywhere** — shipping containers, jersey barriers, sand-basket walls, sheds and ruined
   houses break up every sightline. Barriers are 1.2 m tall: crouch to hide, stand to shoot over. In
   the convoy, sandbags on the Ural's tailgate do the same job.

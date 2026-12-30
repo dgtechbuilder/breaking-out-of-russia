@@ -1,8 +1,8 @@
 // Stage 3 — The Border Dash: push down a cratered highway through waves, snipers and
 // fortified roadblocks to reach the Ukrainian line and surrender.
 import * as THREE from 'three';
-import { M, wall, crate, sandbags, barrel, tree, wreckCar, crater, tankTrap, concreteBlock, building, jersey, hesco, container, ruinHouse, busWreck, fireBarrel, powerLine, waveFlag, undergrowth, copse, forest } from './common.js';
-import { mat, box, makeTruck, makeFlag, makeHumanoid, animateHumanoid } from '../core/models.js';
+import { M, windowOn, wall, crate, sandbags, barrel, tree, wreckCar, crater, tankTrap, concreteBlock, building, jersey, hesco, container, ruinHouse, busWreck, fireBarrel, powerLine, waveFlag, undergrowth, copse, forest } from './common.js';
+import { mat, box, hull, scorch, makeTruck, makeFlag, makeHumanoid, animateHumanoid } from '../core/models.js';
 import { Weapon } from '../game/weapons.js';
 import { audio } from '../core/audio.js';
 import { settings } from '../core/input.js';
@@ -72,7 +72,7 @@ export const border = {
     // The crashed Ural at the start
     const ural = makeTruck(0x56603e, false);
     ural.position.set(5, 0, 12); ural.rotation.set(0, 0.6, 0.12);
-    ural.traverse((o) => { if (o.isMesh) { o.material = o.material.clone(); o.material.color.multiplyScalar(0.5); } });
+    scorch(ural, 0.5);
     S.add(ural);
     w.addCollider(2.5, 0, 8, 7.5, 2.6, 16);
     this.smokeSrc = [V(5, 10, 2)];
@@ -138,8 +138,12 @@ export const border = {
     const gateMeshes = [];
     for (let i = 0; i < 4; i++) {
       const x = -6 + i * 4;
-      const c = w.addBox(x, 0, -320, 4, 2.8, 1.2, i % 2 ? M.concreteDark() : mat(0xa83a2a, { rough: 0.8 }), { hp: 650, group: 'gate2', explosiveOnly: true, onDestroy: (game) => this.onBarricade(game) });
+      const c = w.addBox(x, 0, -320, 4, 2.8, 1.2, i % 2 ? M.concreteDark() : mat(0xa83a2a, { rough: 0.8, edge: 0.4, surf: 'block' }), { hp: 650, group: 'gate2', explosiveOnly: true, onDestroy: (game) => this.onBarricade(game) });
       gateMeshes.push(c.mesh);
+      // Footing, cap and steel straps. Children of the block, so they go when it is blown.
+      hull(4.0, 0.4, 1.7, { f: 0.22, b: 0.22 }, M.block(), 0, -1.2, 0, c.mesh);
+      hull(3.9, 0.2, 1.3, { f: 0.3, b: 0.3, s: 0.12 }, M.block(), 0, 1.49, 0, c.mesh);
+      for (const x2 of [-1.2, 1.2]) { box(0.14, 2.6, 1.28, M.rust(), x2, 0, 0, c.mesh); hull(0.1, 0.4, 0.1, { f: 0.04, b: 0.04, s: 0.04 }, M.rust(), x2, 1.75, 0, c.mesh); }
     }
     for (let x = -36; x <= 36; x += 6) if (Math.abs(x) > 9) tankTrap(w, x, -314);
     sandbags(w, -12, -308, 6); sandbags(w, 12, -308, 6); sandbags(w, 0, -306, 4);
@@ -236,6 +240,13 @@ export const border = {
     w.addBox(x + 2.55, 0, z, 0.5, 1.65, 3.2, m, opts);
     w.addBox(x - 1.6, 0, z - 1.6, 2.0, 1.65, 0.5, m, opts);
     w.addBox(x + 1.6, 0, z - 1.6, 2.0, 1.65, 0.5, m, opts);
+    // Sloped earth-banked roof, corner blocks and a step under the slit; they hang off the roof slab.
+    const top = w.colliders.find((c) => c.group === gid && c.min.y > 1.6).mesh, dy = -1.875;
+    hull(5.9, 0.42, 4.1, { f: 0.9, b: 0.9, s: 1.0 }, M.block(), 0, 2.31 + dy, 0, top);
+    hull(5.2, 0.16, 0.5, { b: 0.3 }, M.block(), 0, 1.22 + dy, 1.7, top);
+    for (const s of [-1, 1]) for (const q of [-1, 1]) hull(0.8, 1.7, 0.8, { f: 0.14, b: 0.14, s: 0.14 }, M.block(), s * 2.6, 0.85 + dy, q * 1.55, top);
+    hull(5.4, 0.42, 0.9, { b: 0.34 }, M.block(), 0, 0.21 + dy, 1.75, top);
+    for (const s of [-1, 1]) box(0.16, 0.5, 0.16, M.rust(), s * 1.5, 2.75 + dy, -0.6, top); // vents
     this.bunkerMG = g.spawnEnemy('mg', V(x, z + 0.6), { yaw: Math.PI, static: true, sight: 110 });
     g.worldMarkers.push({ pos: V(x, z), cls: 'warn', label: 'MG BUNKER', y: 3 });
   },
@@ -251,6 +262,7 @@ export const border = {
     w.addBox(x, 3.1, z, 8, 0.25, 8, M.concreteDark(), { blocksMove: true, nav: false });
     // parapet on the open side
     w.addBox(x, 3.35, z + 3.9, 8, 0.9, 0.3, m);
+    windowOn(w, x - 4, 1.7, z - 0.4, false, 0.4, { style: 'boards' }); windowOn(w, x + 2.6, 1.7, z + 4, true, 0.4, { style: 'boards', w: 0.9 });
     // Face back down the highway (+Z), angled toward the road.
     const e = g.spawnEnemy('sniper', V(x + rand(-2, 2), z + 2.8, 3.36), { yaw: Math.PI + (x < 0 ? 0.38 : -0.38), static: true });
     g.worldMarkers.push({ pos: V(x, z, 3.3), cls: 'warn', label: 'SNIPER NEST', y: 3, hideWhen: () => e.dead, enemy: e });
@@ -262,6 +274,12 @@ export const border = {
     for (const [ox, oz] of [[-1.4, -1.4], [1.4, -1.4], [-1.4, 1.4], [1.4, 1.4]]) w.addBox(x + ox, 0, z + oz, 0.25, 3.3, 0.25, M.woodDark(), { material: 'wood' });
     w.addBox(x, 3.1, z, 3.4, 0.2, 3.4, M.plank(), { material: 'wood', nav: false });
     w.addBox(x, 3.3, z + 1.6, 3.4, 0.9, 0.15, M.plank(), { material: 'wood', nav: false });
+    const d = new THREE.Group(), m = M.woodDark();
+    for (const s of [-1, 1]) for (const r of [-1, 1]) { box(3.7, 0.1, 0.07, m, 0, 1.6, s * 1.5, d).rotation.z = r * 0.72; box(0.07, 0.1, 3.7, m, s * 1.5, 1.6, 0, d).rotation.x = r * 0.72; }
+    for (const s of [-1, 1]) { box(0.1, 1.0, 0.1, m, s * 1.62, 3.7, -1.6, d); box(0.08, 0.09, 3.3, m, s * 1.62, 4.15, 0, d); box(0.06, 3.5, 0.06, m, s * 0.24, 1.7, -1.78, d); }
+    for (let i = 0; i < 8; i++) box(0.5, 0.05, 0.06, m, 0, 0.35 + i * 0.4, -1.78, d);
+    d.position.set(x, 0, z);
+    w.addStatic(d);
   },
 
   reinforce(g) {
