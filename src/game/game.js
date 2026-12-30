@@ -23,6 +23,9 @@ import { Lights } from './lights.js';
 import { Ordnance, rearm } from './ordnance.js';
 import { glyph } from '../core/glyphs.js';
 
+// Seconds a downed squad member has before they die (the clock slows while someone is reviving them).
+export const BLEED_PLAYER = 15, BLEED_ALLY = 20;
+
 export const DIFFICULTY = {
   recruit: { label: 'Recruit', enemyAcc: 0.8, enemyHp: 0.85, react: 1.15, playerDmg: 0.9, regenDelay: 4.5, throwGap: [7, 11] },
   veteran: { label: 'Veteran', enemyAcc: 1.1, enemyHp: 1.0, react: 0.9, playerDmg: 1.3, regenDelay: 5.5, throwGap: [3, 5.5] },
@@ -628,7 +631,7 @@ export class Game {
   downActor(t) {
     t.downed = true;
     t.hp = 0; t.armor = 0;
-    t.bleed = t.isHuman ? 32 : 40;
+    t.bleed = t.isHuman ? BLEED_PLAYER : BLEED_ALLY;
     t.reviveProgress = 0;
     t.vel.set(0, t.vel.y, 0);
     t.sliding = 0; t.crouch = false;
