@@ -57,7 +57,8 @@ works — ES modules just need to be served over HTTP, not opened as `file://`.)
   - **Stolen Mortar** (75, `B`) — shells the point you aim at; flattens fortified roadblocks.
 - **Drone raids** — explosive FPV drones hit every stage, camp included, and dive on anyone in the
   open: guards, brothers and you. Half of the drones you see lock on, and a lock kills you 3 seconds
-  later unless you shoot the drone down (or fry it with the Jammer Pulse). Roofs hide you from sight.
+  later unless you shoot the drone down (or fry it with the Jammer Pulse). A red circle on the
+  ground closes in under you for the last 3 to 4 seconds before a drone lands on you. Roofs hide you from sight.
 - **Quiet spells and checkpoints** (`src/game/pacing.js`) — a fight of six kills or more is followed by
   24 seconds (12 on the road) when no wave, truck, raid or ambush starts. Each one saves a
   checkpoint: after a defeat, *Retry from the last fight* puts the squad, its gear and the cleared
