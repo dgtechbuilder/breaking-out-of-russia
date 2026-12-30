@@ -135,7 +135,7 @@ signed, with your name written in Cyrillic. After the first time, both prologue 
 After Camp Lockdown, Convoy Hijack and The Border Dash the game cuts back in time to a short **playable** scene in first
 person, showing how Emeka got here:
 
-1. **The Offer** — a street in Lagos. Find money for Mama's medicine (ride the okada, ask
+1. **The Offer** (job-agent opening only; the dating app replaces it on the other path) — a street in Lagos. Find money for Mama's medicine (ride the okada, ask
    Uncle Chidi, or call the number), walk down to Tunde Travels & Jobs, pick a job off the
    agent's card, raise the "processing fee" (sell the okada to a neighbour, the quick-loan
    kiosk, or "pay from your salary"), collect a ticket that goes through Moscow, then say

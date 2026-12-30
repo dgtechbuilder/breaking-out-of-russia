@@ -3,6 +3,8 @@
 // its own outcome (and some change the money Emeka owes), but every path ends in the same
 // place. That is the point: the scheme is built so there is no right answer.
 //
+import { loadProfile } from './profile.js';
+
 // Text can be a string or a function of the remembered story flags (f), so earlier choices
 // echo through later flashbacks.
 
@@ -19,7 +21,7 @@ export const PROMISED = 1800; // dollars a month, the number on the agent's card
 export const FLASHBACKS = {
   // ---------------------------------------------------------------- after Stage 1
   camp: {
-    chapter: 'Flashback 1 of 3',
+    chapter: 'Flashback',
     place: 'Lagos, Nigeria · eight months earlier',
     title: 'The Offer',
     scenes: [
@@ -81,7 +83,7 @@ export const FLASHBACKS = {
 
   // ---------------------------------------------------------------- after Stage 2
   convoy: {
-    chapter: 'Flashback 2 of 3',
+    chapter: 'Flashback',
     place: 'Sheremetyevo Airport, Moscow · seven months earlier',
     title: 'The Arrival',
     scenes: [
@@ -104,7 +106,7 @@ export const FLASHBACKS = {
         ],
         prompt: 'What do you do?',
         choices: [
-          { label: 'Call Mr. Tunde', result: ['"The number you have dialled is not available." You try every morning for a week. The Nepali boy on the next mattress tries his agent too. Same answer, different language.'] },
+          { label: (f) => (f.path === 'dating' ? 'Call Anastasia' : 'Call Mr. Tunde'), result: ['"The number you have dialled is not available." You try every morning for a week. The Nepali boy on the next mattress tries his agent too. Same answer, different language.'] },
           { label: 'Call home for help', set: { calledHome: true }, result: ['Your phone has no signal here. The man in the fleece lends you his and stands next to you the whole call. You hear yourself tell Mama the flight was fine.'] },
           { label: 'Say you want to go home', debt: 4000, result: ['"Of course," he says. "You owe us the flight, the room, the registration, the food. Four thousand dollars. Pay, and go."'] },
         ],
@@ -129,7 +131,7 @@ export const FLASHBACKS = {
 
   // ---------------------------------------------------------------- after Stage 3 (finale)
   border: {
-    chapter: 'Flashback 3 of 3',
+    chapter: 'Flashback',
     place: 'Training ground, then occupied Ukraine · three weeks before the breakout',
     title: 'The Front',
     scenes: [
@@ -182,7 +184,8 @@ export const FLASHBACKS = {
 // ------------------------------------------------------------------ remembered choices
 const KEY = 'bfr_story';
 export function loadFlags() {
-  try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { return {}; }
+  const { path } = loadProfile(); // which opening the player chose: the job agent or the dating app
+  try { return { ...JSON.parse(localStorage.getItem(KEY) || '{}'), path }; } catch { return { path }; }
 }
 export function saveFlags(f) {
   try { localStorage.setItem(KEY, JSON.stringify(f)); } catch { /* storage unavailable */ }

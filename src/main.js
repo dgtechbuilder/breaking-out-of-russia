@@ -102,9 +102,9 @@ function renderStages() {
   $('#stageCards').innerHTML = STAGES.map((s, i) => {
     const best = state.progress[s.id];
     return `<div class="card" tabindex="0" role="button" data-stage="${s.id}"><div class="num">STAGE ${i + 1}</div><h3>${s.name}</h3><p>${s.subtitle}</p>
-      <p>${['Close-quarters shootout through the sleeping quarters, armory and main gate. Start with nothing but a shovel.',
-        'One of you drives the stolen Ural; everyone else hangs out the back and fends off technicals and roadblocks.',
-        'Waves of troops, snipers and fortified roadblocks across a cratered highway to the Ukrainian line.'][i]}</p>
+      <p>${{ duty: 'March to the trenches, shoot down drones, march back. Fall behind and the guards shoot you in the leg.', camp: 'Close-quarters shootout through the sleeping quarters, armory and main gate. Start with nothing but a shovel.',
+        convoy: 'One of you drives the stolen Ural; everyone else hangs out the back and fends off technicals and roadblocks.',
+        border: 'Waves of troops, snipers and fortified roadblocks across a cratered highway to the Ukrainian line.' }[s.id]}</p>
       <div class="best">${best ? `Cleared · best ${fmtTime(best.time)} · ${best.kills} kills` : 'Not cleared yet'}</div></div>`;
   }).join('');
   document.querySelectorAll('[data-stage]').forEach((c) => c.addEventListener('click', () => {
@@ -378,7 +378,8 @@ function endStage(r) {
   $('#rRetry').addEventListener('click', () => startStage(s.id));
   $('#rMenu').addEventListener('click', () => { if (state.game) state.game.dispose(); state.game = null; hudRoot.innerHTML = ''; show('title'); });
   // Frontline Duty has no flashback of its own; the story ones follow Camp Lockdown, Convoy and Border.
-  if (r.win && settings.flashbacks && FLASHBACK_STAGES[s.id]) {
+  // The Offer tells how the job agent recruited you, so it is left out when the dating app did.
+  if (r.win && settings.flashbacks && FLASHBACK_STAGES[s.id] && !(s.id === 'camp' && loadProfile().path === 'dating')) {
     $('#resBtns').insertAdjacentHTML('beforeend', '<button class="b" id="rFlash">Rewatch flashback</button>');
     $('#rFlash')?.addEventListener('click', () => flashback(s.id, () => show('result')));
     flashback(s.id, () => show('result'));
