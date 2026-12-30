@@ -5,9 +5,10 @@ import { FX } from '../core/fx.js';
 import { Sky } from '../core/sky.js';
 import { audio } from '../core/audio.js';
 import { settings } from '../core/input.js';
-import { mat, makeGun } from '../core/models.js';
+import { groundMaterial, growGrass, wind } from '../core/nature.js';
+import { mat, makeGun, humanoidDetail } from '../core/models.js';
 import { rand, pick, chance, spreadDir, dist2D, clamp } from '../core/util.js';
-import { Player, PLAYER_LOOKS } from './player.js';
+import { Player, squadLooks, squadBody } from './player.js';
 import { Ally } from './ally.js';
 import { Enemy, ENEMY_TYPES } from './enemy.js';
 import { Drone, TransportTruck, Rocket, Thrown } from './entities.js';
@@ -15,13 +16,17 @@ import { Weapon, WEAPONS, PART_NAMES } from './weapons.js';
 import { Momentum } from './momentum.js';
 import { HUD } from './hud.js';
 import { WorkbenchUI } from './workbench.js';
+import { Ambushes } from './ambush.js';
 import { BankHacks } from './bank.js';
+import { DroneRaids } from './raids.js';
+import { Lights } from './lights.js';
+import { Ordnance, rearm } from './ordnance.js';
 import { glyph } from '../core/glyphs.js';
 
 export const DIFFICULTY = {
-  recruit: { label: 'Recruit', enemyAcc: 0.7, enemyHp: 0.85, react: 1.25, playerDmg: 0.7 },
-  veteran: { label: 'Veteran', enemyAcc: 1.0, enemyHp: 1.0, react: 1.0, playerDmg: 1.0 },
-  hardened: { label: 'Hardened', enemyAcc: 1.25, enemyHp: 1.15, react: 0.8, playerDmg: 1.3 },
+  recruit: { label: 'Recruit', enemyAcc: 0.8, enemyHp: 0.85, react: 1.15, playerDmg: 0.9, regenDelay: 4.5, throwGap: [7, 11] },
+  veteran: { label: 'Veteran', enemyAcc: 1.1, enemyHp: 1.0, react: 0.9, playerDmg: 1.3, regenDelay: 5.5, throwGap: [3, 5.5] },
+  hardened: { label: 'Hardened', enemyAcc: 1.4, enemyHp: 1.15, react: 0.7, playerDmg: 1.7, regenDelay: 6.5, throwGap: [2, 4] },
 };
 
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3();
@@ -45,6 +50,8 @@ export class Game {
     this.fx = new FX(this.scene);
     this.momentum = new Momentum(this);
     this.bank = new BankHacks(this, hudRoot);
+    this.ambushes = new Ambushes(this);
+    this.ordnance = new Ordnance(this);
 
     this.players = []; this.allies = []; this.squad = [];
     this.enemies = []; this.drones = []; this.vehicles = [];
@@ -53,6 +60,8 @@ export class Game {
     this.stash = { optic: 0, drum: 0, suppressor: 0, fuel: 0, flarekit: 0 };
     this.objective = null;
     this.alarm = false;
+    this.truce = false; // guards ignore the squad (camp walk-around)
+    this.lights = new Lights(this);
     this.reinf = { active: false, timer: 0, interval: 45, spawn: null };
     this.jammed = 0;
     this.failT = 0;
@@ -61,11 +70,17 @@ export class Game {
     this.truck = null;
     this.truckHpText = '';
 
+    this.raids = new DroneRaids(this);
+
     this.setupScene();
     this.world.shadows = !settings.lowQuality;
     this.world.beginBatch();
     stage.build(this);
     this.world.flushBatch();
+    // Grass goes in last, so it can grow around everything the stage placed.
+    const gr = stage.grass;
+    wind.scroll.value = 0;
+    this.updateGrass = gr ? growGrass(this.world, gr.area, { density: gr.density, tone: gr.tone, avoid: this.mapFeatures.map((f) => [f.x - f.w / 2 - 0.2, f.z - f.d / 2 - 0.2, f.x + f.w / 2 + 0.2, f.z + f.d / 2 + 0.2]) }) : null;
     this.indoor = this.world.indoor;
     this.spawnSquad(inputs);
     this.setupGuide();
@@ -94,8 +109,9 @@ export class Game {
     this.sun = sun;
     this.sunOffset = sun.position.clone();
     // Ground
-    const gm = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400), mat(env.ground, { rough: 1 }));
+    const gm = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400, 48, 48), groundMaterial(env));
     gm.rotation.x = -Math.PI / 2;
+    gm.position.y = -0.012;
     gm.receiveShadow = true;
     this.scene.add(gm);
     this.groundMesh = gm;
@@ -131,12 +147,13 @@ export class Game {
 
   spawnSquad(inputs) {
     const n = inputs.length;
+    const looks = squadLooks();
     // Story flashbacks are solo memories: no AI squad.
     const total = this.stage.solo ? n : 4;
     for (let i = 0; i < total; i++) {
       const sp = this.spawnPoints[i] || this.spawnPoints[0] || { x: 0, z: 0 };
       if (i < n) {
-        const p = new Player(this, i, inputs[i], PLAYER_LOOKS[i]);
+        const p = new Player(this, i, inputs[i], looks[i]);
         p.pos.set(sp.x, sp.y || 0, sp.z);
         p.yaw = this.stage.spawnYaw ?? 0;
         this.stage.loadout?.(p, this);
@@ -145,8 +162,8 @@ export class Game {
         this.players.push(p);
         this.squad.push(p);
       } else {
-        const look = PLAYER_LOOKS[i];
-        const a = new Ally(this, look.name, { skin: look.skin, top: look.top, pants: look.pants, hat: look.hat, hatColor: look.hatColor, band: look.band, band2: look.band, face: 'smile' }, i - n);
+        const look = looks[i];
+        const a = new Ally(this, look.name, squadBody(look), i - n);
         a.pos.set(sp.x, sp.y || 0, sp.z);
         a.yaw = this.stage.spawnYaw ?? 0;
         if (this.stage.allyWeapon) a.setWeapon(typeof this.stage.allyWeapon === 'function' ? this.stage.allyWeapon(i) : this.stage.allyWeapon);
@@ -184,6 +201,13 @@ export class Game {
     this.guide.renderOrder = 1;
     this.scene.add(this.guide);
     this.guideT = 0;
+  }
+
+  /** Distant characters use a lighter mesh. */
+  updateLOD(views) {
+    const near = (m) => { let d = Infinity; for (const v of views) d = Math.min(d, Math.hypot(v.x - m.position.x, v.z - m.position.z)); return d; };
+    for (const a of this.allies) humanoidDetail(a.model, near(a.model));
+    for (const e of this.enemies) if (e.model.parent) humanoidDetail(e.model, near(e.model));
   }
 
   updateGuide(dt) {
@@ -225,6 +249,9 @@ export class Game {
     if (n) c.multiplyScalar(1 / n);
     return c;
   }
+
+  /** 0..1, how well lit an actor is. Always 1 in stages without shootable lights. */
+  lightLevel(a) { return this.lights.level(a); }
 
   spottedBy(t) { return this.drones.some((d) => !d.dead && d.spot === t); }
 
@@ -308,7 +335,7 @@ export class Game {
 
   // ------------------------------------------------------------------ spawning
   spawnEnemy(type, pos, opts = {}) {
-    const e = new Enemy(this, type, new THREE.Vector3(pos.x, pos.y || 0, pos.z), opts);
+    const e = new Enemy(this, rearm(this, type, opts), new THREE.Vector3(pos.x, pos.y || 0, pos.z), opts);
     this.enemies.push(e);
     return e;
   }
@@ -487,7 +514,7 @@ export class Game {
     } else if (h.world) {
       this.impactFX(h.point, h.normal, h.collider);
       if (h.collider) {
-        if (h.collider.vehicle && !h.collider.vehicle.friendly) { h.collider.vehicle.damage(w.dmg, p, false); p.hitmarker = 0.1; p.hitKill = false; }
+        if (h.collider.vehicle && !h.collider.vehicle.friendly) { h.collider.vehicle.damage(w.dmg, p, false, h.collider); p.hitmarker = 0.1; p.hitKill = false; audio.play('hit', null, 0.3); }
         else if (h.collider.hp != null && !h.collider.explosiveOnly) this.damageCollider(h.collider, w.dmg, p);
       }
     }
@@ -537,7 +564,7 @@ export class Game {
     if (t.team === 'enemy') {
       if (t.hidden) return;
       t.hp -= amount;
-      t.onDamaged(src);
+      if (t.hp > 0) t.onDamaged(src); // killed outright: no time to raise the alarm
       if (!info.fire) this.fx.blood(t.chest(_v), info.dir);
       if (src && src.isHuman) {
         src.hitmarker = 0.18; src.hitKill = false;
@@ -556,7 +583,7 @@ export class Game {
     if (t.armor > 0) { const a = Math.min(t.armor, amount * 0.75); t.armor -= a; amount -= a; }
     t.hp -= amount;
     t.hurtT = 0.25;
-    t.regenT = 4.5;
+    t.regenT = this.diff.regenDelay;
     if (t.isHuman) {
       if (info.dir) t.hud.damageFrom(info.dir);
       if (!t._hurtSnd || this.time - t._hurtSnd > 0.25) { audio.play('hurt', null, 0.5); t._hurtSnd = this.time; }
@@ -702,10 +729,10 @@ export class Game {
     this.fx.electric(pos, 0.6);
   }
 
-  explode(pos, { radius = 6, dmg = 200, owner = null, fort = 0, fx = 1 } = {}) {
+  explode(pos, { radius = 6, dmg = 200, owner = null, fort = 0, fx = 1, quiet = false } = {}) {
     this.fx.explosion(pos, fx);
     audio.play('explosion', pos, 1);
-    const enemyOwned = owner && owner.team === 'enemy' || owner === null;
+    const enemyOwned = !owner || owner.team !== 'squad';
     for (const p of this.players) {
       const d = p.pos.distanceTo(pos);
       if (d < radius * 4) { const k = clamp(1.2 - d / (radius * 4), 0, 1); p.shake = Math.max(p.shake, k); p.rumble(k, k * 0.6, 300); }
@@ -745,7 +772,7 @@ export class Game {
       const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
       if (d < radius) this.damageCollider(c, fd * (1 - d / radius * 0.6), owner);
     }
-    this.noise(pos, 90, owner && owner.team === 'squad' ? owner : null);
+    if (!quiet) this.noise(pos, 90, owner && owner.team === 'squad' ? owner : null);
   }
 
   damageCollider(c, n, src) {
@@ -854,7 +881,8 @@ export class Game {
     }
     for (const a of this.allies) a.update(dt);
     for (const e of this.enemies) e.update(dt);
-    for (const d of this.drones) d.update(dt);
+    for (const d of this.drones) if (!d.lock || d.dead) d.update(dt); // locked drones are flown by raids
+    this.raids.update(dt);
     this.drones = this.drones.filter((d) => !d.removed);
     for (const v of this.vehicles) v.update(dt);
     this.vehicles = this.vehicles.filter((v) => { if (v.removed) { v.cleanup?.(); return false; } return true; });
@@ -866,6 +894,7 @@ export class Game {
     this.updateSquadState(dt);
     this.momentum.update(dt);
     this.bank.update(dt);
+    this.ambushes.update(dt);
     if (this.jammed > 0) this.jammed -= dt;
 
     if (this.reinf.active && this.reinf.spawn) {
@@ -877,9 +906,14 @@ export class Game {
     this.updateGuide(dt);
     this.updateSnow(dt);
     for (const f of this.world.anims) f(dt, this.time);
+    wind.time.value = this.time;
+    const views = this.players.map((p) => p.pos);
+    this.updateGrass?.(views, this.grassRange);
+    this.updateLOD(views);
     // Shadow camera follows player 1.
     const lead = this.players[0];
     const boost = this.sky.update(dt, lead.pos, (v) => audio.play('distant', null, v));
+    this.lights.update(dt);
     this.hemi.intensity = this.hemiBase + boost * (this.stage.env.flashBoost ?? 0.25);
     this.updateDroneHum();
     this.sun.position.copy(lead.pos).add(this.sunOffset);
@@ -903,7 +937,7 @@ export class Game {
       }
       for (const s of this.squad) {
         if (s.dead || s.downed || dist2D(s.pos, f.pos) > f.r - 0.5 || Math.abs(s.pos.y - f.pos.y) > 2) continue;
-        this.damageActor(s, 14 * dt, null, { fire: true });
+        this.damageActor(s, (f.owner?.team === 'enemy' ? 30 : 14) * dt, null, { fire: true });
       }
     }
     this.fires = this.fires.filter((f) => !f.dead);
@@ -1052,6 +1086,7 @@ export class Game {
     this.bank.destroy();
     this.scene.traverse((o) => {
       if (o.geometry && !o.geometry.parameters) o.geometry.dispose?.();
+      o.skeleton?.dispose();
     });
     this.renderer.renderLists.dispose();
   }

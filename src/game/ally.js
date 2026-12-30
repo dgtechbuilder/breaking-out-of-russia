@@ -30,7 +30,7 @@ export class Ally extends Soldier {
     let best = null, bestD = Infinity;
     const eye = this.eye(_v.clone());
     for (const e of g.enemies) {
-      if (e.dead) continue;
+      if (e.dead || e.state === 'lurk') continue; // nobody spots an ambusher before he jumps
       const d = this.pos.distanceTo(e.pos);
       if (d > 75) continue;
       // Hold fire on unaware guards unless the alarm is up or they are close.
@@ -78,10 +78,22 @@ export class Ally extends Soldier {
     }
 
     // Holding position (e.g. hiding in the bunks before the breakout).
-    if (this.holdPos) {
+    // A player bleeding out is worth breaking cover for.
+    if (this.holdPos && !g.players.some((p) => p.downed)) {
       this.vel.x = this.vel.z = 0;
       this.crouch = true;
       if (this.target && this.weaponType) { this.lookAtTarget(this.target, dt, 8); this.fireControl(dt, this.target, this.canSeeTarget); }
+      this.finishMove(dt);
+      return;
+    }
+
+    // Run from a live grenade before anything else.
+    const nade = this.station ? null : g.ordnance.threat(this);
+    const out = nade && g.ordnance.away(this, nade);
+    if (out) {
+      this.crouch = false;
+      this.moveTo(out, 6.4, dt, 0.5);
+      this.turnToward(Math.atan2(-this.vel.x, -this.vel.z), 10, dt);
       this.finishMove(dt);
       return;
     }

@@ -24,11 +24,15 @@ works — ES modules just need to be served over HTTP, not opened as `file://`.)
 ## Features
 
 - **Snappy gunplay** — hitscan rifles with recoil, bloom and headshots; enemies drop in 3–4 rifle hits.
+- **Lifelike people and places** — every character is one smooth jointed mesh with their own face
+  (`src/core/humanoid.js`; face shapes are in `FACES`); wind-blown trees, scrub and grass grow on
+  textured ground (`src/core/nature.js`). Slow devices automatically ease off sharpness and grass.
 - **Easy aiming on the move** — small accuracy penalty for moving, plus aim assist (slow-down over
   targets, tracking while you strafe, bullet magnetism, aim-snap on controller/touch). Auto by
   device: light on mouse, strong on controller and touch; adjustable in Settings.
 - **Fluid movement** — sprint, slide (`C` while sprinting), slide-jump, crouch, and a **dodge roll**
   (`Alt` or double-tap a direction; `B`/`○` on a controller) that makes you briefly immune to gunfire.
+  Shooting while you sprint makes you faster still, forward or sideways, even while aiming.
 - **Plays anywhere** — keyboard & mouse, controllers (Xbox, PlayStation, Switch Pro — with matching
   button icons, rumble and full menu navigation), and **phones/tablets** with on-screen touch
   controls: floating joystick, drag-to-look (also from the FIRE button), auto-fire, lighter graphics
@@ -43,29 +47,60 @@ works — ES modules just need to be served over HTTP, not opened as `file://`.)
   squad stash; snap them on at **field workbenches**.
 - **Improvised gear** — Molotovs brewed from motor-pool fuel (`Q`), rigged flare guns that blind
   enemies and **snipers** (`F`).
+- **Enemies with real firepower** — soldiers throw frag grenades and firebombs to flush you out of
+  cover, grenadiers lob rounds from an under-barrel launcher, and shotgunners rush you. A shout and
+  a red GRENADE marker give you about two seconds to sprint or roll clear.
 - **Squad Momentum** — kills fill a shared meter; chained multi-kills fill it much faster.
   Spend it on call-ins:
-  - **Jammer Pulse** (25, `Z`) — fries every scout drone, jams radios and delays reinforcements.
+  - **Jammer Pulse** (25, `Z`) — fries every drone, jams radios and delays reinforcements.
   - **Brotherhood Rally** (50, `X`) — revives the downed and gives the whole squad heavy armor.
   - **Stolen Mortar** (75, `B`) — shells the point you aim at; flattens fortified roadblocks.
+- **Drone raids** — explosive FPV drones hit every stage, camp included, and dive on anyone in the
+  open: guards, brothers and you. Half of the drones you see lock on, and a lock kills you 3 seconds
+  later unless you shoot the drone down (or fry it with the Jammer Pulse). Roofs hide you from sight.
 - **Pressure** — scout drones spot you and call in mortar fire; reinforcement trucks roll in on a
   visible countdown.
+- **Life in the camp** — Camp Lockdown opens with a walk around: four errands and eight people or
+  things to stop at, while the guards ignore you (`src/stages/campLife.js`). Attack, fire a gun or
+  linger in the armory and the calm ends early. Once you have walked it, a retry can skip it.
+- **Shoot out the lights** — each lamp you break darkens the camp; guards must be much closer to
+  spot you in the dark, and they shoot worse (`src/game/lights.js`).
+- **Red barrels explode** when shot, and set each other off.
+- **Waves on the way out** — five waves close in as you push from the barracks through the gate
+  (`src/game/waves.js`).
 - **Cover everywhere** — shipping containers, jersey barriers, sand-basket walls, sheds and ruined
   houses break up every sightline. Barriers are 1.2 m tall: crouch to hide, stand to shoot over. In
   the convoy, sandbags on the Ural's tailgate do the same job.
-- **A living world** — blocky, outlined characters with painted faces, a gradient sky with drifting
+- **Character looks** — each squad member has their own face, build, hair, headgear and clothes,
+  and the player's character is the one you made in the opening
+- **A living world** — a gradient sky with drifting
   clouds (stars and a moon at night), distant artillery flashes and rumbles, sweeping searchlights,
   burning barrels, smoking wrecks and waving flags. Static props are merged into a handful of draw
   calls, so the busier levels render with fewer draw calls than before.
-- **Bank hack alerts** — every 2–3 minutes of play a phone notification pops up: your Russian
-  salary account has been hacked again, and a different random amount is gone. The balance starts
-  at the promised 210,000 ₽ and carries over between runs (`localStorage` key `bfr_bank`); once it
-  hits zero, the "hackers" open loans in your name instead.
+- **Ambushes** — once the alarm is up, soldiers hide around random corners on your route in the camp
+  and at the border, then jump out with a shout. They hold fire for a beat, so quick reactions win.
+- **Bank balance and hacks** — your Russian salary balance sits at the bottom of the screen,
+  starting at the promised 210,000 ₽. Every few seconds a small pop-up says you've been hacked
+  and lost another 100 ₽, 1,000 ₽ or more, and the balance flashes as it drops. It carries over
+  between runs (`localStorage` key `bfr_bank`); once it hits zero, the "hackers" take out loans in
+  your name and it goes negative.
 
 ## Stages
 
-**Prologue: Looking for love.** *Start Campaign* opens on your phone. Create your profile on the
-Sweetline dating app (name, home country, age, look), and match with Anastasia from Moscow, whether
+**Prologue: How it starts.** *Start Campaign* asks how your story begins: the **dating
+simulator** (*Looking for love*) or the **factory job simulator** (*A job abroad*). Both have you
+create your character (name, home country, age, skin, hair, shirt) with a live 3D preview you can
+drag to turn. That name and look carry through every stage: the briefings, the HUD and squad list,
+and your 3D model in game.
+
+**Prologue: A job abroad.** A jobs site lists one live vacancy: Factory Packer in Almaty,
+Kazakhstan. Fill in the application, then haggle with the agent Mr. Tunde on WhatsApp while a stack
+of fees drains your savings. His "trial shift" is a 30-second packing-line mini-game (pack the good
+boxes in the yellow zone, leave the damaged red ones; Space / A / tap). Whatever you score, you're
+hired. The ticket routes through Moscow, and there is no connecting flight.
+
+**Prologue: Looking for love.** The dating path opens on your phone. Create your profile on the
+Sweetline dating app over three short pages (name and country, age and skin, hair and shirt), and match with Anastasia from Moscow, whether
 you swipe right or not. A week of sweet messages (you pick your replies) always ends the same way:
 a one-way ticket to Moscow and a promise she'll be waiting at arrivals with flowers.
 
@@ -87,7 +122,11 @@ signed, with your name written in Cyrillic. After the first time, both prologue 
 2. **Camp Lockdown** — night. Sneak out of the sleeping quarters with shovel takedowns, raid the
    armory, scavenge the motor pool and open (or blow) the main gate.
 3. **Convoy Hijack** — dusk. One player drives the stolen Ural (`E` at the front of the bed) while
-   the rest hang out of the back fighting technicals; smash or clear roadblocks.
+   the rest hang out of the back; smash or clear roadblocks. Technicals tailgate you and **ram the
+   truck**. Killing the driver only buys a few seconds before someone else grabs the wheel: destroy
+   the engine, blow two tires or take out the whole crew and the vehicle crashes. The highway has
+   four potholed lanes with concrete barriers to dodge, for you and for them. The ammo crate
+   restocks every 5 seconds.
 4. **The Border Dash** — waves of troops, MG bunkers, sniper nests and a final barricade that only
    explosives will open. Reach the Ukrainian trenches and lower your weapon.
 
@@ -149,9 +188,14 @@ index.html            menus, HUD styles, import map
 src/main.js           boot, menus, co-op lobby, main loop
 src/core/             input (keyboard/mouse, gamepad, touch), button glyphs, procedural audio,
                       particles/FX, collision + A* nav + static batching, procedural models, sky
-src/game/             game orchestrator, player, aim assist, AI allies/enemies, drones/vehicles/projectiles,
-                      weapons, momentum + call-ins, HUD, workbench
-src/story/dating.js   prologue: character creation + dating-app chat (Start Campaign)
+src/game/             game orchestrator, player, aim assist, AI allies/enemies, ambushes, drones/vehicles/projectiles,
+                      weapons, enemy ordnance (ordnance.js), momentum + call-ins, drone raids, HUD, workbench
+src/story/path.js     prologue: pick the dating or factory-job opening (Start Campaign)
+src/story/profile.js  your character (name, home, look), saved and used in every stage
+src/story/creator.js  character-creation fields + 3D preview, shared by both openings
+src/story/preview3d.js turntable that shows 3D characters in menus
+src/story/factory.js  prologue: job application, agent chat with fees, packing-line mini-game
+src/story/dating.js   prologue: dating-app profile + chat
 src/story/contract.js prologue: forced contract signing at the airport
 src/story/scenes.js   playable flashbacks after each stage (flashbacks.js story/choices, ui.js dialogue card)
 src/stages/           duty.js, camp.js, convoy.js, border.js (+ shared builders in common.js)

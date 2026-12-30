@@ -1,10 +1,22 @@
 // Stage 1 — Camp Lockdown: close-quarters breakout through barracks, armory and gate.
 import * as THREE from 'three';
-import { M, wall, building, crate, crateStack, sandbags, barrel, bunk, workbench, lamp, pointLight, tree, parkedTruck, jersey, hesco, container, shed, lowWall, fireBarrel, waveFlag } from './common.js';
+import { M, wall, building, crate, crateStack, sandbags, barrel, bunk, workbench, pointLight, parkedTruck, jersey, hesco, container, shed, lowWall, fireBarrel, waveFlag, redBarrel, free, undergrowth, copse, forest } from './common.js';
 import { mat, box, makeTruck, makeFlag } from '../core/models.js';
 import { Weapon } from '../game/weapons.js';
 import { audio } from '../core/audio.js';
-import { rand } from '../core/util.js';
+import { settings } from '../core/input.js';
+import { rand, dist2D } from '../core/util.js';
+import { Waves } from '../game/waves.js';
+import { TASKS, populate } from './campLife.js';
+
+// Met one after the other on the way north. The last wave comes in through the gate (openGate).
+const WAVES = [
+  { z: -13, text: 'guards from the sheds', troops: ['rifleman', 'rifleman', 'officer'], from: [{ x: -28, z: -13 }, { x: 29, z: -7 }, { x: 28.5, z: -14 }] },
+  { z: -27, text: 'a patrol cuts across the yard', troops: ['rifleman', 'gunner', 'rifleman', 'officer'], from: [{ x: 29.5, z: -31 }, { x: -29, z: -27 }, { x: -29, z: -15 }, { x: 28.5, z: -14 }] },
+  { z: -41, text: 'more men from the motor pool road', troops: ['rifleman', 'rifleman', 'gunner', 'rifleman', 'officer'], from: [{ x: 42, z: -47 }, { x: -29, z: -49 }, { x: 29.5, z: -33 }] },
+  { z: -53, text: 'they are holding the gate', troops: ['rifleman', 'gunner', 'rifleman', 'rocketeer'], from: [{ x: 28, z: -62 }, { x: -24, z: -62.3 }, { x: 40, z: -47 }] },
+];
+const BUNK = { x: 0, z: 7.3 };
 
 const V = (x, z, y = 0) => new THREE.Vector3(x, y, z);
 
@@ -13,21 +25,35 @@ export const camp = {
   name: 'Camp Lockdown',
   subtitle: 'Staging Camp "Rassvet" · Occupied Ukraine · 02:40',
   intro: [
-    'They promised a factory job in Kazakhstan. Good wages, a dormitory, papers in two weeks.',
+    {
+      factory: 'They promised a factory job in Kazakhstan. Good wages, a dormitory, papers in two weeks.',
+      dating: 'She promised flowers at arrivals and a wedding in the spring. The men who met you promised a job and papers in two weeks.',
+    },
     'Instead the bus kept driving west. Your passport went into an officer\'s drawer. You were handed a uniform and told you would ship to the front at dawn.',
-    'Tonight the guards are drunk and the armory door is open. Emeka, Kofi, Tendai, Moussa — four strangers who have become brothers.',
+    'Tonight the guards are drunk and the armory door is open. {hero}, Kofi, Tendai, Moussa — four strangers who have become brothers.',
     'Take the guards quietly if you can. Arm up. Open the main gate. Do not leave anyone behind.',
   ],
   env: {
     sky: 0x0d1424, fog: 0x0d1424, fogNear: 18, fogFar: 140,
     skyLight: 0x6c80b0, groundLight: 0x262628, hemi: 0.75,
-    sunColor: 0xa8bcff, sun: 0.75, sunDir: [0.35, 1, 0.45], ground: 0x7d838a, snow: true,
+    sunColor: 0xa8bcff, sun: 0.75, sunDir: [0.35, 1, 0.45], ground: 0x7d838a, snow: true, earth: 0x4d4a38, earthAmount: 0.75,
     skyTop: 0x03060f, stars: true, moon: [-0.45, 0.5, -0.75],
     clouds: 18, cloudColor: 0x343e58, cloudOpacity: 0.8, cloudWind: [2.2, -0.8], flashBoost: 0.4,
   },
   mapColor: 'rgba(60,66,74,0.88)',
+  grass: { area: [-31, -80, 31, 13], density: 3.2, tone: 0.85 },
   spawnYaw: 0,
   snowWind: 0.4,
+
+  // FPV drones hunt the whole camp, guards included. Between the breakout and the first gun they
+  // hold off: a locked-on drone can only be stopped by shooting it, and guards are fighting you too.
+  droneRaids: {
+    when: (g) => g.truce || g.players.some((p) => p.weapons.some((w) => w && !w.def.melee)),
+    first: 18,
+    // g.truce: the walk-around before the breakout. Lone drones only, but the camp is never safe.
+    every: (g) => (g.alarm ? [18, 28] : g.truce ? [30, 45] : [22, 32]),
+    size: (g) => (g.alarm ? [3, 5] : g.truce ? [1, 1] : [2, 3]),
+  },
 
   loadout(p) {
     // Nothing but camp gear.
@@ -40,7 +66,11 @@ export const camp = {
     for (const a of g.allies) a.holdPos = true;
   },
 
-  label(g) { return g.alarm ? 'ALARM — MOVE!' : 'STAY QUIET'; },
+  label(g) {
+    if (g.truce) return 'LOOK AROUND THE CAMP';
+    if (g.alarm) return 'ALARM — MOVE!';
+    return g.lightLevel(g.players[0]) < 0.5 ? 'HIDDEN IN THE DARK' : 'STAY QUIET';
+  },
 
   build(g) {
     const w = g.world;
@@ -70,13 +100,12 @@ export const camp = {
     g.mapFeatures.push({ x: 48, z: -47, w: 32, d: 8, color: 'rgba(40,42,45,0.9)' });
 
     // ---------- Barracks (start) ----------
-    building(w, -9, -5, 9, 9, 3.2, M.wood(), M.roof(), [{ side: 'n', at: 0, w: 2 }, { side: 'w', at: 0, w: 1.8 }], { floor: M.plank() });
+    building(w, -9, -5, 9, 9, 3.2, M.wood(), M.roof(), [{ side: 'n', at: 0, w: 2.8 }, { side: 'w', at: 0, w: 2.8 }], { floor: M.plank() });
     for (const z of [7.2, 4.4, 1.6, -1.2]) { bunk(w, -7.8, z); bunk(w, 7.8, z); }
     w.addBox(0, 0, 3, 1.6, 0.8, 3.0, M.plank(), { material: 'wood' }); // table
     w.addBox(-3.2, 0, -4.4, 2.6, 2.0, 0.6, M.metal(), { material: 'metal' }); // lockers
     w.addBox(3.2, 0, -4.4, 2.6, 2.0, 0.6, M.metal(), { material: 'metal' });
-    pointLight(S, 0, 2.8, 2, 0xffcf8a, 6, 16);
-    S.add(box(0.5, 0.08, 0.5, mat(0xffe6b0, { emissive: 0xffd080, ei: 2 }), 0, 3.15, 2));
+    ceilingLight(g, 0, 3.15, 2, pointLight(S, 0, 2.8, 2, 0xffcf8a, 6, 16));
     // A Makarov hidden in a locker gap
     g.spawnPickup('weapon', V(-5.6, -3.6), new Weapon('makarov', { mag: 8, reserve: 16 }), { permanent: true });
 
@@ -86,18 +115,17 @@ export const camp = {
     sandbags(w, -2, -24, 5); sandbags(w, 10, -27, 4); sandbags(w, -16, -28, 4, false);
     barrel(w, 12, -12); barrel(w, 12.7, -12.6); barrel(w, -20, -14);
     parkedTruck(w, makeTruck(0x4e5a3a, true), 20, -12, Math.PI / 2);
-    lamp(w, -10, -10); lamp(w, 10, -22, 5, Math.PI); lamp(w, -6, -30);
-    pointLight(S, 0, 6, -18, 0xffd8a0, 7, 26);
-    makeTower(g, 24, -26);
+    const yardLight = [pointLight(S, 0, 6, -18, 0xffd8a0, 7, 26)];
+    g.lights.post(-10, -10, 5, 1, yardLight); g.lights.post(10, -22, 5, -1, yardLight); g.lights.post(-6, -30, 5, 1, yardLight);
+    const towerSpot = makeTower(g, 24, -26);
     const flag = makeFlag([0xffffff, 0x1c3faa, 0xd52b1e]);
     flag.position.set(-1, 0, -30); S.add(flag);
     waveFlag(w, flag);
     w.addCollider(-1.1, 0, -30.1, -0.9, 6, -29.9);
 
     // ---------- Armory ----------
-    building(w, -27, -45, -13, -32, 3.4, M.concrete(), M.roof(), [{ side: 'e', at: -38, w: 2.2 }], { floor: mat(0x55524c) });
-    pointLight(S, -20, 3, -38.5, 0xffe0b0, 6, 16);
-    S.add(box(0.5, 0.08, 0.5, mat(0xffe6b0, { emissive: 0xffd080, ei: 2 }), -20, 3.35, -38.5));
+    building(w, -27, -45, -13, -32, 3.4, M.concrete(), M.roof(), [{ side: 'e', at: -38, w: 2.8 }], { floor: mat(0x55524c) });
+    ceilingLight(g, -20, 3.35, -38.5, pointLight(S, -20, 3, -38.5, 0xffe0b0, 6, 16));
     // Weapon racks along the west wall
     w.addBox(-26.3, 0, -38.5, 0.6, 1.9, 8, M.woodDark(), { material: 'wood' });
     const rack = [['ak74', -41.8], ['ak74', -40.6], ['ak74', -39.4], ['rpk', -38.2], ['ak74', -37], ['makarov', -35.8]];
@@ -120,8 +148,8 @@ export const camp = {
     g.spawnPickup('flarekit', V(14.5, -47), null, { permanent: true });
     g.spawnPickup('part', V(22, -47), 'drum', { permanent: true });
     workbench(g, 28.6, -46, Math.PI / 2);
-    lamp(w, 16, -50); lamp(w, 28, -60);
-    pointLight(S, 18, 6, -47, 0xffd8a0, 6, 24);
+    const poolLight = [pointLight(S, 18, 6, -47, 0xffd8a0, 6, 24)];
+    g.lights.post(16, -50, 5, 1, poolLight); g.lights.post(28, -60, 5, 1, poolLight);
     g.mapFeatures.push({ x: 18, z: -47, w: 22, d: 18, color: 'rgba(55,58,60,0.9)' });
 
     // ---------- Gate area ----------
@@ -129,8 +157,8 @@ export const camp = {
     sandbags(w, 4, -52, 4);
     crateStack(w, -16, -54); crate(w, 14, -56, 1.3);
     building(w, 6, -63.5, 11, -58, 3, M.concrete(), M.roof(), [{ side: 'w', at: -60.5, w: 1.6 }], { lintel: 2.2 });
-    pointLight(S, 0, 6, -58, 0xffd8a0, 6, 22);
-    lamp(w, -4.6, -61); lamp(w, 4.6, -61, 5, Math.PI);
+    const gateLight = [pointLight(S, 0, 6, -58, 0xffd8a0, 6, 22)];
+    g.lights.post(-4.6, -62.9, 5, 1, gateLight); g.lights.post(4.6, -62.9, 5, -1, gateLight);
     // The gate itself — sliding steel. Destructible by explosives.
     const gateMesh = new THREE.Group();
     const gm = mat(0x3c4247, { metal: 0.6, rough: 0.5 });
@@ -147,7 +175,7 @@ export const camp = {
     g.addInteractable({
       pos: V(8.5, -60.6), radius: 2.2, hold: 2.6, key: 'gatectl',
       text: '{key} Hold — open the main gate',
-      enabled: () => !this.gateOpen,
+      enabled: () => !this.gateOpen && !g.truce,
       action: (p) => this.openGate(g, false, p),
     });
 
@@ -171,15 +199,22 @@ export const camp = {
     crateStack(w, -29, -30);
     fireBarrel(w, -11, -27); fireBarrel(w, 19, -30); fireBarrel(w, 2, -57.5); fireBarrel(w, -27, -8.5);
     // Sweeping searchlights (visual cones)
-    searchlight(g, 24, 7.3, -26, -Math.PI / 2, 1.0);
+    searchlight(g, 24, 7.3, -26, -Math.PI / 2, 1.0, [towerSpot]);
     searchlight(g, 8.5, 3.6, -60.8, -0.3, 0.7);
 
-    // Trees outside the walls for silhouette
-    for (let i = 0; i < 24; i++) {
-      const side = i % 2 ? 1 : -1;
-      const x = side * rand(36, 60), z = rand(-90, 20);
-      tree(w, x, z, rand(1.2, 2.0));
+    // Fuel drums along the way out. Shoot one when guards bunch up beside it.
+    for (const [x, z] of [[-3.6, -21.6], [12.6, -29], [13.3, -28.6], [-11.6, -32.5], [-9.6, -44.5], [-9, -45.1], [1.2, -49.6], [-8, -54.2], [6.8, -53.2], [14.5, -61], [-7.8, -69], [7.8, -71]]) {
+      if (free(w, x - 0.35, z - 0.35, x + 0.35, z + 0.35)) redBarrel(w, x, z);
     }
+
+    // ---------- The people held here ----------
+    this.talk = populate(g);
+    this.talk.active = () => g.truce;
+
+    // A forest beyond the walls, a few trees and scrub along the inside of the fence.
+    forest(w, settings.lowQuality ? 45 : 90, () => (Math.random() < 0.75 ? [(Math.random() < 0.5 ? -1 : 1) * rand(36, 70), rand(-100, 24)] : [rand(-60, 60), rand(18, 34)]).map((v, i, p) => (i === 0 && v > 32 && p[1] > -56 && p[1] < -38 ? -v : v)), 1.2, 2.3);
+    for (const [x, z] of [[-29.6, 10.5], [29.5, 11], [-29.4, -13.5], [29.6, -9.5], [29.4, -33], [-29.8, -49.5], [22.5, 10.5], [-19, 11]]) copse(w, 1, () => [x, z], 0.95, 1.35);
+    undergrowth(w, 60, () => (Math.random() < 0.6 ? [(Math.random() < 0.5 ? -1 : 1) * rand(26, 31), rand(-62, 12)] : [rand(-30, 30), rand(-62, 12)]));
 
     // ---------- Enemies ----------
     g.spawnEnemy('rifleman', V(-3, 0.5), { patrol: [V(-3, 0.5), V(-3, -2.5), V(3, -2.5), V(3, 0.5)], yaw: 0 });
@@ -204,14 +239,83 @@ export const camp = {
     // ---------- Spawns, nav, objectives ----------
     g.spawnPoints = [V(-1.4, 7.6), V(1.4, 7.6), V(-4.4, 6), V(4.4, 6)];
     w.buildNav(-34, 66, -84, 16, 1);
-    this.phase = 0;
-    g.setObjective({ text: 'Break out of the barracks', sub: 'Sneak up behind the guards and hit them with the shovel for a silent takedown', pos: V(0, -5.5), markerLabel: 'EXIT' });
-    g.reinf.interval = 48;
+    this.waves = new Waves(g, WAVES, WAVES.length + 1);
+    this.trespassT = 0; this.barkT = 0;
+    // Walk the camp first. Guards leave you alone until you start something.
+    this.phase = -1;
+    this.task = null;
+    g.truce = true;
+    g.addInteractable({
+      pos: V(BUNK.x, BUNK.z), radius: 2.6, hold: 1.4, key: 'breakout',
+      text: () => (this.tasksDone(g) ? '{key} Hold: wake your brothers and break out' : '{key} Hold: break out now, skip the walk'),
+      enabled: () => g.truce,
+      action: () => this.endTruce(g),
+    });
+    this.nextTask(g);
+    g.reinf.interval = 65;
     g.reinf.spawn = (game) => {
       const troops = ['rifleman', 'rifleman', 'gunner', 'officer'];
       if (game.time > 240) troops.push('rifleman');
       game.spawnTransport([V(62, -47), V(22, -47)], troops);
     };
+  },
+
+  taskDone(t) { return t.who.every((id) => this.talk.get(id).heard); },
+  // Once you have walked the camp, a retry lets you go straight to the breakout.
+  tasksDone() { return this.walked || TASKS.every((t) => this.taskDone(t)); },
+
+  nextTask(g) {
+    if (!this.walked && TASKS.every((t) => this.taskDone(t))) this.walked = true;
+    if (this.tasksDone(g)) {
+      this.task = null;
+      g.setObjective({ text: 'Go back and wake your brothers', sub: 'Hold the button by the bunks to start the breakout', pos: V(BUNK.x, BUNK.z), markerLabel: 'BUNKS' });
+      return;
+    }
+    const i = TASKS.findIndex((t) => !this.taskDone(t));
+    const t = this.task = TASKS[i];
+    const who = this.talk.get(t.who.find((id) => !this.talk.get(id).heard));
+    const done = TASKS.filter((x) => this.taskDone(x)).length;
+    g.setObjective({ text: t.title, sub: `Walk around the camp and listen · ${done} of ${TASKS.length} done`, pos: who.pos, markerLabel: who.name.toUpperCase() });
+  },
+
+  /** The calm is over: the bunk prompt, a dead guard, a shot, or staying where you should not be. */
+  endTruce(g, why) {
+    if (!g.truce) return;
+    g.truce = false;
+    this.phase = 0;
+    this.task = null;
+    g.worldMarkers = g.worldMarkers.filter((m) => m.cls !== 'talk');
+    if (why) g.popup(why, null, 'warn');
+    g.setObjective({ text: 'Break out of the barracks', sub: 'Sneak up behind the guards and hit them with the shovel for a silent takedown', pos: V(0, -5.5), markerLabel: 'EXIT' });
+  },
+
+  updateTruce(g, dt) {
+    if (this.task && (this.heardN !== (this.heardN = this.talk.people.filter((n) => n.heard).length))) this.nextTask(g);
+    if (g.alarm || g.enemies.some((e) => !e.dead && e.state === 'combat')) { this.endTruce(g, 'They know. Fight your way out!'); return; }
+    const shooter = g.players.find((p) => p.shotAgo < 0.1 && p.weapon && !p.weapon.def.melee);
+    if (shooter) { this.endTruce(g, 'The guards heard that!'); return; }
+    // The armory and the gate hut are off limits.
+    const out = g.players.find((p) => !p.dead && ((p.pos.x < -13.3 && p.pos.x > -27 && p.pos.z < -32 && p.pos.z > -45) || (p.pos.x > 6.3 && p.pos.x < 11 && p.pos.z < -58 && p.pos.z > -63.5)));
+    if (out) {
+      if (this.trespassT === 0) g.popup('Guard: "Out! You are not allowed in here!"', null, 'warn');
+      this.trespassT += dt;
+      if (this.trespassT > 3) {
+        this.endTruce(g, 'You stayed too long!');
+        for (const e of g.enemies) if (!e.dead && dist2D(e.pos, out.pos) < 16) e.enterCombat(out);
+      }
+      return;
+    }
+    this.trespassT = 0;
+    this.barkT -= dt;
+    if (this.barkT <= 0 && g.time > 4) {
+      const p = g.players.find((q) => !q.dead && g.enemies.some((e) => !e.dead && dist2D(e.pos, q.pos) < 2.6));
+      if (p) { this.barkT = 14; g.popup(BARKS[Math.floor(rand(0, BARKS.length))], p, 'info'); }
+    }
+  },
+
+  onKill(g, e, src) {
+    this.waves.onKill(e);
+    if (g.truce && src && src.team === 'squad') this.endTruce(g, 'No going back now');
   },
 
   onAlarm(g) {
@@ -231,13 +335,13 @@ export const camp = {
     g.reinf.timer = Math.min(g.reinf.timer || 99, 8);
     if (by && by.isHuman) g.momentum.add(15, by);
     // Gate defenders rush in from outside.
-    for (let i = 0; i < 3; i++) {
-      const e = g.spawnEnemy(i === 2 ? 'gunner' : 'rifleman', V(rand(-6, 6), -78), { state: 'alert' });
-      e.lastKnown = V(0, -58);
-    }
+    this.waves.launch(WAVES.length + 1, { text: 'the last of them, on the road outside', troops: ['rifleman', 'gunner', 'rifleman', 'officer', 'rifleman'], from: [{ x: -4, z: -78 }, { x: 4, z: -78 }] });
   },
 
   update(g, dt) {
+    this.talk.update(dt);
+    if (g.truce) { this.updateTruce(g, dt); return; }
+    this.waves.update();
     if ((g.alarm || this.phase >= 1) && g.allies.some((a) => a.holdPos)) {
       for (const a of g.allies) a.holdPos = false;
       g.popup('Your brothers are moving with you', null, 'info');
@@ -269,6 +373,15 @@ export const camp = {
   },
 };
 
+const BARKS = ['Guard: "Keep walking."', 'Guard: "Five o\'clock. Sleep while you can."', 'Guard: "What are you looking at?"', 'Guard: "Back to your bunk, all of you."'];
+
+/** Bare bulb on a ceiling. Shoot it out to darken the room. */
+function ceilingLight(g, x, y, z, point) {
+  const bulb = box(0.5, 0.08, 0.5, mat(0xffe6b0, { emissive: 0xffd080, ei: 2 }), x, y, z);
+  g.scene.add(bulb);
+  g.lights.add({ x, y: y - 0.1, z, r: 8, bulb, point: [point], indoor: true });
+}
+
 const beamTex = (() => {
   const c = document.createElement('canvas'); c.width = 4; c.height = 64;
   const x = c.getContext('2d');
@@ -278,8 +391,8 @@ const beamTex = (() => {
   return new THREE.CanvasTexture(c);
 })();
 
-/** A soft additive light cone that slowly sweeps the yard. Purely visual — no light source. */
-function searchlight(g, x, y, z, yaw0, speed) {
+/** A soft additive light cone that slowly sweeps the yard. Shoot the lamp to kill the beam. */
+function searchlight(g, x, y, z, yaw0, speed, point = []) {
   const len = 34;
   const geo = new THREE.ConeGeometry(4.2, len, 16, 1, true);
   geo.translate(0, -len / 2, 0);
@@ -290,6 +403,7 @@ function searchlight(g, x, y, z, yaw0, speed) {
   g.scene.add(beam);
   const head = box(0.5, 0.4, 0.6, mat(0xfff6d0, { emissive: 0xfff0c0, ei: 3 }), x, y, z);
   g.scene.add(head);
+  g.lights.add({ x, y, z, r: 12, size: 0.9, bulb: head, hide: [beam], point });
   g.world.anims.push((dt, t) => {
     const yaw = yaw0 + Math.sin(t * 0.32 * speed) * 0.9;
     beam.rotation.y = yaw; head.rotation.y = yaw;

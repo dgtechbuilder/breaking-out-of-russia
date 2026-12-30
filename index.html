@@ -25,6 +25,8 @@ kbd { font-family: var(--cond); font-weight: 800; background: #f3efe8; color: #1
 /* ---------------- HUD ---------------- */
 .hud { position: absolute; overflow: hidden; --s: 1; font-size: calc(18px * var(--s)); text-shadow: 0 1px 2px rgba(0,0,0,.7); }
 .hud .vignette { position: absolute; inset: 0; background: radial-gradient(ellipse at center, transparent 45%, rgba(170, 0, 0, .75) 100%); opacity: 0; transition: opacity .15s; }
+.hud .scare { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 35%, rgba(190, 0, 0, .7) 100%); animation: scare .65s ease-out forwards; }
+@keyframes scare { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: scale(1.35); } }
 .hud .downed-ov { position: absolute; inset: 0; display: none; background: radial-gradient(ellipse at center, rgba(60,0,0,.15) 30%, rgba(90,0,0,.7) 100%); backdrop-filter: grayscale(.8); }
 .hud .blind-ov { position: absolute; inset: 0; background: #fff; opacity: 0; }
 .hud .pname { position: absolute; left: 50%; bottom: calc(8px * var(--s)); transform: translateX(-50%); font-weight: 800; letter-spacing: .1em; font-size: .8em; opacity: .0; }
@@ -109,7 +111,7 @@ kbd { font-family: var(--cond); font-weight: 800; background: #f3efe8; color: #1
 .cross .l, .cross .r { height: 2px; width: 9px; top: -1px; }
 .cross .l { left: calc(-1 * var(--gap) - 9px); } .cross .r { left: var(--gap); }
 .cross .dot { width: 3px; height: 3px; left: -1.5px; top: -1.5px; border-radius: 50%; }
-.reticle { position: absolute; left: 50%; top: 50%; width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; border-radius: 50%; background: #ff2a2a; box-shadow: 0 0 6px 2px rgba(255,40,40,.75); display: none; }
+.reticle { position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: #ff1a1a; box-shadow: 0 0 7px 3px rgba(255,40,40,.8); display: none; }
 .hitmark { position: absolute; left: 50%; top: 50%; opacity: 0; }
 .hitmark i { position: absolute; width: 12px; height: 2px; background: #fff; box-shadow: 0 0 2px #000; }
 .hitmark i:nth-child(1) { transform: translate(5px, 5px) rotate(45deg); } .hitmark i:nth-child(2) { transform: translate(-17px, 5px) rotate(-45deg); }
@@ -120,13 +122,18 @@ kbd { font-family: var(--cond); font-weight: 800; background: #f3efe8; color: #1
 .pbar { height: 4px; background: rgba(255,255,255,.2); margin-top: 6px; }
 .pbar div { height: 100%; background: var(--gold); width: 0; }
 
-.popups { position: absolute; left: 50%; top: 24%; transform: translateX(-50%); text-align: center; }
+.hud > .talk { position: absolute; left: 50%; bottom: 17%; transform: translateX(-50%); width: min(620px, 84%); box-sizing: border-box; display: none; background: rgba(8,9,11,.86); padding: 12px 18px 14px; border-radius: 4px; text-align: left; }
+.hud > .talk.show { display: block; }
+.hud > .talk b { color: var(--gold); letter-spacing: .04em; }
+.hud > .talk p { margin: 4px 0 0; font-size: 1.12em; line-height: 1.35; font-weight: 600; }
+.hud > .talk small { position: absolute; right: 14px; top: 12px; opacity: .6; }
+.popups { position: absolute; left: 50%; top: 24%; width: max-content; max-width: 80%; transform: translateX(-50%); text-align: center; }
 .pop { font-weight: 800; letter-spacing: .06em; margin-bottom: 4px; animation: popin .25s ease-out, fadeout .5s 2s forwards; }
 .pop.chain { font-family: var(--marker); font-weight: 400; font-size: 2.2em; color: var(--gold); animation: chainin .3s ease-out, fadeout .4s 1.2s forwards; text-shadow: 0 0 14px rgba(255,140,30,.7), 0 2px 3px #000; }
 .pop.warn { color: #ffb0a5; }
 .pop.good { color: #b6ffb3; }
 .pop.callin { color: var(--gold); font-size: 1.2em; }
-.pop.objective { font-family: var(--marker); font-weight: 400; font-size: 1.5em; color: #fff; }
+.pop.objective { position: static; transform: none; max-width: none; font-family: var(--marker); font-weight: 400; font-size: 1.5em; color: #fff; }
 .pop.ammo, .pop.info { font-size: .85em; opacity: .9; }
 .pop.kill { color: #fff; }
 
@@ -137,6 +144,9 @@ kbd { font-family: var(--cond); font-weight: 800; background: #f3efe8; color: #1
 
 .dmgdirs { position: absolute; left: 50%; top: 50%; }
 .dmgdirs i { position: absolute; left: -60px; top: -170px; width: 120px; height: 40px; transform-origin: 60px 170px; border-top: 6px solid rgba(255,30,30,.85); border-radius: 50% 50% 0 0; animation: fadeout .9s forwards; }
+
+.drone-lock { display: none; position: absolute; left: 50%; top: 14%; transform: translateX(-50%); text-align: center; white-space: nowrap; color: #ff5a48; font-weight: 800; letter-spacing: .08em; text-shadow: 0 0 10px #000; }
+.drone-lock b { display: block; font-family: var(--marker); font-weight: 400; font-size: 3.4em; line-height: 1; }
 
 .markers { position: absolute; inset: 0; }
 .wm { position: absolute; left: 0; top: 0; display: none; text-align: center; --c: #fff; }
@@ -152,6 +162,10 @@ kbd { font-family: var(--cond); font-weight: 800; background: #f3efe8; color: #1
 .wm.bench .wm-l { color: #8fe0ff; }
 .wm.warn .wm-i { left: -12px; top: -26px; width: 24px; height: 22px; background: #ff9a2a; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
 .wm.warn .wm-l { color: #ffc27a; }
+.wm.talk .wm-i { left: -11px; top: -24px; width: 22px; height: 20px; background: var(--gold); clip-path: polygon(0 0, 100% 0, 100% 70%, 55% 70%, 35% 100%, 35% 70%, 0 70%); }
+.wm.talk .wm-l { color: #ffe2a6; }
+.wm.nade .wm-i { left: -15px; top: -34px; width: 30px; height: 30px; background: #ff3020; border: 3px solid #fff; border-radius: 50%; box-sizing: border-box; animation: pulse .18s infinite alternate; filter: drop-shadow(0 0 8px red); }
+.wm.nade .wm-l { color: #ff6a55; font-size: .85em; }
 .wm.off { opacity: .85; }
 .wm.mate.off, .wm.bench.off, .wm.warn.off { display: none !important; }
 
@@ -166,17 +180,21 @@ kbd { font-family: var(--cond); font-weight: 800; background: #f3efe8; color: #1
 .workbench li.on em { color: #8dff9a; opacity: 1; }
 .wb-help { font-size: .75em; opacity: .65; margin-top: 10px; }
 
-/* Bank hack alerts (phone-style notification, shared across split-screen) */
-.bank-alerts { position: absolute; left: 50%; top: 118px; transform: translateX(-50%); width: min(340px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 8px; z-index: 6; }
-.bank-alert { background: rgba(18,20,24,.92); border: 1px solid rgba(255,59,42,.55); border-left: 4px solid var(--red); border-radius: 12px; padding: 9px 13px 10px; box-shadow: 0 6px 24px rgba(0,0,0,.55); text-shadow: none; animation: bankin .35s cubic-bezier(.2,.9,.3,1.2), fadeout .6s 6.8s forwards; }
-.ba-head { display: flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 700; letter-spacing: .08em; opacity: .75; }
-.ba-icon { width: 18px; height: 18px; border-radius: 5px; background: var(--red); color: #fff; display: grid; place-items: center; font-size: 12px; font-weight: 800; }
-.ba-now { margin-left: auto; font-weight: 600; letter-spacing: 0; }
-.ba-title { font-size: 17px; font-weight: 800; color: #ffb0a5; margin-top: 4px; }
-.ba-line { font-size: 14px; font-weight: 600; opacity: .85; }
-.ba-amt { font-family: var(--marker); font-size: 26px; color: var(--red); line-height: 1.15; margin-top: 2px; }
-.ba-bal { font-size: 13px; font-weight: 600; opacity: .7; }
-@keyframes bankin { from { transform: translateY(-30px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+/* Bank: balance chip + small hack pop-ups (shared across split-screen) */
+.bank { position: absolute; left: 50%; bottom: 34px; transform: translateX(-50%); display: flex; flex-direction: column-reverse; align-items: center; gap: 6px; z-index: 6; text-shadow: 0 1px 2px rgba(0,0,0,.7); }
+.bank-bal { display: flex; align-items: center; gap: 7px; background: var(--panel); border: 1px solid rgba(255,255,255,.18); border-radius: 6px; padding: 3px 11px 3px 5px; }
+.bb-icon { width: 20px; height: 20px; border-radius: 4px; background: var(--gold); color: #111; display: grid; place-items: center; font-size: 13px; font-weight: 800; text-shadow: none; }
+.bb-label { font-size: 12px; font-weight: 700; letter-spacing: .12em; opacity: .7; }
+.bb-val { font-family: var(--marker); font-weight: 400; font-size: 20px; color: #fff; }
+.bank-bal.neg .bb-val { color: var(--red); }
+.bank-bal.hit { animation: bankhit .6s ease-out; }
+.bank-pops { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.bank-pop { display: flex; align-items: baseline; gap: 6px; background: rgba(18,20,24,.85); border-left: 3px solid var(--red); border-radius: 4px; padding: 2px 9px; font-size: 14px; font-weight: 700; animation: bankin .25s ease-out, fadeout .5s 2.6s forwards; }
+.bp-text { color: #ffb0a5; }
+.bp-amt { font-family: var(--marker); font-weight: 400; font-size: 17px; color: var(--red); }
+.bp-amt::before { content: '−'; }
+@keyframes bankin { from { transform: translateY(12px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+@keyframes bankhit { 0% { border-color: var(--red); background: rgba(196,35,26,.6); transform: scale(1.08); } 100% { transform: scale(1); } }
 @keyframes pulse { from { opacity: 1; } to { opacity: .45; } }
 @keyframes popin { from { transform: scale(1.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 @keyframes chainin { from { transform: scale(2.2) rotate(-4deg); opacity: 0; } to { transform: scale(1) rotate(-2deg); opacity: 1; } }
@@ -263,6 +281,9 @@ input[type=range] { width: 220px; accent-color: var(--red); }
 body.touch .hud .minimap { width: calc(120px * var(--s)); height: calc(120px * var(--s)); left: 12px; top: 10px; }
 body.touch .hud .feed { display: none; }
 body.touch .hud .vitals { left: calc(140px * var(--s) + 6px); top: 10px; bottom: auto; transform: scale(.7); transform-origin: top left; }
+body.touch .bank { top: 8px; bottom: auto; flex-direction: column; transform: translateX(-50%) scale(.75); transform-origin: top center; }
+body.touch .drone-lock { top: 118px !important; }
+body.touch .bank-pops { position: absolute; top: 0; left: calc(100% + 8px); align-items: flex-start; white-space: nowrap; }
 body.touch .hud .ammo { right: auto; left: 50%; bottom: 8px; transform: translateX(-50%) scale(.75); transform-origin: bottom center; text-align: center; }
 body.touch .hud .ammo .gadgets { justify-content: center; }
 body.touch .hud .squad { transform: scale(.65); transform-origin: top right; right: 10px; top: 6px; }
@@ -279,6 +300,7 @@ body.touch .hud .callin .ci-name { display: none; }
 body.touch .hud .callin .ci-key { display: none; }
 body.touch .hud .prompt { top: 30%; }
 body.touch .hud .gadgets em { display: none; }
+body.touch .hud > .talk { bottom: auto; top: 41%; width: min(480px, 45%); padding: 8px 14px 10px; }
 #rotate { position: fixed; inset: 0; z-index: 30; display: none; place-items: center; text-align: center; padding: 24px; background: #07080a; font-family: var(--marker); font-size: 26px; }
 @media (orientation: portrait) { body.touch.playing #rotate { display: grid; } }
 .cross.on-target i { background: var(--red); }
@@ -365,7 +387,7 @@ body.touch .sc-help { display: none; }
     <button class="b" data-go="settings">Settings</button>
     <button class="b" data-go="controls">Controls</button>
   </div>
-  <p class="note">Plays with keyboard &amp; mouse, a controller (Xbox, PlayStation, Switch Pro), or touch on phones and tablets. Single player: three AI brothers fight with you. Local co-op: plug in up to three gamepads for 2–4 player split-screen — each human replaces an AI squadmate. A work of fiction, inspired by reports of foreign workers coerced into military service.</p>
+  <p class="note">Plays with keyboard &amp; mouse, a controller (Xbox, PlayStation, Switch, 8BitDo, USB or clip-on phone pads), or touch on phones and tablets. Single player: three AI brothers fight with you. Local co-op: plug in up to three gamepads for 2–4 player split-screen — each human replaces an AI squadmate. A work of fiction, inspired by reports of foreign workers coerced into military service.</p>
 </div></section>
 
 <section class="screen" id="s-stages"><div class="inner">
@@ -420,6 +442,7 @@ body.touch .sc-help { display: none; }
     <div><span>Call-ins</span><span>Z / X / B</span><span>D-pad left / up / right</span><span>Tap the call-in icons</span></div>
     <div><span>Pause</span><span>Esc / P</span><span>Start · Options</span><span>II</span></div>
   </div>
+  <p class="note">Run and gun: hold sprint and shoot to move at top speed, forward or sideways, even while aiming.</p>
   <p class="note">Menus work with a controller too: D-pad or stick to move, A to select, B to go back. Rolling makes you briefly immune to gunfire (not explosions). Aim assist and auto-fire can be changed in Settings.</p>
   <p class="note">Squad Momentum fills from kills — chain kills within a couple of seconds for big bonuses. Revives and objectives add momentum too. Scavenged optics, drum magazines and suppressors go into the squad stash; snap them on at any field workbench.</p>
   <div class="btns"><button class="b" data-go="back">Back</button></div>

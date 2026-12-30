@@ -1,7 +1,9 @@
 // Shared level-building helpers.
 import * as THREE from 'three';
 import { mat, box, cyl, makeTree, makeLamp } from '../core/models.js';
+import { makePlant } from '../core/nature.js';
 import { rand } from '../core/util.js';
+import { settings } from '../core/input.js';
 
 export const M = {
   concrete: () => mat(0x8f8f88, { rough: 0.95, edge: 0.55 }),
@@ -12,12 +14,12 @@ export const M = {
   metal: () => mat(0x50565a, { rough: 0.5, metal: 0.5, edge: 0.55 }),
   rust: () => mat(0x6e4a32, { rough: 0.8, metal: 0.3, edge: 0.55 }),
   roof: () => mat(0x3f4446, { rough: 0.7, metal: 0.3, edge: 0.55 }),
-  sandbag: () => mat(0x9a8a62, { rough: 1, edge: 0.55 }),
+  sandbag: () => mat(0x9a8a62, { rough: 1 }),
   olive: () => mat(0x4e5a3a, { rough: 0.8, edge: 0.55 }),
   crate: () => mat(0x7a6a3a, { rough: 0.9, edge: 0.55 }),
   ammoCrate: () => mat(0x4b5a36, { rough: 0.8, edge: 0.55 }),
   barrel: () => mat(0x3d5a3a, { rough: 0.6, metal: 0.3 }),
-  redBarrel: () => mat(0x8a2a22, { rough: 0.6, metal: 0.3 }),
+  redBarrel: () => mat(0xc4281c, { rough: 0.55, metal: 0.2 }),
   asphalt: () => mat(0x3a3d40, { rough: 1, edge: 0.55 }),
   snow: () => mat(0xdfe5ea, { rough: 1, edge: 0.55 }),
   bed: () => mat(0x5b6a5a, { rough: 1, edge: 0.55 }),
@@ -83,6 +85,19 @@ export function crateStack(world, x, z) {
   crate(world, x + 0.6, z, 1.1, 1.2);
 }
 
+const bagGs = {};
+/** A plump, slightly slumped sandbag instead of a brick. */
+function bagGeo() {
+  const low = settings.lowQuality;
+  if (bagGs[low]) return bagGs[low];
+  const bagG = bagGs[low] = new THREE.SphereGeometry(1, low ? 6 : 10, low ? 4 : 6);
+  bagG.parameters.shared = true;
+  const P = bagG.attributes.position, sq = (v, e) => Math.sign(v) * Math.abs(v) ** e;
+  for (let i = 0; i < P.count; i++) P.setXYZ(i, sq(P.getX(i), 0.6) * 0.33, sq(P.getY(i), 0.7) * 0.122, sq(P.getZ(i), 0.65) * 0.225);
+  bagG.computeVertexNormals();
+  return bagG;
+}
+
 export function sandbags(world, x, z, len, alongX = true, h = 1.1) {
   const g = new THREE.Group();
   const n = Math.max(1, Math.round(len / 0.6));
@@ -92,8 +107,11 @@ export function sandbags(world, x, z, len, alongX = true, h = 1.1) {
     for (let i = 0; i < n; i++) {
       const o = -len / 2 + (i + 0.5 + (r % 2 ? 0.25 : 0)) * (len / n);
       if (o > len / 2) continue;
-      const b = box(alongX ? 0.62 : 0.42, 0.22, alongX ? 0.42 : 0.62, m, alongX ? o : 0, r * 0.22 + 0.11, alongX ? 0 : o, g);
-      b.rotation.y = rand(-0.08, 0.08);
+      const b = new THREE.Mesh(bagGeo(), m);
+      b.position.set(alongX ? o : 0, r * 0.22 + 0.11, alongX ? 0 : o);
+      b.castShadow = b.receiveShadow = true;
+      b.rotation.y = (alongX ? 0 : Math.PI / 2) + rand(-0.09, 0.09);
+      g.add(b);
     }
   }
   g.position.set(x, 0, z);
@@ -103,11 +121,30 @@ export function sandbags(world, x, z, len, alongX = true, h = 1.1) {
 }
 
 export function barrel(world, x, z, red = false) {
-  const m = cyl(0.32, 0.32, 0.95, red ? M.redBarrel() : M.barrel(), 12, x, 0.475, z);
+  if (red) return redBarrel(world, x, z);
+  const m = cyl(0.32, 0.32, 0.95, M.barrel(), 12, x, 0.475, z);
   cyl(0.335, 0.335, 0.06, M.metal(), 12, 0, 0.2, 0, m);
   cyl(0.335, 0.335, 0.06, M.metal(), 12, 0, -0.2, 0, m);
   world.addStatic(m);
   world.addCollider(x - 0.3, 0, z - 0.3, x + 0.3, 0.95, z + 0.3, { material: 'metal' });
+  return m;
+}
+
+/** Fuel drum: one bullet sets it off, and it sets off any other red drum in reach. */
+export function redBarrel(world, x, z) {
+  const m = cyl(0.32, 0.32, 0.95, M.redBarrel(), 12, x, 0.475, z);
+  for (const y of [-0.2, 0.2]) cyl(0.335, 0.335, 0.06, M.metal(), 12, 0, y, 0, m);
+  cyl(0.328, 0.328, 0.16, mat(0xf2c230, { rough: 0.6 }), 12, 0, 0, 0, m); // hazard band
+  world.scene.add(m); // kept out of the static batch so it can disappear
+  const c = world.addCollider(x - 0.32, 0, z - 0.32, x + 0.32, 0.95, z + 0.32, {
+    material: 'metal', hp: 15, explosiveOnly: false,
+    // A short fuse, so a row of drums goes up one after the other.
+    onDestroy: (g, src) => g.strikes.push({
+      pos: new THREE.Vector3(x, 0.6, z), t: rand(0.03, 0.2), ground: true,
+      opts: { radius: 6, dmg: 240, owner: src || null, fx: 1.3, quiet: g.truce },
+    }),
+  });
+  c.mesh = m;
   return m;
 }
 
@@ -170,6 +207,35 @@ export function tree(world, x, z, s = 1, snowy = true) {
   return t;
 }
 
+/** Scatter bushes, rocks and stumps. No colliders: they are too low to be cover. spot() => [x, z]. */
+export function undergrowth(world, n, spot, snowy = true) {
+  for (let i = 0; i < n; i++) {
+    const [x, z] = spot(), k = Math.random();
+    if (!free(world, x - 0.6, z - 0.6, x + 0.6, z + 0.6, 0.05, 1)) continue;
+    if ((world.indoor || []).some((r) => x > r[0] - 0.5 && x < r[2] + 0.5 && z > r[1] - 0.5 && z < r[3] + 0.5)) continue;
+    const p = makePlant(k < 0.6 ? 'bush' : k < 0.88 ? 'rock' : 'stump', k < 0.6 ? rand(0.6, 1.1) : rand(0.35, 0.8), snowy);
+    p.position.set(x, 0, z); p.rotation.y = rand(0, 6);
+    world.addStatic(p);
+  }
+}
+
+/** Trees with colliders at random spots, skipping anywhere occupied. */
+export function copse(world, n, spot, s0 = 0.9, s1 = 1.5) {
+  for (let i = 0; i < n; i++) {
+    const [x, z] = spot();
+    if (free(world, x - 1, z - 1, x + 1, z + 1)) tree(world, x, z, rand(s0, s1));
+  }
+}
+
+/** Background forest: visual only, for ground nobody can reach. */
+export function forest(world, n, spot, s0 = 1.1, s1 = 2.2) {
+  for (let i = 0; i < n; i++) {
+    const [x, z] = spot(), t = makeTree(rand(s0, s1));
+    t.position.set(x, 0, z); t.rotation.y = rand(0, 6);
+    world.addStatic(t);
+  }
+}
+
 export function parkedTruck(world, model, x, z, rotY = 0) {
   model.position.set(x, 0, z);
   model.rotation.y = rotY;
@@ -205,6 +271,7 @@ export function wreckCar(world, x, z, rotY = 0, color = 0x2a2624) {
 let circleGeo = null;
 export function crater(world, x, z, r = 3) {
   circleGeo ||= new THREE.CircleGeometry(1, 18);
+  (world.bare || (world.bare = [])).push([x, z, r]);
   const m = new THREE.Mesh(circleGeo, mat(0x3b3631, { rough: 1 }));
   m.rotation.x = -Math.PI / 2;
   m.scale.set(r, r, 1);
@@ -250,6 +317,18 @@ function claim(world, what, x, z, hx, hz, y = 0) {
   return false;
 }
 
+let jerseyShape = null;
+/** One barrier length with the real sloped profile: wide foot, tapering to a narrow top. */
+export function jerseySegment(len, material, x, parent) {
+  jerseyShape ||= new THREE.Shape([[-0.39, 0], [0.39, 0], [0.39, 0.12], [0.2, 0.42], [0.12, 1.15], [0.08, 1.2], [-0.08, 1.2], [-0.12, 1.15], [-0.2, 0.42], [-0.39, 0.12]].map((p) => new THREE.Vector2(...p)));
+  const geo = new THREE.ExtrudeGeometry(jerseyShape, { depth: len, bevelEnabled: false });
+  geo.translate(0, 0, -len / 2); geo.rotateY(Math.PI / 2);
+  const m = new THREE.Mesh(geo, mat(material.color.getHex(), { rough: 0.95 }));
+  m.position.x = x; m.castShadow = m.receiveShadow = true;
+  parent.add(m);
+  return m;
+}
+
 /** Concrete jersey barrier — 1.2 m tall: crouch fully behind it, stand to shoot over. */
 export function jersey(world, x, z, len = 3, alongX = true) {
   if (!claim(world, 'jersey', x, z, alongX ? len / 2 : 0.4, alongX ? 0.4 : len / 2)) return null;
@@ -258,9 +337,8 @@ export function jersey(world, x, z, len = 3, alongX = true) {
   const n = Math.max(1, Math.round(len / 1.5)), seg = len / n;
   for (let i = 0; i < n; i++) {
     const o = -len / 2 + (i + 0.5) * seg;
-    box(seg - 0.04, 0.4, 0.78, m, o, 0.2, 0, g);
-    box(seg - 0.04, 0.8, 0.42, m, o, 0.8, 0, g);
-    box(seg - 0.04, 0.06, 0.44, mat(i % 2 ? 0xd8d4c8 : 0xb03a2a, { edge: 0.55 }), o, 0.95, 0, g); // painted band
+    jerseySegment(seg - 0.04, m, o, g);
+    box(seg - 0.04, 0.06, 0.31, mat(i % 2 ? 0xd8d4c8 : 0xb03a2a, { edge: 0.55 }), o, 0.95, 0, g); // painted band
   }
   g.position.set(x, 0, z);
   if (!alongX) g.rotation.y = Math.PI / 2;

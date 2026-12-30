@@ -2,16 +2,20 @@
 import * as THREE from 'three';
 import { Soldier, moveActor } from './actors.js';
 import { PALETTE } from '../core/models.js';
-import { rand, pick, dist2D, yawTo, chance } from '../core/util.js';
+import { rand, pick, dist2D, yawTo, chance, clamp } from '../core/util.js';
 import { audio } from '../core/audio.js';
+import { issueKit } from './ordnance.js';
 
 export const ENEMY_TYPES = {
-  rifleman: { hp: 100, weapon: 'ak74', pref: [10, 22], acc: 0.42, look: { top: 0x55604a, pants: 0x3c4236, hat: 'helmet', vest: 0x2f3529 }, drop: 'ak74' },
-  gunner: { hp: 140, weapon: 'rpk', pref: [14, 28], acc: 0.38, look: { top: 0x4d5544, pants: 0x363b30, hat: 'ushanka', hatColor: 0x5a4a35, vest: 0x2c3126 }, drop: 'rpk' },
-  officer: { hp: 90, weapon: 'makarov', pref: [8, 16], acc: 0.45, look: { top: 0x4f5b45, pants: 0x3a4233, hat: 'cap', hatColor: 0x3b4a3a }, drop: 'makarov', speed: 4.6 },
-  rocketeer: { hp: 100, weapon: 'rpg', pref: [20, 40], acc: 0.4, look: { top: 0x5a5a48, pants: 0x3c4236, hat: 'beanie', hatColor: 0x2f3329, vest: 0x2f3529 }, drop: 'rpg' },
-  sniper: { hp: 90, weapon: 'svd', static: true, acc: 0.55, look: { top: 0xdfe3e0, pants: 0xc9cdc9, hat: 'ghillie' }, drop: 'ak74', part: 'optic', sight: 170 },
-  mg: { hp: 160, weapon: 'pkm', static: true, acc: 0.34, look: { top: 0x4d5544, pants: 0x363b30, hat: 'helmet', vest: 0x2c3126 }, drop: 'rpk', sight: 110 },
+  rifleman: { hp: 100, weapon: 'ak74', pref: [10, 22], acc: 0.42, look: { uniform: true, top: 0x6a7359, pants: 0x596149, hat: 'helmet', vest: 0x454c3b, gloves: 0x2a2a26 }, drop: 'ak74' },
+  gunner: { hp: 140, weapon: 'rpk', pref: [14, 28], acc: 0.38, look: { uniform: true, top: 0x666f58, pants: 0x565d49, hat: 'ushanka', hatColor: 0x5a4a35, vest: 0x424937, beard: 'mustache', hairColor: 0x6b4a2a }, drop: 'rpk' },
+  officer: { hp: 90, weapon: 'makarov', pref: [8, 16], acc: 0.45, look: { faceShape: 'gaunt', top: 0x5c6a50, pants: 0x4a5441, hat: 'peaked', hatColor: 0x3b4a3a, glasses: 'shades', beard: 'mustache', hairColor: 0x3a2a1c }, drop: 'makarov', speed: 4.6 },
+  grenadier: { hp: 110, weapon: 'ak74gl', pref: [18, 30], acc: 0.38, look: { uniform: true, top: 0x66694e, pants: 0x565a45, hat: 'helmet', hatColor: 0x6a5a34, vest: 0x6a5a34, gloves: 0x2a2a26 }, drop: 'ak74' },
+  breacher: { hp: 130, weapon: 'saiga', pref: [3, 6], acc: 0.6, look: { top: 0x2b2e33, pants: 0x24262a, hat: 'balaclava', hatColor: 0x1c1e22, vest: 0x15171a, gloves: 0x1c1c1c }, drop: 'makarov', speed: 5.6 },
+  rocketeer: { hp: 100, weapon: 'rpg', pref: [20, 40], acc: 0.4, look: { uniform: true, top: 0x6e6d57, pants: 0x596149, hat: 'balaclava', hatColor: 0x23262a, vest: 0x454c3b, backpack: 0x4a4a38, gloves: 0x1c1c1c }, drop: 'rpg' },
+  sniper: { hp: 90, weapon: 'svd', static: true, acc: 0.55, look: { faceShape: 'gaunt', top: 0xcfd4d0, pants: 0xbcc1bd, hat: 'ghillie', gloves: 0xdfe3e0 }, drop: 'ak74', part: 'optic', sight: 170 },
+  mg: { hp: 160, weapon: 'pkm', static: true, acc: 0.34, look: { uniform: true, top: 0x666f58, pants: 0x565d49, hat: 'helmet', goggles: false, vest: 0x424937, beard: 'beard', hairColor: 0x5a3a22 }, drop: 'rpk', sight: 110 },
+  driver: { hp: 150, weapon: null, static: true, acc: 0, look: { uniform: true, top: 0x6a7359, pants: 0x596149, hat: 'beanie', hatColor: 0x2f3329 } },
 };
 
 const _v = new THREE.Vector3();
@@ -47,6 +51,8 @@ export class Enemy extends Soldier {
     if (this.mount) this.accuracy *= 0.75; // shooting from a bouncing vehicle
     this.noDrop = !!opts.noDrop;
     this.flinch = 0;
+    this.kit = issueKit(type);
+    if (this.kit.frags || this.kit.molotovs) this.pref = Math.min(this.pref, 20); // push up into throwing range
     if (this.state === 'combat') this.reactT = rand(0.4, 0.8);
     if (type === 'sniper') this.laser = game.makeLaser();
   }
@@ -68,7 +74,7 @@ export class Enemy extends Soldier {
   }
 
   enterCombat(t) {
-    if (this.dead) return;
+    if (this.dead || this.state === 'lurk' || this.state === 'leap') return; // ambushers finish their jump first
     const wasCombat = this.state === 'combat';
     this.state = 'combat';
     this.target = t;
@@ -81,11 +87,13 @@ export class Enemy extends Soldier {
 
   onDamaged(src) {
     this.flinch = 0.15;
+    if (this.state === 'lurk') { this.state = 'alert'; this.crouch = false; }
     if (src && src.team === 'squad') this.enterCombat(src);
   }
 
   perceive() {
     const g = this.game;
+    if (g.truce) return null;
     let best = null, bestScore = Infinity;
     const myEye = this.eye(_v.clone());
     for (const s of g.squad) {
@@ -94,6 +102,7 @@ export class Enemy extends Soldier {
       const d = this.pos.distanceTo(s.pos);
       const range = this.state === 'combat' ? this.sight + 30 : this.sight * 0.6;
       if (d > range) continue;
+      if (d > 7 && d > range * g.lightLevel(s)) continue; // lost in the dark
       if (this.state !== 'combat' && d > 4) {
         const ang = Math.abs(((yawTo(this.pos, s.pos) - this.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
         if (ang > 1.15) continue;
@@ -110,7 +119,7 @@ export class Enemy extends Soldier {
     const g = this.game;
     if (this.blind > 0) this.blind -= dt;
     if (this.flinch > 0) this.flinch -= dt;
-    this.percT -= dt;
+    if (this.state !== 'lurk' && this.state !== 'leap') this.percT -= dt;
     if (this.percT <= 0) {
       this.percT = 0.22;
       const seen = this.blind > 0 ? null : this.perceive();
@@ -134,12 +143,15 @@ export class Enemy extends Soldier {
 
     if (this.mount) {
       // Riding a vehicle: position slaved to mount.
-      const m = this.mount;
-      this.pos.set(m.pos.x + this.mountOffset.x, m.pos.y + this.mountOffset.y, m.pos.z + this.mountOffset.z);
+      const m = this.mount, o = this.mountOffset;
+      const c = Math.cos(m.yaw || 0), s = Math.sin(m.yaw || 0);
+      this.pos.set(m.pos.x + o.x * c + o.z * s, m.pos.y + o.y, m.pos.z - o.x * s + o.z * c);
       this.vel.set(m.vel ? m.vel.x : 0, 0, m.vel ? m.vel.z : 0);
     }
 
-    if (this.state === 'idle') this.updateIdle(dt);
+    if (this.state === 'lurk') this.updateLurk(dt);
+    else if (this.state === 'leap') this.updateLeap(dt);
+    else if (this.state === 'idle') this.updateIdle(dt);
     else if (this.state === 'alert') this.updateAlert(dt);
     else this.updateCombat(dt);
 
@@ -149,6 +161,41 @@ export class Enemy extends Soldier {
     }
     this.updateModel(dt);
     if (this.laser) this.updateLaser(dt);
+  }
+
+  /** Hidden behind a corner, waiting for a player to come close (see ambush.js). */
+  updateLurk(dt) {
+    this.vel.x = this.vel.z = 0;
+    const p = this.blind > 0 ? null : this.game.ambushes.watch(this, dt);
+    if (!p) return;
+    this.state = 'leap';
+    this.target = p;
+    this.leapT = 0;
+    this.clearedCorner = false;
+    this.crouch = false;
+    this.vel.y = 4.6;
+    this.game.ambushes.scare(this, p);
+  }
+
+  /** Bursting out: round the corner, then straight at the player. Holds fire so you can react. */
+  updateLeap(dt) {
+    const t = this.target;
+    this.leapT += dt;
+    this.lookAtTarget(t, dt, 16);
+    if (dist2D(this.pos, this.out) < 0.5 || this.leapT > 0.45) this.clearedCorner = true;
+    const to = this.clearedCorner ? t.pos : this.out;
+    const d = dist2D(this.pos, to) || 1;
+    if (t.dead || t.downed || this.leapT > 1.1 || (this.clearedCorner && d < 2.4)) {
+      this.vel.x = this.vel.z = 0;
+      this.state = 'alert';
+      this.pref = rand(5, 9);
+      this.enterCombat(t);
+      this.canSeeTarget = this.canSee(t);
+      this.reactT = rand(0.35, 0.6) * this.game.diff.react;
+      return;
+    }
+    this.vel.x = ((to.x - this.pos.x) / d) * 8.5;
+    this.vel.z = ((to.z - this.pos.z) / d) * 8.5;
   }
 
   updateIdle(dt) {
@@ -183,7 +230,8 @@ export class Enemy extends Soldier {
     }
 
     // Weapons
-    if (this.type === 'rocketeer') this.rocketControl(dt, t);
+    if (g.ordnance.update(this, dt)) this.burst = 0; // busy throwing
+    else if (this.type === 'rocketeer') this.rocketControl(dt, t);
     else if (this.type === 'sniper') this.sniperControl(dt, t);
     else this.fireControl(dt, t, this.canSeeTarget && t && !t.dead && !t.downed && this.flinch <= 0);
 
@@ -237,6 +285,22 @@ export class Enemy extends Soldier {
       this.laserT = -rand(0.8, 1.6);
       this.shootAt(t, { aiDmg: 48, sound: 'sniper', rpm: 60 });
     }
+  }
+
+  /** Buckshot: brutal up close, harmless across a yard. */
+  shootAt(t, def) {
+    if (!def.pellets) { super.shootAt(t, def); return; }
+    const d = this.pos.distanceTo(t.pos);
+    if (d > def.range) return;
+    super.shootAt(t, { ...def, aiDmg: def.aiDmg * clamp(1.25 - d / def.range, 0.2, 1) });
+  }
+
+  updateModel(dt) {
+    super.updateModel(dt);
+    if (this.dead || !(this.kit.windup > 0) || this.kit.throwing?.kind === 'shell') return;
+    const p = this.model.userData.parts; // left arm cocked back, ready to throw
+    p.armL.rotation.set(-2.9, 0, -0.35);
+    p.foreL.rotation.set(1.0, 0, 0);
   }
 
   updateLaser() {

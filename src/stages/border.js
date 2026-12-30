@@ -1,10 +1,11 @@
 // Stage 3 — The Border Dash: push down a cratered highway through waves, snipers and
 // fortified roadblocks to reach the Ukrainian line and surrender.
 import * as THREE from 'three';
-import { M, wall, crate, sandbags, barrel, tree, wreckCar, crater, tankTrap, concreteBlock, building, jersey, hesco, container, ruinHouse, busWreck, fireBarrel, powerLine, waveFlag } from './common.js';
+import { M, wall, crate, sandbags, barrel, tree, wreckCar, crater, tankTrap, concreteBlock, building, jersey, hesco, container, ruinHouse, busWreck, fireBarrel, powerLine, waveFlag, undergrowth, copse, forest } from './common.js';
 import { mat, box, makeTruck, makeFlag, makeHumanoid, animateHumanoid } from '../core/models.js';
 import { Weapon } from '../game/weapons.js';
 import { audio } from '../core/audio.js';
+import { settings } from '../core/input.js';
 import { rand, pick, clamp } from '../core/util.js';
 
 const V = (x, z, y = 0) => new THREE.Vector3(x, y, z);
@@ -22,14 +23,18 @@ export const border = {
   env: {
     sky: 0xaeb6bd, fog: 0xaeb6bd, fogNear: 40, fogFar: 260,
     skyLight: 0xe4ecf4, groundLight: 0x6a6e72, hemi: 1.15,
-    sunColor: 0xfff2e0, sun: 1.25, sunDir: [0.5, 0.75, 0.35], ground: 0xc9cfd4, snow: true,
+    sunColor: 0xfff2e0, sun: 1.25, sunDir: [0.5, 0.75, 0.35], ground: 0xc9cfd4, snow: true, earth: 0x5f5a42, earthAmount: 0.78,
     skyTop: 0x7a8898, clouds: 28, cloudColor: 0xdfe4e8, cloudOpacity: 0.9, cloudWind: [3.5, -1.5], flashBoost: 0.18,
   },
   mapColor: 'rgba(170,176,182,0.85)',
+  grass: { area: [-42, -400, 42, 16], density: 2.6 },
   spawnYaw: 0,
   allyWeapon: (i) => (i === 2 ? 'rpk' : 'ak74'),
   lootBias: 1.6,
+  ambushOk() { return this.phase < 2; }, // no jump scares on the final run to surrender
   snowWind: 1.2,
+
+  droneRaids: { first: 12, every: () => [18, 28], size: () => [3, 5] },
 
   loadout(p) {
     p.weapons = [new Weapon('ak74', { reserve: 180, att: { optic: true } }), new Weapon('makarov'), new Weapon('rpg', { reserve: 2 })];
@@ -48,6 +53,7 @@ export const border = {
     const S = g.scene;
     this.front = 0;
     this.phase = 0;
+    this.done = this.warned = false; // or a replay could never surrender
     this.waves = [];
     // Road
     w.addBox(0, -0.02, -210, 14, 0.04, 470, M.asphalt(), { collide: false });
@@ -115,7 +121,7 @@ export const border = {
       text: (p) => ((p._cacheT || 0) > g.time ? `Cache restocking… ${Math.ceil(p._cacheT - g.time)}s` : '{key} Take RPG rockets + ammo from the cache'),
       action: (p) => {
         if ((p._cacheT || 0) > g.time) return;
-        p._cacheT = g.time + 25;
+        p._cacheT = g.time + 5;
         if (!p.weapons[2]) p.giveWeapon(new Weapon('rpg', { reserve: 2 }));
         else p.weapons[2].addAmmo(2);
         for (const wp of p.weapons) if (wp && !wp.def.melee && wp.def.slot !== 2) wp.addAmmo(Math.ceil(wp.def.reserveMax * 0.4));
@@ -158,7 +164,7 @@ export const border = {
     waveFlag(w, flagW);
     this.friendlies = [];
     for (const x of [-10, -6, 7, 12]) {
-      const m = makeHumanoid({ skin: pick([0xe0bfa3, 0xc9a184, 0xd9b49a]), top: 0x56613d, pants: 0x4a5236, hat: 'helmet', hatColor: 0x56613d, vest: 0x3f4a2e, face: 'smile' });
+      const m = makeHumanoid({ skin: pick([0xe0bfa3, 0xc9a184, 0xd9b49a]), top: 0x56613d, pants: 0x4a5236, hat: 'helmet', hatColor: 0x56613d, vest: 0x3f4a2e, face: 'smile', sleeves: 'long' });
       m.position.set(x, 0, -417.5);
       S.add(m);
       this.friendlies.push(m);
@@ -195,6 +201,12 @@ export const border = {
     container(w, -22, -385, true, CC[4]);
     // Power lines along both verges
     powerLine(w, 9.5, 10, -300); powerLine(w, -9.5, 10, -300);
+    // Scattered trees and scrub on the verges, deep forest beyond the edge of the map
+    const verge2 = (a, b) => (Math.random() < 0.5 ? -1 : 1) * rand(a, b);
+    copse(w, 34, () => [verge2(13, 31), rand(-300, 4)]);
+    copse(w, 6, () => [verge2(14, 31), rand(-392, -332)], 0.7, 1.1);
+    undergrowth(w, settings.lowQuality ? 70 : 170, () => [verge2(8.5, 40), rand(-398, 12)]);
+    forest(w, settings.lowQuality ? 80 : 190, () => [verge2(44, 78), rand(-445, 26)], 1.3, 2.4);
     // Burning wrecks: flames + smoke columns
     for (const [x, z] of [[-6, -30], [14.2, -36], [19.2, -108], [2.8, -185.5], [-1, -222.5], [11.5, -264.5]]) fireBarrel(w, x, z);
     this.smokeSrc.push(V(-4, -28, 1.6), V(7, -66, 1.6), V(-9, -100, 1.6), V(12, -30, 2.6), V(5, -182, 1.6), V(-3, -220, 1.6), V(9, -262, 1.6), V(-16, -298, 2.6));
@@ -262,7 +274,7 @@ export const border = {
     // Trucks never start beyond the barricade wall.
     const startZ = Math.max(-312, stopZ - 120);
     g.spawnTransport([V(x, startZ), V(x, stopZ)], troops);
-    if (g.drones.filter((d) => !d.dead).length < 2 && front < -150) g.spawnDrone(V(rand(-20, 20), front - 40, 18));
+    if (g.drones.filter((d) => !d.dead && !d.fpv).length < 2 && front < -150) g.spawnDrone(V(rand(-20, 20), front - 40, 18));
   },
 
   onBarricade(g) {

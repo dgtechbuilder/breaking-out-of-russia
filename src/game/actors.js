@@ -1,7 +1,7 @@
 // Shared actor physics/hit-testing and the AI soldier base class.
 import * as THREE from 'three';
 import { rayAABB, raySphere, angleDiff, yawTo, rand, randInt, clamp, dist2D } from '../core/util.js';
-import { makeHumanoid, setHeldGun, animateHumanoid } from '../core/models.js';
+import { makeHumanoid, setHeldGun, animateHumanoid, disposeHumanoid } from '../core/models.js';
 import { WEAPONS } from './weapons.js';
 import { audio } from '../core/audio.js';
 
@@ -264,6 +264,7 @@ export class Soldier extends Actor {
     if (t.crouch) p *= 0.8;
     if (this.team === 'enemy') {
       p *= g.diff.enemyAcc;
+      p *= 0.5 + 0.5 * g.lightLevel(t);
       if (g.spottedBy(t)) p *= 1.35;
     }
     if (this.blind > 0) p *= 0.08;
@@ -290,12 +291,13 @@ export class Soldier extends Actor {
       if (this.team === 'squad') {
         head = Math.random() < 0.18;
         dmg = (WEAPONS[this.weaponType].dmg || 30) * (head ? 2 : 1) * 0.9;
+        if (t.mount) dmg *= 0.45; // vehicle crews are the players' problem
       }
       g.damageActor(t, dmg, this, { head, dir: _dir.clone() });
     } else if (res) {
       end = res.point;
       g.impactFX(res.point, res.normal, res.collider);
-      if (res.collider && res.collider.vehicle) res.collider.vehicle.damage(def.aiDmg || 8, this);
+      if (res.collider && res.collider.vehicle) res.collider.vehicle.damage(def.aiDmg || 8, this, false, res.collider);
     } else {
       end = muz.clone().addScaledVector(_dir, dist + 30);
     }
@@ -331,5 +333,6 @@ export class Soldier extends Actor {
 
   removeModel() {
     if (this.model.parent) this.model.parent.remove(this.model);
+    disposeHumanoid(this.model);
   }
 }

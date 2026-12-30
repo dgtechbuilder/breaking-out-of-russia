@@ -1,24 +1,29 @@
 // Boot, menus, co-op lobby and the main loop.
 import * as THREE from 'three';
+import { getPads } from './core/pads.js';
 import { KeyboardMouse, GamepadInput, HybridInput, settings, isTouchDevice } from './core/input.js';
 import { TouchInput } from './core/touch.js';
 import { audio } from './core/audio.js';
 import { Game, DIFFICULTY } from './game/game.js';
 import { STAGES, stageById } from './stages/index.js';
-import { PLAYER_LOOKS } from './game/player.js';
+import { squadLooks } from './game/player.js';
 import { fmtTime } from './core/util.js';
 import { Weapon } from './game/weapons.js';
 import { setupContract } from './story/contract.js';
 import { setupDating } from './story/dating.js';
+import { setupFactory } from './story/factory.js';
+import { setupPath } from './story/path.js';
+import { loadProfile, fillHero } from './story/profile.js';
 import { FLASHBACK_STAGES } from './story/scenes.js';
 
 settings.load();
 const canvas = document.getElementById('view');
 const hudRoot = document.getElementById('hudroot');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+let easing = 0; // 0 full detail; 1 and 2 trade sharpness and grass for speed on devices that need it
 function applyQuality() {
   const low = settings.lowQuality;
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, low ? 1.25 : 1.75));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, low ? 1.25 : 1.75) * [1, 0.85, 0.72][easing]);
   renderer.setSize(window.innerWidth, window.innerHeight, false);
   renderer.shadowMap.enabled = !low;
 }
@@ -32,7 +37,7 @@ renderer.autoClear = false;
 const kbm = new KeyboardMouse(canvas);
 const pads = []; // joined GamepadInput instances (P2..P4)
 const touch = new TouchInput();
-const freePads = () => [...(navigator.getGamepads?.() || [])].filter((g) => g && !pads.some((p) => p.index === g.index)).map((g) => g.index);
+const freePads = () => [...getPads()].filter((g) => g && !pads.some((p) => p.index === g.index)).map((g) => g.index);
 const p1Input = new HybridInput(kbm, freePads, touch);
 // Flashbacks are Emeka's memories: one character, and every controller can drive him.
 const storyInput = new HybridInput(kbm, () => [...(navigator.getGamepads?.() || [])].filter(Boolean).map((g) => g.index), touch);
@@ -75,14 +80,19 @@ document.addEventListener('click', (e) => {
   audio.play('click', null, 0.4);
   const go = b.dataset.go;
   if (go === 'campaign') {
-    // The campaign opens with the prologue: a dating-app romance that lures you to Moscow,
-    // then the contract signing at the airport, then Stage 1's briefing.
+    // The campaign opens with a choice of prologue: the dating-app romance or the factory-job
+    // agent. Both build your character, end at the same airport and the same contract signing,
+    // then Stage 1's briefing.
     state.campaign = true;
-    setupDating((profile) => {
+    const toContract = (profile) => {
       setupContract(() => briefing(STAGES[0].id), profile);
       show('contract');
+    };
+    setupPath((path) => {
+      if (path === 'factory') { setupFactory(toContract); show('factory'); }
+      else { setupDating(toContract); show('dating'); }
     });
-    show('dating');
+    show('path');
   }
   else if (go === 'back') show(state.game && !state.game.over ? 'pause' : state.prev === 'pause' ? 'pause' : 'title');
   else show(go);
@@ -141,8 +151,9 @@ function renderDiff(el) {
 
 function renderSlots() {
   const slots = [{ label: 'Keyboard, mouse, touch or controller', on: true }, ...[0, 1, 2].map((i) => (pads[i] ? { label: `${pads[i].label} · ${pads[i].padType() === 'ps' ? 'PlayStation' : pads[i].padType() === 'switch' ? 'Switch' : 'Xbox'} layout`, on: true } : { label: 'Press A or Start on another controller', on: false }))];
+  const looks = squadLooks();
   $('#slots').innerHTML = slots.map((s, i) => {
-    const look = PLAYER_LOOKS[i];
+    const look = looks[i];
     const c = '#' + look.band.toString(16).padStart(6, '0');
     return `<div class="slot ${s.on ? 'on' : ''}" style="--c:${c}"><small>PLAYER ${i + 1}</small><b>${s.on ? look.name : 'AI · ' + look.name}</b><small>${s.on ? s.label : s.label}</small><br><small>${look.from}</small></div>`;
   }).join('');
@@ -200,7 +211,7 @@ function navAdjust(dir) {
 }
 
 function pollPads() {
-  const gps = [...(navigator.getGamepads?.() || [])].filter(Boolean);
+  const gps = [...getPads()].filter(Boolean);
   let changed = false;
   for (const gp of gps) {
     const prev = padPrev[gp.index] || { b: [], ax: [] };
@@ -232,6 +243,7 @@ function pollPads() {
   if (changed) renderSlots();
 }
 window.addEventListener('gamepaddisconnected', (e) => {
+  if (state.screen === 'play' && state.game && !state.game.over) pause(); // the controller dropped out mid-fight
   const i = pads.findIndex((p) => p.index === e.gamepad.index);
   if (i >= 0) pads.splice(i, 1);
   if (state.screen === 'coop') renderSlots();
@@ -271,7 +283,10 @@ function briefing(id) {
   state.stageId = id;
   $('#briefSub').textContent = `Stage ${STAGES.indexOf(s) + 1} · ${s.subtitle}`;
   $('#briefTitle').textContent = s.name;
-  $('#briefText').innerHTML = s.intro.map((l, i) => `<p style="animation-delay:${i * 0.35}s">${l}</p>`).join('');
+  // Intro lines can name the hero ({hero}) or differ by the opening path the player chose.
+  const prof = loadProfile();
+  const lines = s.intro.map((l) => fillHero(typeof l === 'object' ? (l[prof.path] ?? l.factory) : l, prof));
+  $('#briefText').innerHTML = lines.map((l, i) => `<p style="animation-delay:${i * 0.35}s">${l}</p>`).join('');
   renderModePick();
   show('brief');
   setTimeout(() => $('#briefGo').focus(), 50);
@@ -415,17 +430,28 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'Escape' && state.screen === 'pause') { e.preventDefault(); resume(); }
 });
 
+// If the game runs below about 34 fps for a few seconds, ease the load one step at a time.
+let slowT = 0, frameAvg = 1 / 60;
+function easeLoad(dt, g) {
+  if (state.screen !== 'play' || g.time < 4 || dt > 0.25) return;
+  frameAvg += (dt - frameAvg) * 0.05;
+  slowT = frameAvg > 1 / 34 ? slowT + dt : 0;
+  if (slowT > 3 && easing < 2) { easing++; slowT = 0; frameAvg = 1 / 60; applyQuality(); g.layoutViewports(); }
+  g.grassRange = [46, 30, 20][easing];
+}
+
 // ------------------------------------------------------------------ loop
 let last = performance.now();
 function loop(now) {
   requestAnimationFrame(loop);
-  const dt = Math.min(0.05, (now - last) / 1000);
+  const real = (now - last) / 1000, dt = Math.min(0.05, real);
   last = now;
   pollPads();
   const g = state.game;
   if (g) {
     if (state.screen === 'play' || state.screen === 'pause' || state.screen === 'result' || state.screen === 'settings' || state.screen === 'controls') {
       if (state.screen !== 'play' && !g.paused && !g.over) g.paused = true;
+      easeLoad(real, g);
       g.frame(dt);
     }
   } else {

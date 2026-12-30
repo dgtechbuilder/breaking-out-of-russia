@@ -1,6 +1,8 @@
 // Input sources produce a uniform "intent" each frame so humans on keyboard/mouse,
 // gamepads and touch screens drive the same Player code.
 
+import { getPads } from './pads.js';
+
 export function blankIntent() {
   return {
     moveX: 0, moveZ: 0, lookX: 0, lookY: 0,
@@ -152,7 +154,7 @@ const dz = (v) => (Math.abs(v) < DZ ? 0 : (v - Math.sign(v) * DZ) / (1 - DZ));
 export function padTypeOf(id = '') {
   const s = id.toLowerCase();
   if (s.includes('054c') || s.includes('playstation') || s.includes('dualshock') || s.includes('dualsense') || s.includes('wireless controller')) return 'ps';
-  if (s.includes('057e') || s.includes('nintendo') || s.includes('pro controller')) return 'switch';
+  if (/057e|nintendo|pro controller|joy-?con/.test(s)) return 'switch';
   return 'xbox';
 }
 
@@ -174,7 +176,7 @@ export class GamepadInput {
     this.lookVel = 0;
   }
 
-  get gp() { return navigator.getGamepads?.()[this.index] || null; }
+  get gp() { return getPads()[this.index] || null; }
   connected() { return !!this.gp; }
   padType() { return padTypeOf(this.gp?.id); }
   activeKind() { return 'pad'; }
