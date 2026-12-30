@@ -909,7 +909,7 @@ export class Game {
     this.updateStrikes(dt);
     this.updateSquadState(dt);
     this.momentum.update(dt);
-    this.bank.update(dt);
+    if (!this.stage.storyId) this.bank.update(dt);
     if (!this.pacing.quiet) this.ambushes.update(dt);
     if (this.jammed > 0) this.jammed -= dt;
 
