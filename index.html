@@ -120,13 +120,18 @@ kbd { font-family: var(--cond); font-weight: 800; background: #f3efe8; color: #1
 .pbar { height: 4px; background: rgba(255,255,255,.2); margin-top: 6px; }
 .pbar div { height: 100%; background: var(--gold); width: 0; }
 
-.popups { position: absolute; left: 50%; top: 24%; transform: translateX(-50%); text-align: center; }
+.talk { position: absolute; left: 50%; bottom: 17%; transform: translateX(-50%); width: min(620px, 84%); box-sizing: border-box; display: none; background: rgba(8,9,11,.86); padding: 12px 18px 14px; border-radius: 4px; text-align: left; }
+.talk.show { display: block; }
+.talk b { color: var(--gold); letter-spacing: .04em; }
+.talk p { margin: 4px 0 0; font-size: 1.12em; line-height: 1.35; font-weight: 600; }
+.talk small { position: absolute; right: 14px; top: 12px; opacity: .6; }
+.popups { position: absolute; left: 50%; top: 24%; width: max-content; max-width: 80%; transform: translateX(-50%); text-align: center; }
 .pop { font-weight: 800; letter-spacing: .06em; margin-bottom: 4px; animation: popin .25s ease-out, fadeout .5s 2s forwards; }
 .pop.chain { font-family: var(--marker); font-weight: 400; font-size: 2.2em; color: var(--gold); animation: chainin .3s ease-out, fadeout .4s 1.2s forwards; text-shadow: 0 0 14px rgba(255,140,30,.7), 0 2px 3px #000; }
 .pop.warn { color: #ffb0a5; }
 .pop.good { color: #b6ffb3; }
 .pop.callin { color: var(--gold); font-size: 1.2em; }
-.pop.objective { font-family: var(--marker); font-weight: 400; font-size: 1.5em; color: #fff; }
+.pop.objective { position: static; transform: none; max-width: none; font-family: var(--marker); font-weight: 400; font-size: 1.5em; color: #fff; }
 .pop.ammo, .pop.info { font-size: .85em; opacity: .9; }
 .pop.kill { color: #fff; }
 
@@ -155,6 +160,8 @@ kbd { font-family: var(--cond); font-weight: 800; background: #f3efe8; color: #1
 .wm.bench .wm-l { color: #8fe0ff; }
 .wm.warn .wm-i { left: -12px; top: -26px; width: 24px; height: 22px; background: #ff9a2a; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
 .wm.warn .wm-l { color: #ffc27a; }
+.wm.talk .wm-i { left: -11px; top: -24px; width: 22px; height: 20px; background: var(--gold); clip-path: polygon(0 0, 100% 0, 100% 70%, 55% 70%, 35% 100%, 35% 70%, 0 70%); }
+.wm.talk .wm-l { color: #ffe2a6; }
 .wm.off { opacity: .85; }
 .wm.mate.off, .wm.bench.off, .wm.warn.off { display: none !important; }
 
@@ -286,6 +293,7 @@ body.touch .hud .callin .ci-name { display: none; }
 body.touch .hud .callin .ci-key { display: none; }
 body.touch .hud .prompt { top: 30%; }
 body.touch .hud .gadgets em { display: none; }
+body.touch .hud .talk { bottom: auto; top: 41%; width: min(480px, 45%); padding: 8px 14px 10px; }
 #rotate { position: fixed; inset: 0; z-index: 30; display: none; place-items: center; text-align: center; padding: 24px; background: #07080a; font-family: var(--marker); font-size: 26px; }
 @media (orientation: portrait) { body.touch.playing #rotate { display: grid; } }
 .cross.on-target i { background: var(--red); }

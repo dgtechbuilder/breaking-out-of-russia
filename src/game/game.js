@@ -18,6 +18,7 @@ import { WorkbenchUI } from './workbench.js';
 import { Ambushes } from './ambush.js';
 import { BankHacks } from './bank.js';
 import { DroneRaids } from './raids.js';
+import { Lights } from './lights.js';
 import { glyph } from '../core/glyphs.js';
 
 export const DIFFICULTY = {
@@ -56,6 +57,8 @@ export class Game {
     this.stash = { optic: 0, drum: 0, suppressor: 0, fuel: 0, flarekit: 0 };
     this.objective = null;
     this.alarm = false;
+    this.truce = false; // guards ignore the squad (camp walk-around)
+    this.lights = new Lights(this);
     this.reinf = { active: false, timer: 0, interval: 45, spawn: null };
     this.jammed = 0;
     this.failT = 0;
@@ -228,6 +231,9 @@ export class Game {
     if (n) c.multiplyScalar(1 / n);
     return c;
   }
+
+  /** 0..1, how well lit an actor is. Always 1 in stages without shootable lights. */
+  lightLevel(a) { return this.lights.level(a); }
 
   spottedBy(t) { return this.drones.some((d) => !d.dead && d.spot === t); }
 
@@ -540,7 +546,7 @@ export class Game {
     if (t.team === 'enemy') {
       if (t.hidden) return;
       t.hp -= amount;
-      t.onDamaged(src);
+      if (t.hp > 0) t.onDamaged(src); // killed outright: no time to raise the alarm
       if (!info.fire) this.fx.blood(t.chest(_v), info.dir);
       if (src && src.isHuman) {
         src.hitmarker = 0.18; src.hitKill = false;
@@ -885,6 +891,7 @@ export class Game {
     // Shadow camera follows player 1.
     const lead = this.players[0];
     const boost = this.sky.update(dt, lead.pos, (v) => audio.play('distant', null, v));
+    this.lights.update(dt);
     this.hemi.intensity = this.hemiBase + boost * (this.stage.env.flashBoost ?? 0.25);
     this.updateDroneHum();
     this.sun.position.copy(lead.pos).add(this.sunOffset);

@@ -88,6 +88,7 @@ export class Enemy extends Soldier {
 
   perceive() {
     const g = this.game;
+    if (g.truce) return null;
     let best = null, bestScore = Infinity;
     const myEye = this.eye(_v.clone());
     for (const s of g.squad) {
@@ -96,6 +97,7 @@ export class Enemy extends Soldier {
       const d = this.pos.distanceTo(s.pos);
       const range = this.state === 'combat' ? this.sight + 30 : this.sight * 0.6;
       if (d > range) continue;
+      if (d > 7 && d > range * g.lightLevel(s)) continue; // lost in the dark
       if (this.state !== 'combat' && d > 4) {
         const ang = Math.abs(((yawTo(this.pos, s.pos) - this.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
         if (ang > 1.15) continue;

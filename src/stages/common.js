@@ -17,7 +17,7 @@ export const M = {
   crate: () => mat(0x7a6a3a, { rough: 0.9, edge: 0.55 }),
   ammoCrate: () => mat(0x4b5a36, { rough: 0.8, edge: 0.55 }),
   barrel: () => mat(0x3d5a3a, { rough: 0.6, metal: 0.3 }),
-  redBarrel: () => mat(0x8a2a22, { rough: 0.6, metal: 0.3 }),
+  redBarrel: () => mat(0xc4281c, { rough: 0.55, metal: 0.2 }),
   asphalt: () => mat(0x3a3d40, { rough: 1, edge: 0.55 }),
   snow: () => mat(0xdfe5ea, { rough: 1, edge: 0.55 }),
   bed: () => mat(0x5b6a5a, { rough: 1, edge: 0.55 }),
@@ -103,11 +103,30 @@ export function sandbags(world, x, z, len, alongX = true, h = 1.1) {
 }
 
 export function barrel(world, x, z, red = false) {
-  const m = cyl(0.32, 0.32, 0.95, red ? M.redBarrel() : M.barrel(), 12, x, 0.475, z);
+  if (red) return redBarrel(world, x, z);
+  const m = cyl(0.32, 0.32, 0.95, M.barrel(), 12, x, 0.475, z);
   cyl(0.335, 0.335, 0.06, M.metal(), 12, 0, 0.2, 0, m);
   cyl(0.335, 0.335, 0.06, M.metal(), 12, 0, -0.2, 0, m);
   world.addStatic(m);
   world.addCollider(x - 0.3, 0, z - 0.3, x + 0.3, 0.95, z + 0.3, { material: 'metal' });
+  return m;
+}
+
+/** Fuel drum: one bullet sets it off, and it sets off any other red drum in reach. */
+export function redBarrel(world, x, z) {
+  const m = cyl(0.32, 0.32, 0.95, M.redBarrel(), 12, x, 0.475, z);
+  for (const y of [-0.2, 0.2]) cyl(0.335, 0.335, 0.06, M.metal(), 12, 0, y, 0, m);
+  cyl(0.328, 0.328, 0.16, mat(0xf2c230, { rough: 0.6 }), 12, 0, 0, 0, m); // hazard band
+  world.scene.add(m); // kept out of the static batch so it can disappear
+  const c = world.addCollider(x - 0.32, 0, z - 0.32, x + 0.32, 0.95, z + 0.32, {
+    material: 'metal', hp: 15, explosiveOnly: false,
+    // A short fuse, so a row of drums goes up one after the other.
+    onDestroy: (g, src) => g.strikes.push({
+      pos: new THREE.Vector3(x, 0.6, z), t: rand(0.03, 0.2), ground: true,
+      opts: { radius: 6, dmg: 240, owner: src || null, fx: 1.3, quiet: g.truce },
+    }),
+  });
+  c.mesh = m;
   return m;
 }
 

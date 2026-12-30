@@ -54,6 +54,14 @@ works — ES modules just need to be served over HTTP, not opened as `file://`.)
   later unless you shoot the drone down (or fry it with the Jammer Pulse). Roofs hide you from sight.
 - **Pressure** — scout drones spot you and call in mortar fire; reinforcement trucks roll in on a
   visible countdown.
+- **Life in the camp** — Camp Lockdown opens with a walk around: four errands and eight people or
+  things to stop at, while the guards ignore you (`src/stages/campLife.js`). Attack, fire a gun or
+  linger in the armory and the calm ends early. Once you have walked it, a retry can skip it.
+- **Shoot out the lights** — each lamp you break darkens the camp; guards must be much closer to
+  spot you in the dark, and they shoot worse (`src/game/lights.js`).
+- **Red barrels explode** when shot, and set each other off.
+- **Waves on the way out** — five waves close in as you push from the barracks through the gate
+  (`src/game/waves.js`).
 - **Cover everywhere** — shipping containers, jersey barriers, sand-basket walls, sheds and ruined
   houses break up every sightline. Barriers are 1.2 m tall: crouch to hide, stand to shoot over. In
   the convoy, sandbags on the Ural's tailgate do the same job.
