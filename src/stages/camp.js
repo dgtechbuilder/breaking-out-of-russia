@@ -50,8 +50,9 @@ export const camp = {
   droneRaids: {
     when: (g) => !g.truce && g.players.some((p) => p.weapons.some((w) => w && !w.def.melee)),
     first: 18,
-    every: (g) => (g.alarm ? [18, 28] : [22, 32]),
-    size: (g) => (g.alarm ? [3, 5] : [2, 3]),
+    // g.truce: the walk-around before the breakout. Lone drones only, but the camp is never safe.
+    every: (g) => (g.alarm ? [18, 28] : g.truce ? [30, 45] : [22, 32]),
+    size: (g) => (g.alarm ? [3, 5] : g.truce ? [1, 1] : [2, 3]),
   },
 
   loadout(p) {
