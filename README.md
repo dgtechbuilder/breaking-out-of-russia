@@ -57,7 +57,8 @@ works — ES modules just need to be served over HTTP, not opened as `file://`.)
   - **Stolen Mortar** (75, `B`) — shells the point you aim at; flattens fortified roadblocks.
 - **Drone raids** — explosive FPV drones hit every stage, camp included, and dive on anyone in the
   open: guards, brothers and you. Half of the drones you see lock on, and a lock kills you 3 seconds
-  later unless you shoot the drone down (or fry it with the Jammer Pulse). Roofs hide you from sight.
+  later unless you shoot the drone down (or fry it with the Jammer Pulse). A red circle on the
+  ground closes in under you for the last 3 to 4 seconds before a drone lands on you. Roofs hide you from sight.
 - **Pressure** — scout drones spot you and call in mortar fire; reinforcement trucks roll in on a
   visible countdown.
 - **Life in the camp** — Camp Lockdown opens with a walk around: four errands and eight people or
