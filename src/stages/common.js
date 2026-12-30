@@ -227,7 +227,7 @@ const bagGs = {};
 function bagGeo() {
   const low = settings.lowQuality;
   if (bagGs[low]) return bagGs[low];
-  const bagG = bagGs[low] = new THREE.SphereGeometry(1, low ? 6 : 10, low ? 4 : 6);
+  const bagG = bagGs[low] = new THREE.SphereGeometry(1, low ? 6 : 10, low ? 3 : 6);
   bagG.parameters.shared = true;
   const P = bagG.attributes.position, sq = (v, e) => Math.sign(v) * Math.abs(v) ** e;
   for (let i = 0; i < P.count; i++) P.setXYZ(i, sq(P.getX(i), 0.6) * 0.33, sq(P.getY(i), 0.7) * 0.122, sq(P.getZ(i), 0.65) * 0.225);

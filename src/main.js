@@ -4,6 +4,7 @@ import { getPads } from './core/pads.js';
 import { KeyboardMouse, GamepadInput, HybridInput, settings, isTouchDevice } from './core/input.js';
 import { TouchInput } from './core/touch.js';
 import { audio } from './core/audio.js';
+import { warmSurfaces } from './core/atlas.js';
 import { Game, DIFFICULTY } from './game/game.js';
 import { STAGES, stageById } from './stages/index.js';
 import { squadLooks } from './game/player.js';
@@ -35,6 +36,7 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.autoClear = false;
+if (settings.lowQuality) setTimeout(warmSurfaces, 400, renderer);
 
 const kbm = new KeyboardMouse(canvas);
 const pads = []; // joined GamepadInput instances (P2..P4)

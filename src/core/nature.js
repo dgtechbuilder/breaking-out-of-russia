@@ -47,7 +47,7 @@ function earthAt(x, z) {
 
 /** Ground with drifts, bare earth and fine grain instead of one flat colour. */
 export function groundMaterial(env) {
-  const m = new THREE.MeshStandardMaterial({ color: env.ground, roughness: 1, metalness: 0,
+  const m = new (lo() ? THREE.MeshLambertMaterial : THREE.MeshStandardMaterial)({ color: env.ground, ...(lo() ? {} : { roughness: 1, metalness: 0 }),
     polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 32 }); // keeps roads from flickering into the ground
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { uPatch: { value: patchTexture() }, uEarth: { value: new THREE.Color(env.earth ?? 0x5b5540) }, uAmt: { value: env.earthAmount ?? 0.8 }, uScroll: wind.scroll });
@@ -162,9 +162,10 @@ export function growGrass(world, [x0, z0, x1, z1], { avoid = [], density = 3, to
 const leafMats = new Map();
 /** Vertex-coloured material that sways more the higher up it is. Works on batched world geometry. */
 function plantMaterial(sway) {
-  if (leafMats.has(sway)) return leafMats.get(sway);
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, side: THREE.DoubleSide });
-  m.customProgramCacheKey = () => 'plant' + sway;
+  const key = sway + (lo() ? 'L' : 'H');
+  if (leafMats.has(key)) return leafMats.get(key);
+  const m = new (lo() ? THREE.MeshLambertMaterial : THREE.MeshStandardMaterial)({ vertexColors: true, ...(lo() ? {} : { roughness: 0.95, metalness: 0 }), side: THREE.DoubleSide });
+  m.customProgramCacheKey = () => 'plant' + key;
   m.onBeforeCompile = (s) => {
     s.uniforms.uTime = wind.time;
     s.vertexShader = 'uniform float uTime;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -175,7 +176,7 @@ function plantMaterial(sway) {
     transformed.z += cos(ph * 0.83) * k * 0.6;
   }`);
   };
-  leafMats.set(sway, m);
+  leafMats.set(key, m);
   return m;
 }
 

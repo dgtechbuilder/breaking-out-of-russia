@@ -92,7 +92,9 @@ class Builder {
     this.parts.push({ geo, color: new THREE.Color(color), kind, weights, m });
   }
   ball(color, kind, w, x, y, z, rx, ry = rx, rz = rx, hi = false, a = 0, b = 0, c = 0) { this.add(ballGeo(hi), color, kind, w, x, y, z, rx, ry, rz, a, b, c); }
-  build() {
+  /** least: leave out parts with a smaller radius (metres), for characters far away. */
+  build(least = 0) {
+    if (least) this.parts = this.parts.filter((p) => { p.geo.boundingSphere || p.geo.computeBoundingSphere(); return p.geo.boundingSphere.radius * p.m.getMaxScaleOnAxis() > least; });
     let nv = 0, ni = 0;
     for (const p of this.parts) { nv += p.geo.attributes.position.count; ni += p.geo.index.count; }
     const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), col = new Float32Array(nv * 3), kind = new Float32Array(nv);
@@ -139,10 +141,10 @@ class Builder {
 // skin a gentle sheen, and gear a harder shine.
 const mats = {};
 function characterMaterial() {
-  const key = lo() ? 'low' : 'high';
+  const low = settings.lowQuality, key = low ? 'low' : 'high';
   if (mats[key]) return mats[key];
-  const m = mats[key] = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0 });
-  if (lo()) m.defines = { ...m.defines, CHAR_LOW: 1 };
+  const m = mats[key] = new (low ? THREE.MeshLambertMaterial : THREE.MeshStandardMaterial)({ vertexColors: true, ...(low ? {} : { roughness: 0.8, metalness: 0 }) });
+  if (low) m.defines = { ...m.defines, CHAR_LOW: 1 };
   m.customProgramCacheKey = () => 'human-' + key;
   m.onBeforeCompile = (s) => {
     s.vertexShader = 'attribute float aKind;\nvarying float vKind;\nvarying vec3 vBind;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vKind = aKind; vBind = position;');
@@ -529,8 +531,8 @@ export function makeHumanoid(opts) {
 
   const { height, ...look } = o;
   const key = JSON.stringify(look);
-  parts.look = look; parts.key = key; parts.far = false;
-  const geo = bodyGeometry(look, key, false);
+  parts.look = look; parts.key = key; parts.far = 0;
+  const geo = bodyGeometry(look, key, 0);
   if (height) root.scale.setScalar(height);
   const mesh = new THREE.SkinnedMesh(geo, characterMaterial());
   root.add(mesh);
@@ -547,10 +549,10 @@ export function makeHumanoid(opts) {
 }
 const HEAD_SCALE = 1.08;
 
-/** Full or simplified mesh for a look, built once and shared by everyone who wears it. */
+/** Mesh for a look (far: 0 full, 1 simplified, 2 distant), built once and shared by everyone who wears it. */
 function bodyGeometry(o, key, far) {
-  simple = far;
-  const k = (settings.lowQuality ? 'L' : 'H') + (far ? 'F' : 'N') + key;
+  simple = far > 0;
+  const k = (settings.lowQuality ? 'L' : 'H') + 'NFD'[far] + key;
   let geo = geoCache.get(k);
   if (!geo) {
     const b = new Builder();
@@ -562,7 +564,7 @@ function bodyGeometry(o, key, far) {
     // Face length stretches the whole head, hats included, so nothing comes loose.
     const st = new THREE.Matrix4().makeTranslation(0, b.origin[1], 0).multiply(new THREE.Matrix4().makeScale(1, f.long, 1)).multiply(new THREE.Matrix4().makeTranslation(0, -b.origin[1], 0));
     for (let i = n0; i < b.parts.length; i++) b.parts[i].m.premultiply(st);
-    geoCache.set(k, geo = b.build());
+    geoCache.set(k, geo = b.build(settings.lowQuality ? [0, 0.02, 0.07][far] : 0));
   }
   simple = false;
   return geo;
@@ -570,7 +572,8 @@ function bodyGeometry(o, key, far) {
 
 /** Swap to the lighter mesh when nobody is close enough to tell. dist: metres to the nearest camera. */
 export function humanoidDetail(model, dist) {
-  const p = model.userData.parts, far = dist > (p.far ? 13 : 15);
+  const p = model.userData.parts, [a, b] = settings.lowQuality ? [8, 22] : [15, Infinity];
+  const far = dist > b - (p.far > 1 ? 2 : 0) ? 2 : dist > a - (p.far ? 2 : 0) ? 1 : 0;
   if (far === p.far) return;
   p.far = far;
   p.mesh.geometry = bodyGeometry(p.look, p.key, far);

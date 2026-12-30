@@ -5,6 +5,7 @@ import { FX } from '../core/fx.js';
 import { Sky } from '../core/sky.js';
 import { audio } from '../core/audio.js';
 import { settings } from '../core/input.js';
+import { paintSurfaces } from '../core/atlas.js';
 import { groundMaterial, growGrass, wind } from '../core/nature.js';
 import { mat, makeGun, humanoidDetail } from '../core/models.js';
 import { rand, pick, chance, spreadDir, dist2D, clamp } from '../core/util.js';
@@ -34,6 +35,8 @@ export const DIFFICULTY = {
   hardened: { label: 'Hardened', enemyAcc: 1.4, enemyHp: 1.15, react: 0.7, playerDmg: 1.7, regenDelay: 6.5, throwGap: [2, 4] },
 };
 
+const PICKUP_RING = new THREE.RingGeometry(0.42, 0.55, 20);
+const PICKUP_GLOW = [0xffd27a, 0x3ac8ff].map((color) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false }));
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3();
 
 export class Game {
@@ -81,6 +84,7 @@ export class Game {
     this.killed = new Set(); this.taken = new Set(); this.broken = new Set();
     this.checkpoint = null;
 
+    if (settings.lowQuality) paintSurfaces(renderer);
     this.setupScene();
     this.world.shadows = !settings.lowQuality;
     this.world.beginBatch();
@@ -121,7 +125,7 @@ export class Game {
     this.sun = sun;
     this.sunOffset = sun.position.clone();
     // Ground
-    const gm = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400, 48, 48), groundMaterial(env));
+    const gm = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400, ...(settings.lowQuality ? [16, 16] : [48, 48])), groundMaterial(env));
     gm.rotation.x = -Math.PI / 2;
     gm.position.y = -0.012;
     gm.receiveShadow = true;
@@ -220,6 +224,32 @@ export class Game {
     const near = (m) => { let d = Infinity; for (const v of views) d = Math.min(d, Math.hypot(v.x - m.position.x, v.z - m.position.z)); return d; };
     for (const a of this.allies) humanoidDetail(a.model, near(a.model));
     for (const e of this.enemies) if (e.model.parent) humanoidDetail(e.model, near(e.model));
+  }
+
+  /**
+   * Every light costs every pixel, so phones only draw the few that matter most from here. The real
+   * lights stay in charge (they flicker, dim and get shot out); the drawn ones copy them.
+   */
+  lightPool(views) {
+    if (!settings.lowQuality) return;
+    if (!this.drawn) {
+      this.lamps = [];
+      this.scene.traverse((o) => { if (o.isPointLight) this.lamps.push(o); });
+      for (const l of this.lamps) l.visible = false;
+      this.drawn = Array.from({ length: Math.min(3, this.lamps.length) }, () => new THREE.PointLight(0xffffff, 0, 10, 2));
+      this.scene.add(...this.drawn);
+    }
+    for (const l of this.lamps) {
+      let d = Infinity;
+      for (const v of views) d = Math.min(d, v.distanceToSquared(l.position));
+      l.userData.rank = l.intensity > 0 ? l.intensity / (d + 30) : 0;
+    }
+    this.lamps.sort((a, b) => b.userData.rank - a.userData.rank);
+    this.drawn.forEach((d, i) => {
+      const l = this.lamps[i];
+      d.position.copy(l.position); d.color.copy(l.color);
+      d.intensity = l.userData.rank ? l.intensity : 0; d.distance = l.distance; d.decay = l.decay;
+    });
   }
 
   updateGuide(dt) {
@@ -382,7 +412,7 @@ export class Game {
     mesh.position.set(pos.x, (pos.y || 0) + 0.35, pos.z);
     this.scene.add(mesh);
     // glow ring for readability
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.55, 20), new THREE.MeshBasicMaterial({ color: kind === 'weapon' ? 0xffd27a : 0x3ac8ff, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false }));
+    const ring = new THREE.Mesh(PICKUP_RING, PICKUP_GLOW[kind === 'weapon' ? 0 : 1]);
     ring.rotation.x = -Math.PI / 2;
     ring.position.set(pos.x, (pos.y || 0) + 0.04, pos.z);
     this.scene.add(ring);
@@ -927,6 +957,7 @@ export class Game {
     const views = this.players.map((p) => p.pos);
     this.updateGrass?.(views, this.grassRange);
     this.updateLOD(views);
+    this.lightPool(views);
     // Shadow camera follows player 1.
     const lead = this.players[0];
     const boost = this.sky.update(dt, lead.pos, (v) => audio.play('distant', null, v));

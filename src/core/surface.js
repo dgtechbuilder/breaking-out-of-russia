@@ -1,8 +1,8 @@
 // Weathered surfaces: cracked concrete, brick under flaking plaster, planks, rusting metal, canvas.
 // All of it is worked out in the fragment shader from the object's own position, so big merged walls
-// need no textures or UVs, never repeat visibly, and cost no extra draw calls.
+// need no textures or UVs, never repeat visibly, and cost no extra draw calls. Phones get the same
+// surfaces painted once into a small texture instead: see atlas.js.
 import * as THREE from 'three';
-import { settings } from './input.js';
 import { wind } from './nature.js';
 
 // ------------------------------------------------------------------ noise
@@ -10,7 +10,7 @@ import { wind } from './nature.js';
 //   R broad patches   G fine grain   B broad patches, different seed   A distance to the nearest crack
 const N = 256;
 let noise = null;
-function noiseTexture() {
+export function noiseTexture() {
   if (noise) return noise;
   let s = 90210;
   const r = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
@@ -86,7 +86,7 @@ vec3 sColor(vec3 c, vec2 p, float h) {
   return c;
 }` });
 
-const SURFACES = {
+export const SURFACES = {
   concrete: CONCRETE(true),
   block: CONCRETE(false),
   brick: {
@@ -202,19 +202,23 @@ vec3 sColor(vec3 c, vec2 p, float h) {
 }` },
 };
 
-function surfaceShader(s, kind, low) {
+/** Shared GLSL for one surface: noise lookup, hash, sHeight and sColor. */
+export const surfaceLib = (kind) => `uniform sampler2D uSn;
+float sLod = 1.0, sWall = 1.0, sLong = 0.0;
+vec4 sN(vec2 p) { return texture2D(uSn, p); }
+float sHash(vec2 p) { p = fract(p * vec2(0.1031, 0.1137) + 0.13); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 7.13); }
+${SURFACES[kind].glsl}
+`;
+
+function surfaceShader(s, kind) {
   const S = SURFACES[kind];
   s.uniforms.uSn = { value: noiseTexture() };
   s.uniforms.uSs = wind.scroll;
   s.vertexShader = 'varying vec3 vSp; varying vec3 vSn; varying float vSy; varying vec2 vSu;\n' + s.vertexShader
     .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vSp = position; vSn = normal; vSu = uv; vSy = (modelMatrix * vec4(position, 1.0)).y;');
   s.fragmentShader = `varying vec3 vSp; varying vec3 vSn; varying float vSy; varying vec2 vSu;
-uniform sampler2D uSn; uniform float uSs;
-float sLod = 1.0, sWall = 1.0, sLong = 0.0;
-vec2 sP, sD;
-vec4 sN(vec2 p) { return texture2D(uSn, p); }
-float sHash(vec2 p) { p = fract(p * vec2(0.1031, 0.1137) + 0.13); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 7.13); }
-${S.glsl}
+uniform float uSs; vec2 sP, sD;
+${surfaceLib(kind)}
 ` + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
   {
     vec3 n = abs(vSn);
@@ -228,16 +232,16 @@ ${S.glsl}
     vec2 fw = fwidth(${S.scroll ? 'vSp.xz' : 'vSp.xy'}) + fwidth(vSp.zy);
     float px = max(fw.x, fw.y);
     sLod = 1.0 - smoothstep(0.012, 0.05, px);
-    ${low ? 'diffuseColor.rgb = sColor(diffuseColor.rgb, sP, 1.0); // phones: paint only, no relief' : `float e = clamp(px * 0.7, 0.006, 0.05), h = sHeight(sP);
+    float e = clamp(px * 0.7, 0.006, 0.05), h = sHeight(sP);
     sD = vec2(sHeight(sP + vec2(e, 0.0)) - h, sHeight(sP + vec2(0.0, e)) - h) / e;
     sD = clamp(sD * ${S.depth.toFixed(3)}, -1.4, 1.4);
     diffuseColor.rgb = sColor(diffuseColor.rgb, sP, h);
-    diffuseColor.rgb *= 1.0 - clamp(sD.y * 0.4 - sD.x * 0.15, -0.35, 0.45); // relief still reads in flat light`}
+    diffuseColor.rgb *= 1.0 - clamp(sD.y * 0.4 - sD.x * 0.15, -0.35, 0.45); // relief still reads in flat light
     ${S.scroll ? '' : `// Mud and damp climb the bottom of everything that stands on the ground.
-    float mud = ${low ? '0.2' : 'sN(sP / 1.7).b * 0.45'};
+    float mud = sN(sP / 1.7).b * 0.45;
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.075, 0.062, 0.045), (1.0 - smoothstep(0.02 + mud, 0.3 + mud, vSy)) * 0.55 * sWall);`}
   }`);
-  if (!low) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+  s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
   {
     vec3 q = -vViewPosition, sx = dFdx(q), sy = dFdy(q);
     vec2 dh = vec2(dot(sD, dFdx(sP)), dot(sD, dFdy(sP)));
@@ -249,8 +253,8 @@ ${S.glsl}
 
 /** Give a material a weathered surface. Keeps whatever shader patch it already has (the edge lines). */
 export function addSurface(m, kind) {
-  const low = settings.lowQuality, before = m.onBeforeCompile, edged = !!m.userData.edgeU;
-  m.onBeforeCompile = function (s, r) { before.call(this, s, r); surfaceShader(s, kind, low); };
-  m.customProgramCacheKey = () => `surface|${kind}|${low}|${edged}`;
+  const before = m.onBeforeCompile, edged = !!m.userData.edgeU;
+  m.onBeforeCompile = function (s, r) { before.call(this, s, r); surfaceShader(s, kind); };
+  m.customProgramCacheKey = () => `surface|${kind}|${edged}`;
   return m;
 }

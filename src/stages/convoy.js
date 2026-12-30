@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { M, sandbags, jerseySegment, carShell, pitchedRoof } from './common.js';
 import { makePlant, grassPatch, wind } from '../core/nature.js';
-import { mat, box, cyl, hull, makeTruck, makeTree, mergeGroup } from '../core/models.js';
+import { mat, box, cyl, hull, makeTruck, makeTree, mergeGroup, mergeInPlace } from '../core/models.js';
 import { Weapon } from '../game/weapons.js';
 import { Technical } from '../game/entities.js';
 import { audio } from '../core/audio.js';
@@ -437,6 +437,14 @@ export const convoy = {
     } else {
       g.popup('Checkpoint ahead!', null, 'warn');
     }
+    // One mesh for the barrier, one for its wooden gate, one for everything that stays.
+    for (const list of [barrierMeshes, woodMeshes]) if (list.length) {
+      const part = new THREE.Group();
+      part.add(...list); group.add(mergeInPlace(part));
+      list.splice(0, list.length, part);
+      part.userData.keep = true;
+    }
+    mergeInPlace(group);
     group.position.z = z0;
     this.blocks.push(b);
     g.worldMarkers.push(b.marker = { pos: V(0, z0), cls: 'obj', label: kind === 'full' ? 'ROADBLOCK' : 'CHECKPOINT', y: 3 });

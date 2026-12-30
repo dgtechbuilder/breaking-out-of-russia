@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { rayAABB, rayHit } from './util.js';
 import { settings } from './input.js';
+import { atlasMaterial, bakeAtlas, compact, foldable } from './atlas.js';
 
 const boxGeoCache = new Map();
 /** Shared box. Chunky ones get tapered (chamfered) edges so props catch the light; thin ones stay plain. */
@@ -128,22 +129,30 @@ export class World {
     this.batch = null;
     if (!src) return;
     src.updateMatrixWorld(true);
-    const buckets = new Map();
+    const buckets = new Map(), low = settings.lowQuality;
     const c = new THREE.Vector3();
     src.traverse((o) => {
       if (!o.isMesh || !o.visible || Array.isArray(o.material) || o.isInstancedMesh) return;
       if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
       c.copy(o.geometry.boundingSphere.center).applyMatrix4(o.matrixWorld);
-      const key = `${o.material.uuid}|${o.castShadow ? 1 : 0}|${Math.floor(c.x / 64)}|${Math.floor(c.z / 64)}`;
+      const solid = low && foldable(o.material);
+      if (solid && o.geometry.boundingSphere.radius * o.matrixWorld.getMaxScaleOnAxis() < 0.075) return; // bolts and nails: too small to see on a phone
+      const cell = solid ? 40 : 64;
+      const key = `${solid ? 'solid' : o.material.uuid}|${o.castShadow && !low ? 1 : 0}|${Math.floor(c.x / cell)}|${Math.floor(c.z / cell)}`;
       let b = buckets.get(key);
-      if (!b) buckets.set(key, b = { material: o.material, cast: o.castShadow, list: [] });
-      b.list.push([o.geometry, o.matrixWorld.clone()]);
+      if (!b) buckets.set(key, b = { solid, material: solid ? atlasMaterial() : o.material, cast: o.castShadow, list: [] });
+      b.list.push([o.geometry, o.matrixWorld.clone(), solid ? o.material : undefined]);
     });
     for (const b of buckets.values()) {
-      const mesh = new THREE.Mesh(bakeGeometry(b.list), b.material);
+      const mesh = new THREE.Mesh(b.solid ? bakeAtlas(b.list, true) : bakeGeometry(b.list), b.material);
       mesh.castShadow = b.cast && this.shadows; mesh.receiveShadow = true;
       mesh.matrixAutoUpdate = false;
       this.scene.add(mesh);
+    }
+    // Things that can be destroyed or moved stay separate, but each becomes a single mesh.
+    if (low) {
+      for (const k of this.colliders) if (k.mesh) compact(k.mesh);
+      this.scene.traverse((o) => { if (o.isMesh && o.parent === this.scene) compact(o); });
     }
   }
 
