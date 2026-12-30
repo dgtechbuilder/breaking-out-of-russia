@@ -19,9 +19,12 @@ import { WorkbenchUI } from './workbench.js';
 import { Ambushes } from './ambush.js';
 import { BankHacks } from './bank.js';
 import { DroneRaids } from './raids.js';
+import { Pacing } from './pacing.js';
 import { Lights } from './lights.js';
 import { Ordnance, rearm } from './ordnance.js';
 import { glyph } from '../core/glyphs.js';
+
+const { Feel } = window;
 
 export const DIFFICULTY = {
   recruit: { label: 'Recruit', enemyAcc: 0.8, enemyHp: 0.85, react: 1.15, playerDmg: 0.9, regenDelay: 4.5, throwGap: [7, 11] },
@@ -32,7 +35,7 @@ export const DIFFICULTY = {
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3();
 
 export class Game {
-  constructor({ renderer, hudRoot, stage, difficulty = 'veteran', inputs, onEnd, onPause }) {
+  constructor({ renderer, hudRoot, stage, difficulty = 'veteran', inputs, onEnd, onPause, from = null }) {
     this.renderer = renderer;
     this.hudRoot = hudRoot;
     this.stage = stage;
@@ -71,11 +74,17 @@ export class Game {
     this.truckHpText = '';
 
     this.raids = new DroneRaids(this);
+    this.pacing = new Pacing(this);
+    // What is already done, by build order, so a checkpoint can put the stage back.
+    this.killed = new Set(); this.taken = new Set(); this.broken = new Set();
+    this.checkpoint = null;
 
     this.setupScene();
     this.world.shadows = !settings.lowQuality;
     this.world.beginBatch();
     stage.build(this);
+    this.enemies.forEach((e, i) => { e.spawnId = i; });
+    this.pickups.forEach((k, i) => { k.spawnId = i; });
     this.world.flushBatch();
     // Grass goes in last, so it can grow around everything the stage placed.
     const gr = stage.grass;
@@ -84,6 +93,7 @@ export class Game {
     this.indoor = this.world.indoor;
     this.spawnSquad(inputs);
     this.setupGuide();
+    if (from) this.pacing.load(from.checkpoint, from.time);
     if (this.world.nav) this.world.rebuildNav();
   }
 
@@ -379,6 +389,7 @@ export class Game {
 
   removePickup(k) {
     k.dead = true;
+    if (k.spawnId != null) this.taken.add(k.spawnId);
     this.scene.remove(k.mesh);
     this.scene.remove(k.ring);
   }
@@ -562,7 +573,7 @@ export class Game {
     if (t.team === 'enemy') {
       if (t.hidden) return;
       t.hp -= amount;
-      if (t.hp > 0) t.onDamaged(src); // killed outright: no time to raise the alarm
+      if (t.hp > 0) { t.onDamaged(src); t.takeHit(amount, info); } // killed outright: no time to raise the alarm
       if (!info.fire) this.fx.blood(t.chest(_v), info.dir);
       if (src && src.isHuman) {
         src.hitmarker = 0.18; src.hitKill = false;
@@ -594,6 +605,8 @@ export class Game {
   killEnemy(e, src, info = {}) {
     if (e.dead) return;
     e.die();
+    if (e.spawnId != null) this.killed.add(e.spawnId);
+    this.pacing.kills++;
     this.stats.kills++;
     if (info.head) this.stats.headshots++;
     if (src && src.isHuman) { src.stats.kills++; if (info.head) src.stats.headshots++; }
@@ -780,6 +793,7 @@ export class Game {
   }
 
   destroyCollider(c, src) {
+    if (c.group) this.broken.add(c.group);
     const group = c.group ? this.world.colliders.filter((o) => o.group === c.group) : [c];
     for (const o of group) {
       const p = new THREE.Vector3((o.min.x + o.max.x) / 2, (o.min.y + o.max.y) / 2, (o.min.z + o.max.z) / 2);
@@ -892,10 +906,11 @@ export class Game {
     this.updateSquadState(dt);
     this.momentum.update(dt);
     this.bank.update(dt);
-    this.ambushes.update(dt);
+    if (!this.pacing.quiet) this.ambushes.update(dt);
     if (this.jammed > 0) this.jammed -= dt;
 
-    if (this.reinf.active && this.reinf.spawn) {
+    this.pacing.update(dt);
+    if (this.reinf.active && this.reinf.spawn && !this.pacing.quiet) {
       this.reinf.timer -= dt;
       if (this.reinf.timer <= 0) { this.reinf.timer = this.reinf.interval; this.reinf.spawn(this); this.popup('Enemy reinforcements arriving!', null, 'warn'); }
     }
@@ -912,7 +927,7 @@ export class Game {
     const lead = this.players[0];
     const boost = this.sky.update(dt, lead.pos, (v) => audio.play('distant', null, v));
     this.lights.update(dt);
-    this.hemi.intensity = this.hemiBase + boost * (this.stage.env.flashBoost ?? 0.25);
+    this.hemi.intensity = this.hemiBase + Feel.flash(boost) * (this.stage.env.flashBoost ?? 0.25);
     this.updateDroneHum();
     this.sun.position.copy(lead.pos).add(this.sunOffset);
     this.sun.target.position.copy(lead.pos);
@@ -1052,6 +1067,7 @@ export class Game {
       downs: this.stats.downs,
       callins: this.stats.callins,
       players: this.players.map((p) => ({ name: p.name, ...p.stats })),
+      progress: this.stage.progress?.(this), best: this.pacing.best,
     };
   }
 
