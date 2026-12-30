@@ -45,10 +45,10 @@ export const camp = {
   spawnYaw: 0,
   snowWind: 0.4,
 
-  // FPV drones hunt the whole camp, guards included. They hold off during the walk around the
-  // camp and until someone has a gun: a locked-on drone can only be stopped by shooting it.
+  // FPV drones hunt the whole camp, guards included. Between the breakout and the first gun they
+  // hold off: a locked-on drone can only be stopped by shooting it, and guards are fighting you too.
   droneRaids: {
-    when: (g) => !g.truce && g.players.some((p) => p.weapons.some((w) => w && !w.def.melee)),
+    when: (g) => g.truce || g.players.some((p) => p.weapons.some((w) => w && !w.def.melee)),
     first: 18,
     // g.truce: the walk-around before the breakout. Lone drones only, but the camp is never safe.
     every: (g) => (g.alarm ? [18, 28] : g.truce ? [30, 45] : [22, 32]),
