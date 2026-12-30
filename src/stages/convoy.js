@@ -41,6 +41,7 @@ export const convoy = {
   },
   mapColor: 'rgba(200,205,210,0.6)',
   scrolling: true,
+  rest: 12, // the road never stops for long
   spawnYaw: Math.PI,
   allyWeapon: (i) => (i === 3 ? 'rpk' : 'ak74'),
   snowDrift: 0,
@@ -68,6 +69,7 @@ export const convoy = {
     this.blocks = [];
     this.obstacles = [];
     this.potholes = [];
+    this.supplies = []; this.nextSupply = 380; this.eventHold = 0;
     this.nextRow = 110; this.nextHole = 30; this.wander = 0; this.shove = 0;
     this.events = [
       { d: 80, fn: () => this.spawnTech(g, -1, false) },
@@ -310,6 +312,21 @@ export const convoy = {
     });
   },
 
+  // ------------------------------------------------------------------ checkpoints and progress
+  hot(g) {
+    return g.vehicles.some((v) => !v.friendly && !v.dead && !v.wreck) || this.blocks.some((b) => b.z > -200 && b.z < 0 && b.defenders.some((e) => !e.dead));
+  },
+  snapshot() { return { dist: this.dist, hp: this.truck.hp }; },
+  resume(g, s) {
+    this.dist = s.dist;
+    this.truck.hp = Math.max(s.hp, this.truck.maxHp * 0.5); // patched up, or a wreck would stay a wreck
+    this.truck.speed = 14;
+    this.warnedTech = true;
+    this.events = this.events.filter((e) => e.d > s.dist);
+    this.nextRow = s.dist + 60; this.nextHole = s.dist + 20; this.nextSupply = s.dist + 200;
+  },
+  progress() { return { value: this.dist / GOAL, label: `${Math.max(1, Math.ceil(GOAL - this.dist))} m from the end of the road` }; },
+
   respawnPos(g, p) {
     const s = SLOTS[p.index] || SLOTS[0];
     return V(this.truck.pos.x + s[0], s[1], BED_Y + 0.1);
@@ -354,24 +371,33 @@ export const convoy = {
     const gid = 'block' + Math.random();
     const b = { kind, z: z0, group, colliders: [], defenders: [], gid, gapSide: kind === 'partial' ? (chance(0.5) ? 1 : -1) : 0 };
     const segs = kind === 'full' ? [[-ROAD, ROAD]] : b.gapSide > 0 ? [[-ROAD, 3.6]] : [[-3.6, ROAD]];
-    const barrierMeshes = [];
+    const barrierMeshes = [], woodMeshes = [];
     for (const [x0, x1] of segs) {
       const n = Math.round((x1 - x0) / 1.8);
       for (let i = 0; i < n; i++) {
         const cx = x0 + (i + 0.5) * ((x1 - x0) / n);
-        const bw = (x1 - x0) / n - 0.1, bm = i % 2 ? M.block() : mat(0xb53a2a, { rough: 0.8, edge: 0.4, surf: 'block' });
-        const m = hull(bw, 0.5, 1.1, { f: 0.12, b: 0.12, s: 0.02 }, bm, cx, 0.25, 0, group);
-        hull(bw - 0.04, 0.8, 0.86, { f: 0.14, b: 0.14, s: 0.06 }, bm, 0, 0.65, 0, m);
-        for (const s of [-1, 1]) box(0.05, 0.12, 0.2, M.rust(), s * bw * 0.25, 1.08, 0, m); // lifting loops
+        const bw = (x1 - x0) / n - 0.1;
+        // The guards' own way through: three wooden sections by the left verge, not concrete.
+        const wood = kind === 'full' && i < 3;
+        let m;
+        if (wood) m = box(bw, 1.15, 0.14, M.plank(), cx, 0.65, 0, group);
+        else {
+          const bm = i % 2 ? M.block() : mat(0xb53a2a, { rough: 0.8, edge: 0.4, surf: 'block' });
+          m = hull(bw, 0.5, 1.1, { f: 0.12, b: 0.12, s: 0.02 }, bm, cx, 0.25, 0, group);
+          hull(bw - 0.04, 0.8, 0.86, { f: 0.14, b: 0.14, s: 0.06 }, bm, 0, 0.65, 0, m);
+          for (const s of [-1, 1]) box(0.05, 0.12, 0.2, M.rust(), s * bw * 0.25, 1.08, 0, m); // lifting loops
+        }
         m.castShadow = true;
-        barrierMeshes.push(m);
-        const c = w.addCollider(cx - (x1 - x0) / n / 2, 0, z0 - 0.5, cx + (x1 - x0) / n / 2, 1.3, z0 + 0.5, { hp: 380, group: gid, explosiveOnly: true, nav: false, material: 'concrete' });
+        (wood ? woodMeshes : barrierMeshes).push(m);
+        if (wood) woodMeshes.push(box(1.7, 0.12, 0.1, M.woodDark(), cx, 0.65, 0.12, group));
+        const c = w.addCollider(cx - (x1 - x0) / n / 2, 0, z0 - 0.5, cx + (x1 - x0) / n / 2, 1.3, z0 + 0.5, { hp: wood ? 60 : 380, group: wood ? gid + 'w' : gid, explosiveOnly: !wood, nav: false, material: wood ? 'wood' : 'concrete' });
         c.blockRef = b;
-        c.groupMeshes = barrierMeshes;
+        c.wood = wood;
+        c.groupMeshes = wood ? woodMeshes : barrierMeshes;
         b.colliders.push(c);
       }
       // stripes
-      for (let x = x0 + 0.5; x < x1; x += 1.4) barrierMeshes.push(box(0.5, 0.08, 0.76, mat(0xf2f2f2, { surf: 'metal' }), x, 1.0, 0, group));
+      for (let x = x0 + (kind === 'full' ? 5.6 : 0.5); x < x1; x += 1.4) barrierMeshes.push(box(0.5, 0.08, 0.76, mat(0xf2f2f2, { surf: 'metal' }), x, 1.0, 0, group));
     }
     // Shoulder nests
     const NEST = 10 + EDGE + 1.2;
@@ -476,9 +502,46 @@ export const convoy = {
     this.potholes.push({ x, z: z0, r: s * 0.8, group });
   },
 
+  /** Ammunition boxes off a lost truck, on the outside edge next to a barrier row. Drive over them. */
+  spawnSupply(g, z0) {
+    const side = chance(0.5) ? 1 : -1, group = new THREE.Group();
+    box(1.1, 0.6, 0.8, M.ammoCrate(), 0, 0.3, 0, group);
+    box(0.8, 0.5, 0.7, M.ammoCrate(), 0.2, 0.85, 0.05, group);
+    box(1.12, 0.14, 0.82, mat(0xf2c230, { emissive: 0x6a4a00, ei: 0.6 }), 0, 0.34, 0, group);
+    group.position.set(side * 8.4, 0, z0);
+    g.scene.add(group);
+    const s = { x: side * 8.4, z: z0, group, marker: { pos: V(side * 8.4, z0), cls: 'bench', label: 'SUPPLIES', y: 2 } };
+    this.supplies.push(s);
+    g.worldMarkers.push(s.marker);
+  },
+
+  updateSupplies(g, dz) {
+    const t = this.truck;
+    this.supplies = this.supplies.filter((s) => {
+      s.z += dz; s.group.position.z = s.z; s.marker.pos.z = s.z;
+      const got = s.z > -3.6 && s.z < 4 && Math.abs(s.x - t.pos.x) < 2;
+      if (got) {
+        t.hp = Math.min(t.maxHp, t.hp + 90);
+        for (const p of g.players) for (const w of p.weapons) if (w && !w.def.melee) w.addAmmo(w.def.slot === 2 ? 1 : Math.ceil(w.def.reserveMax * 0.4));
+        audio.play('pickup', null, 0.6);
+        g.popup('Supplies: ammo for everyone, parts for the Ural', null, 'ammo');
+      }
+      if (!got && s.z < 40) return true;
+      g.scene.remove(s.group);
+      const i = g.worldMarkers.indexOf(s.marker);
+      if (i >= 0) g.worldMarkers.splice(i, 1);
+      return false;
+    });
+  },
+
   streamRoad(g) {
     const z0 = -330;
-    if (this.dist >= this.nextRow) {
+    if (this.dist >= this.nextSupply && this.dist < GOAL - 400 && !this.blocks.some((b) => Math.abs(b.z - z0) < 60)) {
+      this.nextSupply = this.dist + rand(430, 560);
+      this.spawnSupply(g, z0);
+    }
+    if (g.pacing.quiet > 0) { this.nextRow = Math.max(this.nextRow, this.dist + 40); } // an open stretch
+    else if (this.dist >= this.nextRow) {
       const clear = !this.blocks.some((b) => Math.abs(b.z - z0) < 60) && !this.obstacles.some((o) => Math.abs(o.z - z0) < 45);
       if (clear) { this.spawnRow(g, z0); this.nextRow = this.dist + rand(70, 105) - 20 * (this.dist / GOAL); }
       else this.nextRow = this.dist + 15;
@@ -521,7 +584,7 @@ export const convoy = {
     else if (!(this.ramMsgT > g.time)) { this.ramMsgT = g.time + 7; g.popup('RAMMED! Take out its engine or tires', null, 'warn'); }
   },
 
-  barrierIntact(b) { return b.colliders.some((c) => !c.dead && c.hp != null); },
+  barrierIntact(b) { return b.colliders.some((c) => !c.dead && c.hp != null && !c.wood); },
 
   /** Lane for the AI driver: the open one that needs the least steering, looking a row ahead. */
   pickLane(blockAhead) {
@@ -634,6 +697,15 @@ export const convoy = {
         for (const c of b.colliders) {
           if (c.dead || c.hp == null) continue;
           if (c.max.z > -3.5 && c.min.z < 0 && c.max.x > t.pos.x - 1.3 && c.min.x < t.pos.x + 1.3) {
+            if (c.wood) { // straight through the service gate
+              t.damage(15);
+              g.destroyCollider(c, null);
+              t.speed *= 0.92; t.bounceV += 1;
+              audio.play('truckHit', null, 0.6);
+              for (const p of g.players) { p.shake = Math.max(p.shake, 0.5); p.rumble?.(0.6, 0.4, 160); }
+              if (!b.shortcut) { b.shortcut = true; g.momentum.add(15, g.players[0]); g.popup('Through the service gate!', null, 'good'); }
+              break;
+            }
             const rammed = b.ram || t.speed < 10;
             t.damage(rammed ? 40 : 160);
             g.destroyCollider(c, null);
@@ -677,6 +749,7 @@ export const convoy = {
       for (const p of g.players) { p.shake = Math.max(p.shake, 0.4 * k); p.rumble?.(0.4, 0.3, 120); }
     }
     this.potholes = this.potholes.filter((h) => { if (h.z < 60) return true; g.scene.remove(h.group); return false; });
+    this.updateSupplies(g, dz);
     this.streamRoad(g);
     // Clean up blocks and wrecks that are far behind.
     this.blocks = this.blocks.filter((b) => {
@@ -701,7 +774,9 @@ export const convoy = {
     g.enemies = g.enemies.filter((e) => !e.gone);
 
     // ------------ Events ------------
-    while (this.events.length && this.dist >= this.events[0].d) this.events.shift().fn();
+    // Held back while the road is quiet, then no closer together than four seconds.
+    this.eventHold = Math.max(0, this.eventHold - dt);
+    if (this.events.length && this.dist >= this.events[0].d && !(g.pacing.quiet > 0) && !this.eventHold) { this.events.shift().fn(); this.eventHold = 4; }
 
     // HUD info
     const pct = Math.max(0, Math.round((t.hp / t.maxHp) * 100));
