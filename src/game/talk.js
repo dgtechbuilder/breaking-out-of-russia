@@ -1,7 +1,7 @@
 // People you can walk up to and talk to. Works with every input device because it uses the normal
 // interact prompt: press once per line, walk away to leave.
 import * as THREE from 'three';
-import { makeHumanoid, animateHumanoid } from '../core/models.js';
+import { makeHumanoid, animateHumanoid, humanoidDetail } from '../core/models.js';
 import { angleDiff, dist2D, yawTo, rand, clamp } from '../core/util.js';
 import { audio } from '../core/audio.js';
 
@@ -93,6 +93,7 @@ export class Talk {
     for (const n of this.people) {
       if (!n.model) continue;
       n.t += dt;
+      humanoidDetail(n.model, Math.min(99, ...near.map((q) => dist2D(q.pos, n.pos))));
       const talking = [...this.open.values()].some((c) => c.who === n);
       const cower = !this.active() && g.alarm && n.pose === 'stand';
       const p = near.find((q) => dist2D(q.pos, n.pos) < 4.5);
@@ -104,15 +105,15 @@ export class Talk {
       animateHumanoid(n.model, { move: 0, t: n.t, crouch: cower, downed: n.pose === 'lie' });
       const k = n.model.userData.parts;
       if (n.pose === 'sit') {
-        k.hips.position.y = k.torso.position.y = 0.5;
-        k.legL.rotation.x = -1.35; k.legR.rotation.x = -1.25;
+        k.hips.position.y = k.torso.position.y = 0.6;
+        k.legL.rotation.x = 1.45; k.legR.rotation.x = 1.35; k.shinL.rotation.x = -1.4; k.shinR.rotation.x = -1.25;
         k.torso.rotation.x = -0.18;
-        k.armL.rotation.x = k.armR.rotation.x = -0.75;
+        k.armL.rotation.x = k.armR.rotation.x = 0.7; k.foreL.rotation.x = k.foreR.rotation.x = 0.5;
       }
-      if (cower) { k.armL.rotation.set(-2.5, 0, 0.35); k.armR.rotation.set(-2.5, 0, -0.35); }
+      if (cower) { k.armL.rotation.set(2.3, 0, 0.2); k.armR.rotation.set(2.3, 0, -0.2); k.foreL.rotation.x = k.foreR.rotation.x = 1.5; }
       else if (n.pose !== 'lie') {
         k.torso.rotation.y = Math.sin(n.t * 0.9) * 0.05;
-        if (talking) { k.armR.rotation.x = -0.8 + Math.sin(n.t * 4.2) * 0.3; k.foreR.rotation.x = -0.7; k.headG.rotation.x = Math.sin(n.t * 3.1) * 0.05; }
+        if (talking) { k.armR.rotation.x = 0.45 + Math.sin(n.t * 4.2) * 0.2; k.foreR.rotation.x = 1.2; k.headG.rotation.x = Math.sin(n.t * 3.1) * 0.05; }
       }
     }
   }

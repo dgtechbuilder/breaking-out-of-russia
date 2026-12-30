@@ -1,12 +1,48 @@
 // Static/dynamic box colliders, ray casting and a grid navigator for AI.
 import * as THREE from 'three';
 import { rayAABB, rayHit } from './util.js';
+import { settings } from './input.js';
 
 const boxGeoCache = new Map();
+/** Shared box. Chunky ones get tapered (chamfered) edges so props catch the light; thin ones stay plain. */
 export function boxGeo(w, h, d) {
-  const k = `${w.toFixed(3)}|${h.toFixed(3)}|${d.toFixed(3)}`;
+  const k = `${w.toFixed(3)}|${h.toFixed(3)}|${d.toFixed(3)}|${settings.lowQuality}`;
   let g = boxGeoCache.get(k);
-  if (!g) { g = new THREE.BoxGeometry(w, h, d); boxGeoCache.set(k, g); }
+  if (!g) {
+    const min = Math.min(w, h, d);
+    g = min >= 0.2 && !settings.lowQuality ? chamferBox(w, h, d, Math.min(0.07, min * 0.12)) : new THREE.BoxGeometry(w, h, d);
+    boxGeoCache.set(k, g);
+  }
+  return g;
+}
+
+/** Box with bevelled edges and corners. Faces keep 0..1 UVs, so the edge-line shader still works. */
+export function chamferBox(w, h, d, c) {
+  const H = [w / 2, h / 2, d / 2], pos = [], nor = [], uv = [], idx = [];
+  const face = (pts, n, uvs) => {
+    const b = pos.length / 3, k = 1 / Math.hypot(...n);
+    for (const p of pts) { pos.push(...p); nor.push(n[0] * k, n[1] * k, n[2] * k); }
+    uv.push(...(uvs || pts.flatMap(() => [0.5, 0.5])));
+    // Wind each polygon to face its normal.
+    const [p, q, r] = pts, u = q.map((v, i) => v - p[i]), v = r.map((t, i) => t - p[i]);
+    const out = (u[1] * v[2] - u[2] * v[1]) * n[0] + (u[2] * v[0] - u[0] * v[2]) * n[1] + (u[0] * v[1] - u[1] * v[0]) * n[2] > 0;
+    for (let i = 1; i < pts.length - 1; i++) idx.push(b, b + (out ? i : i + 1), b + (out ? i + 1 : i));
+  };
+  const pt = (ax, vals) => { const p = [0, 0, 0]; ax.forEach((a, i) => { p[a] = vals[i]; }); return p; };
+  for (let a = 0; a < 3; a++) {
+    const b = (a + 1) % 3, e = (a + 2) % 3, B = H[b] - c, E = H[e] - c;
+    for (const s of [-1, 1]) {
+      face([[-B, -E], [B, -E], [B, E], [-B, E]].map(([p, q]) => pt([a, b, e], [s * H[a], p, q])), pt([a, b, e], [s, 0, 0]), [0, 0, 1, 0, 1, 1, 0, 1]);
+      for (const t of [-1, 1]) face([[s * H[a], t * B, -E], [s * H[a], t * B, E], [s * (H[a] - c), t * H[b], E], [s * (H[a] - c), t * H[b], -E]].map((v) => pt([a, b, e], v)), pt([a, b, e], [s, t, 0]));
+    }
+  }
+  for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) face([[x * H[0], y * (H[1] - c), z * (H[2] - c)], [x * (H[0] - c), y * H[1], z * (H[2] - c)], [x * (H[0] - c), y * (H[1] - c), z * H[2]]], [x, y, z]);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  g.parameters = { shared: true };
   return g;
 }
 
@@ -19,12 +55,13 @@ export function bakeGeometry(list) {
   let nv = 0, ni = 0;
   for (const [g] of list) { nv += g.attributes.position.count; ni += g.index ? g.index.count : g.attributes.position.count; }
   const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), uv = new Float32Array(nv * 2);
-  const col = list.some((e) => e[2]) ? new Float32Array(nv * 3) : null;
+  const col = list.some((e) => e[2] || e[0].attributes.color) ? new Float32Array(nv * 3) : null;
   const idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
   let vo = 0, io = 0;
   for (const [g, m4, color] of list) {
     _nm.getNormalMatrix(m4);
     if (col && color) for (let i = 0; i < g.attributes.position.count; i++) { const k = (vo + i) * 3; col[k] = color.r; col[k + 1] = color.g; col[k + 2] = color.b; }
+    if (g.attributes.color && !color) col.set(g.attributes.color.array, vo * 3);
     const P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv, I = g.index;
     for (let i = 0; i < P.count; i++) {
       _p.fromBufferAttribute(P, i).applyMatrix4(m4);

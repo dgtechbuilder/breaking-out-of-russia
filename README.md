@@ -24,6 +24,9 @@ works — ES modules just need to be served over HTTP, not opened as `file://`.)
 ## Features
 
 - **Snappy gunplay** — hitscan rifles with recoil, bloom and headshots; enemies drop in 3–4 rifle hits.
+- **Lifelike people and places** — every character is one smooth jointed mesh with their own face
+  (`src/core/humanoid.js`; face shapes are in `FACES`); wind-blown trees, scrub and grass grow on
+  textured ground (`src/core/nature.js`). Slow devices automatically ease off sharpness and grass.
 - **Easy aiming on the move** — small accuracy penalty for moving, plus aim assist (slow-down over
   targets, tracking while you strafe, bullet magnetism, aim-snap on controller/touch). Auto by
   device: light on mouse, strong on controller and touch; adjustable in Settings.
@@ -68,7 +71,9 @@ works — ES modules just need to be served over HTTP, not opened as `file://`.)
 - **Cover everywhere** — shipping containers, jersey barriers, sand-basket walls, sheds and ruined
   houses break up every sightline. Barriers are 1.2 m tall: crouch to hide, stand to shoot over. In
   the convoy, sandbags on the Ural's tailgate do the same job.
-- **A living world** — blocky, outlined characters with painted faces, a gradient sky with drifting
+- **Character looks** — each squad member has their own face, build, hair, headgear and clothes,
+  and the player's character is the one you made in the opening
+- **A living world** — a gradient sky with drifting
   clouds (stars and a moon at night), distant artillery flashes and rumbles, sweeping searchlights,
   burning barrels, smoking wrecks and waving flags. Static props are merged into a handful of draw
   calls, so the busier levels render with fewer draw calls than before.
@@ -82,7 +87,19 @@ works — ES modules just need to be served over HTTP, not opened as `file://`.)
 
 ## Stages
 
-**Prologue: Looking for love.** *Start Campaign* opens on your phone. Create your profile on the
+**Prologue: How it starts.** *Start Campaign* asks how your story begins: the **dating
+simulator** (*Looking for love*) or the **factory job simulator** (*A job abroad*). Both have you
+create your character (name, home country, age, skin, hair, shirt) with a live 3D preview you can
+drag to turn. That name and look carry through every stage: the briefings, the HUD and squad list,
+and your 3D model in game.
+
+**Prologue: A job abroad.** A jobs site lists one live vacancy: Factory Packer in Almaty,
+Kazakhstan. Fill in the application, then haggle with the agent Mr. Tunde on WhatsApp while a stack
+of fees drains your savings. His "trial shift" is a 30-second packing-line mini-game (pack the good
+boxes in the yellow zone, leave the damaged red ones; Space / A / tap). Whatever you score, you're
+hired. The ticket routes through Moscow, and there is no connecting flight.
+
+**Prologue: Looking for love.** The dating path opens on your phone. Create your profile on the
 Sweetline dating app over three short pages (name and country, age and skin, hair and shirt), and match with Anastasia from Moscow, whether
 you swipe right or not. A week of sweet messages (you pick your replies) always ends the same way:
 a one-way ticket to Moscow and a promise she'll be waiting at arrivals with flowers.
@@ -139,7 +156,12 @@ src/core/             input (keyboard/mouse, gamepad, touch), button glyphs, pro
                       particles/FX, collision + A* nav + static batching, procedural models, sky
 src/game/             game orchestrator, player, aim assist, AI allies/enemies, ambushes, drones/vehicles/projectiles,
                       weapons, enemy ordnance (ordnance.js), momentum + call-ins, drone raids, HUD, workbench
-src/story/dating.js   prologue: character creation + dating-app chat (Start Campaign)
+src/story/path.js     prologue: pick the dating or factory-job opening (Start Campaign)
+src/story/profile.js  your character (name, home, look), saved and used in every stage
+src/story/creator.js  character-creation fields + 3D preview, shared by both openings
+src/story/preview3d.js turntable that shows 3D characters in menus
+src/story/factory.js  prologue: job application, agent chat with fees, packing-line mini-game
+src/story/dating.js   prologue: dating-app profile + chat
 src/story/contract.js prologue: forced contract signing at the airport
 src/stages/           camp.js, convoy.js, border.js (+ shared builders in common.js)
 vendor/               three.js r170 (MIT)

@@ -1,9 +1,10 @@
 // Stage 1 — Camp Lockdown: close-quarters breakout through barracks, armory and gate.
 import * as THREE from 'three';
-import { M, wall, building, crate, crateStack, sandbags, barrel, bunk, workbench, pointLight, tree, parkedTruck, jersey, hesco, container, shed, lowWall, fireBarrel, waveFlag, redBarrel, free } from './common.js';
+import { M, wall, building, crate, crateStack, sandbags, barrel, bunk, workbench, pointLight, parkedTruck, jersey, hesco, container, shed, lowWall, fireBarrel, waveFlag, redBarrel, free, undergrowth, copse, forest } from './common.js';
 import { mat, box, makeTruck, makeFlag } from '../core/models.js';
 import { Weapon } from '../game/weapons.js';
 import { audio } from '../core/audio.js';
+import { settings } from '../core/input.js';
 import { rand, dist2D } from '../core/util.js';
 import { Waves } from '../game/waves.js';
 import { TASKS, populate } from './campLife.js';
@@ -24,19 +25,23 @@ export const camp = {
   name: 'Camp Lockdown',
   subtitle: 'Staging Camp "Rassvet" · Occupied Ukraine · 02:40',
   intro: [
-    'They promised a factory job in Kazakhstan. Good wages, a dormitory, papers in two weeks.',
+    {
+      factory: 'They promised a factory job in Kazakhstan. Good wages, a dormitory, papers in two weeks.',
+      dating: 'She promised flowers at arrivals and a wedding in the spring. The men who met you promised a job and papers in two weeks.',
+    },
     'Instead the bus kept driving west. Your passport went into an officer\'s drawer. You were handed a uniform and told you would ship to the front at dawn.',
-    'Tonight the guards are drunk and the armory door is open. Emeka, Kofi, Tendai, Moussa — four strangers who have become brothers.',
+    'Tonight the guards are drunk and the armory door is open. {hero}, Kofi, Tendai, Moussa — four strangers who have become brothers.',
     'Take the guards quietly if you can. Arm up. Open the main gate. Do not leave anyone behind.',
   ],
   env: {
     sky: 0x0d1424, fog: 0x0d1424, fogNear: 18, fogFar: 140,
     skyLight: 0x6c80b0, groundLight: 0x262628, hemi: 0.75,
-    sunColor: 0xa8bcff, sun: 0.75, sunDir: [0.35, 1, 0.45], ground: 0x7d838a, snow: true,
+    sunColor: 0xa8bcff, sun: 0.75, sunDir: [0.35, 1, 0.45], ground: 0x7d838a, snow: true, earth: 0x4d4a38, earthAmount: 0.75,
     skyTop: 0x03060f, stars: true, moon: [-0.45, 0.5, -0.75],
     clouds: 18, cloudColor: 0x343e58, cloudOpacity: 0.8, cloudWind: [2.2, -0.8], flashBoost: 0.4,
   },
   mapColor: 'rgba(60,66,74,0.88)',
+  grass: { area: [-31, -80, 31, 13], density: 3.2, tone: 0.85 },
   spawnYaw: 0,
   snowWind: 0.4,
 
@@ -205,12 +210,10 @@ export const camp = {
     this.talk = populate(g);
     this.talk.active = () => g.truce;
 
-    // Trees outside the walls for silhouette
-    for (let i = 0; i < 24; i++) {
-      const side = i % 2 ? 1 : -1;
-      const x = side * rand(36, 60), z = rand(-90, 20);
-      tree(w, x, z, rand(1.2, 2.0));
-    }
+    // A forest beyond the walls, a few trees and scrub along the inside of the fence.
+    forest(w, settings.lowQuality ? 45 : 90, () => (Math.random() < 0.75 ? [(Math.random() < 0.5 ? -1 : 1) * rand(36, 70), rand(-100, 24)] : [rand(-60, 60), rand(18, 34)]).map((v, i, p) => (i === 0 && v > 32 && p[1] > -56 && p[1] < -38 ? -v : v)), 1.2, 2.3);
+    for (const [x, z] of [[-29.6, 10.5], [29.5, 11], [-29.4, -13.5], [29.6, -9.5], [29.4, -33], [-29.8, -49.5], [22.5, 10.5], [-19, 11]]) copse(w, 1, () => [x, z], 0.95, 1.35);
+    undergrowth(w, 60, () => (Math.random() < 0.6 ? [(Math.random() < 0.5 ? -1 : 1) * rand(26, 31), rand(-62, 12)] : [rand(-30, 30), rand(-62, 12)]));
 
     // ---------- Enemies ----------
     g.spawnEnemy('rifleman', V(-3, 0.5), { patrol: [V(-3, 0.5), V(-3, -2.5), V(3, -2.5), V(3, 0.5)], yaw: 0 });

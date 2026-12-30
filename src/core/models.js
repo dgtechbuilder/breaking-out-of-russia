@@ -1,6 +1,8 @@
 // Procedural low-poly models built from primitives.
 import * as THREE from 'three';
 import { boxGeo, bakeGeometry } from './world.js';
+import { setHeldGunMesh } from './humanoid.js';
+import { makePlant } from './nature.js';
 
 const matCache = new Map();
 /**
@@ -215,226 +217,10 @@ function addOptic(g, y, z, s = 1, r = 0.034) {
 }
 
 // ---------------- Humanoid ----------------
-export const PALETTE = {
-  skinDark: [0x3b2417, 0x4a2c1a, 0x2e1c12, 0x5a3620],
-  skinLight: [0xd9b49a, 0xc9a184, 0xe0bfa3, 0xb88e70],
-};
-
-// Hip height of the blocky character (legs below, torso above).
-export const HIP = 0.76;
-
-const faceCache = {};
-/** Painted face decal (shared texture): 'smile' for the squad, 'stern' for soldiers. */
-function faceMat(kind) {
-  if (faceCache[kind]) return faceCache[kind];
-  const c = document.createElement('canvas'); c.width = c.height = 64;
-  const x = c.getContext('2d');
-  x.lineCap = 'round'; x.lineJoin = 'round';
-  // Cartoon eyes: white with a dark outline and pupil, so they read on every skin tone.
-  for (const ex of [21, 43]) {
-    x.fillStyle = '#f4f1ea'; x.strokeStyle = '#111'; x.lineWidth = 2.2;
-    x.beginPath(); x.ellipse(ex, 26, 6, 7.5, 0, 0, Math.PI * 2); x.fill(); x.stroke();
-    x.fillStyle = '#111';
-    x.beginPath(); x.ellipse(ex + (kind === 'smile' ? 0.5 : 0), 27.5, 3, 4.2, 0, 0, Math.PI * 2); x.fill();
-  }
-  x.strokeStyle = '#111';
-  if (kind === 'smile') {
-    // Toothy grin
-    x.fillStyle = '#f4f1ea'; x.lineWidth = 2.4;
-    x.beginPath(); x.moveTo(20, 40); x.quadraticCurveTo(32, 56, 44, 40); x.closePath(); x.fill(); x.stroke();
-  } else {
-    // Angled brows and a hard, flat mouth.
-    x.lineWidth = 4;
-    x.beginPath(); x.moveTo(13, 14); x.lineTo(28, 19); x.moveTo(51, 14); x.lineTo(36, 19); x.stroke();
-    x.fillStyle = '#f4f1ea'; x.lineWidth = 2.4;
-    x.beginPath(); x.rect(23, 43, 18, 5); x.fill(); x.stroke();
-  }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
-  const m = new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.35, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2 });
-  faceCache[kind] = m;
-  return m;
-}
-let faceGeo = null;
-
-let charMat = null;
-const _bc = new THREE.Color();
-const partCache = new Map();
-function bakePart(part, skip, key) {
-  const meshes = part.children.filter((o) => o.isMesh && o !== skip);
-  if (meshes.length === 0) return;
-  charMat ||= addEdges(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0.05 }), 1);
-  for (const m of meshes) part.remove(m);
-  const cached = partCache.get(key);
-  if (cached) { part.add(new THREE.Mesh(cached, charMat)); return; }
-  const list = meshes.map((m) => {
-    m.updateMatrix();
-    const c = _bc.copy(m.material.color);
-    if (m.material.emissiveIntensity && m.material.emissive.getHex()) c.multiplyScalar(1.35);
-    return [m.geometry, m.matrix.clone(), c.clone()];
-  });
-  const geo = bakeGeometry(list);
-  geo.parameters = { shared: true }; // keep Game.dispose() from freeing a shared geometry
-  partCache.set(key, geo);
-  part.add(new THREE.Mesh(geo, charMat));
-}
-
-/**
- * Build a blocky, outlined character (classic block-avatar proportions: square head, 2:2:1
- * torso, straight block limbs). Faces -Z. Feet at y=0. Parts exposed for animation.
- * opts: {skin, top, pants, hat:'helmet'|'ushanka'|'cap'|'beanie'|'braids'|'ghillie'|null, hatColor, band, vest, face}
- */
-export function makeHumanoid(opts) {
-  const root = new THREE.Group();
-  const body = new THREE.Group(); // tilts when downed
-  root.add(body);
-  const E = { edge: 1 };
-  const skin = mat(opts.skin, E);
-  const top = mat(opts.top, E);
-  const pants = mat(opts.pants, E);
-  const boots = mat(0x1d1b19, E);
-  const parts = {};
-
-  const hips = new THREE.Group(); hips.position.y = HIP; body.add(hips);
-  const legL = new THREE.Group(); legL.position.set(-0.152, 0, 0); hips.add(legL);
-  const legR = new THREE.Group(); legR.position.set(0.152, 0, 0); hips.add(legR);
-  for (const leg of [legL, legR]) {
-    box(0.29, 0.62, 0.3, pants, 0, -0.31, 0, leg);
-    box(0.3, 0.15, 0.33, boots, 0, -0.685, -0.015, leg);
-  }
-
-  const torso = new THREE.Group(); torso.position.y = HIP; body.add(torso);
-  box(0.62, 0.68, 0.31, top, 0, 0.34, 0, torso);
-  box(0.635, 0.07, 0.325, mat(0x2a221c, E), 0, 0.05, 0, torso); // belt
-  if (opts.vest) {
-    box(0.645, 0.42, 0.35, mat(opts.vest, E), 0, 0.4, 0, torso);
-    box(0.16, 0.12, 0.06, mat(opts.vest, E), -0.15, 0.27, -0.2, torso); // mag pouches
-    box(0.16, 0.12, 0.06, mat(opts.vest, E), 0.15, 0.27, -0.2, torso);
-  }
-  if (opts.hood) box(0.42, 0.14, 0.16, top, 0, 0.7, 0.13, torso);
-  const headG = new THREE.Group(); headG.position.y = 0.69; torso.add(headG);
-  box(0.38, 0.37, 0.36, skin, 0, 0.185, 0, headG);
-  if (!faceGeo) faceGeo = new THREE.PlaneGeometry(0.3, 0.3);
-  const face = new THREE.Mesh(faceGeo, faceMat(opts.face || 'stern'));
-  face.position.set(0, 0.185, -0.1815); face.rotation.y = Math.PI;
-  headG.add(face);
-  const hc = (d) => mat(opts.hatColor ?? d, E);
-  if (opts.hat === 'helmet') {
-    box(0.44, 0.17, 0.43, hc(0x4b5340), 0, 0.42, 0.005, headG);
-    box(0.48, 0.05, 0.47, hc(0x4b5340), 0, 0.345, 0.005, headG);
-    box(0.24, 0.035, 0.02, mat(0x2b2f25, E), 0, 0.44, -0.222, headG); // strap band
-  } else if (opts.hat === 'ushanka') {
-    box(0.44, 0.19, 0.42, hc(0x5a5040), 0, 0.44, 0.01, headG);
-    box(0.07, 0.22, 0.28, hc(0x5a5040), -0.215, 0.25, 0.03, headG);
-    box(0.07, 0.22, 0.28, hc(0x5a5040), 0.215, 0.25, 0.03, headG);
-    box(0.4, 0.07, 0.05, hc(0x5a5040), 0, 0.37, -0.205, headG); // front fold
-  } else if (opts.hat === 'cap') {
-    box(0.41, 0.11, 0.39, hc(0x333333), 0, 0.42, 0.01, headG);
-    box(0.34, 0.03, 0.17, hc(0x333333), 0, 0.38, -0.26, headG);
-  } else if (opts.hat === 'beanie') {
-    box(0.41, 0.16, 0.39, hc(0x222222), 0, 0.43, 0.01, headG);
-    box(0.42, 0.06, 0.4, hc(0x222222), 0, 0.37, 0.01, headG);
-  } else if (opts.hat === 'braids') {
-    const hair = mat(0x15100c, E);
-    box(0.4, 0.09, 0.38, hair, 0, 0.41, 0.01, headG);
-    box(0.4, 0.3, 0.08, hair, 0, 0.26, 0.205, headG);
-    for (let i = 0; i < 5; i++) box(0.055, 0.26, 0.055, hair, -0.15 + i * 0.075, 0.08, 0.235, headG);
-  } else if (opts.hat === 'ghillie') {
-    box(0.5, 0.25, 0.48, mat(0xdfe3e0, E), 0, 0.39, 0.03, headG);
-    box(0.44, 0.1, 0.05, mat(0xc9cdc9, E), 0, 0.33, -0.235, headG);
-  } else {
-    box(0.39, 0.05, 0.37, mat(0x15100c, E), 0, 0.395, 0.005, headG); // close-cropped hair
-  }
-  if (opts.band) {
-    box(0.66, 0.09, 0.345, mat(opts.band, { emissive: opts.band, ei: 0.25, edge: 1 }), 0, 0.63, 0, torso); // scarf/collar
-  }
-
-  const armL = new THREE.Group(); armL.position.set(-0.455, 0.62, 0); torso.add(armL);
-  const armR = new THREE.Group(); armR.position.set(0.455, 0.62, 0); torso.add(armR);
-  box(0.28, 0.36, 0.29, top, 0, -0.12, 0, armL);
-  box(0.28, 0.36, 0.29, top, 0, -0.12, 0, armR);
-  const foreL = new THREE.Group(); foreL.position.y = -0.3; armL.add(foreL);
-  const foreR = new THREE.Group(); foreR.position.y = -0.3; armR.add(foreR);
-  box(0.27, 0.24, 0.28, top, 0, -0.12, 0, foreL);
-  box(0.27, 0.24, 0.28, top, 0, -0.12, 0, foreR);
-  box(0.25, 0.13, 0.26, skin, 0, -0.3, 0, foreL);
-  box(0.25, 0.13, 0.26, skin, 0, -0.3, 0, foreR);
-  if (opts.band2) box(0.3, 0.075, 0.31, mat(opts.band2, { emissive: opts.band2, ei: 0.4, edge: 1 }), 0, -0.14, 0, armL);
-
-  // Gun pivot at chest, held forward.
-  const gunPivot = new THREE.Group(); gunPivot.position.set(0.1, 0.48, -0.3); torso.add(gunPivot);
-
-  // Collapse each limb's boxes into one vertex-coloured mesh: ~9 draw calls per character.
-  const lookKey = [opts.skin, opts.top, opts.pants, opts.hat, opts.hatColor, opts.band, opts.band2, opts.vest, opts.hood].join('|');
-  ['legL', 'legR', 'torso', 'headG', 'armL', 'armR', 'foreL', 'foreR'].forEach((n, i) => bakePart([legL, legR, torso, headG, armL, armR, foreL, foreR][i], face, lookKey + n));
-
-  Object.assign(parts, { root, body, hips, legL, legR, torso, headG, armL, armR, foreL, foreR, gunPivot });
-  root.userData.parts = parts;
-  root.traverse((o) => { if (o.isMesh) { o.castShadow = o !== face; o.receiveShadow = false; } });
-  return root;
-}
+export { makeHumanoid, animateHumanoid, disposeHumanoid, humanoidDetail, PALETTE, HIP } from './humanoid.js';
 
 export function setHeldGun(model, type, att) {
-  const p = model.userData.parts;
-  if (p.gun) { p.gunPivot.remove(p.gun); p.gun = null; }
-  if (!type) return;
-  const g = makeGun(type, att || {});
-  g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-  p.gunPivot.add(g);
-  p.gun = g;
-}
-
-/** Pose a humanoid. state: {move (0..1), t, aiming, crouch, downed, dead, deadT} */
-export function animateHumanoid(model, s) {
-  const p = model.userData.parts;
-  const sw = Math.sin(s.t * 9) * 0.7 * s.move;
-  p.legL.rotation.x = sw; p.legR.rotation.x = -sw;
-  p.body.rotation.set(0, 0, 0);
-  p.body.position.set(0, 0, 0);
-  const crouch = s.crouch ? 1 : 0;
-  p.hips.position.y = HIP - crouch * 0.28;
-  p.torso.position.y = HIP - crouch * 0.28;
-  if (crouch) { p.legL.rotation.x = -1.1 + sw * 0.3; p.legR.rotation.x = 0.2 - sw * 0.3; p.torso.rotation.x = -0.15; }
-  else p.torso.rotation.x = 0;
-  p.torso.rotation.y = 0;
-  if (p.gun || s.aiming) {
-    // Two-hand rifle hold.
-    p.armR.rotation.set(-1.25 + (s.aimPitch || 0) * 0.8, 0, 0.1);
-    p.foreR.rotation.set(-0.35, 0, 0);
-    p.armL.rotation.set(-1.4 + (s.aimPitch || 0) * 0.8, 0, -0.55);
-    p.foreL.rotation.set(-0.2, 0, 0);
-    p.gunPivot.rotation.x = s.aimPitch || 0;
-  } else {
-    p.armL.rotation.set(-sw * 0.8, 0, 0); p.armR.rotation.set(sw * 0.8, 0, 0);
-    p.foreL.rotation.set(-0.3, 0, 0); p.foreR.rotation.set(-0.3, 0, 0);
-  }
-  if (s.surrender) {
-    p.armL.rotation.set(-2.9, 0, -0.25); p.armR.rotation.set(-2.9, 0, 0.25);
-    p.foreL.rotation.set(-0.2, 0, 0); p.foreR.rotation.set(-0.2, 0, 0);
-  }
-  if (s.reviving) {
-    p.hips.position.y = 0.4; p.torso.position.y = 0.4; p.torso.rotation.x = -0.6;
-    p.legL.rotation.x = -1.6; p.legR.rotation.x = -0.4;
-  }
-  if (s.roll) {
-    // Tuck and tumble forward.
-    p.body.position.y = 0.5;
-    p.body.rotation.x = -s.roll * Math.PI * 2;
-    p.legL.rotation.x = -1.6; p.legR.rotation.x = -1.4;
-    p.armL.rotation.set(-1.2, 0, -0.3); p.armR.rotation.set(-1.2, 0, 0.3);
-  }
-  if (s.downed || s.dead) {
-    const k = s.dead ? Math.min(1, (s.deadT || 0) * 3) : 1;
-    p.body.rotation.x = (s.dead ? -1 : 1) * Math.PI / 2 * k * 0.97;
-    p.body.position.y = 0.18 * k;
-    p.body.position.z = (s.dead ? 0.1 : -0.1) * k;
-    p.legL.rotation.x = 0.1; p.legR.rotation.x = -0.15;
-    if (s.downed) {
-      p.armL.rotation.set(-0.4 + Math.sin(s.t * 3) * 0.3, 0, -0.4);
-      p.armR.rotation.set(-1.0, 0, 0.3);
-    }
-  }
+  setHeldGunMesh(model, type, type ? makeGun(type, att || {}) : null);
 }
 
 // ---------------- Vehicles ----------------
@@ -556,34 +342,10 @@ export function makeDrone() {
 }
 
 // ---------------- Props ----------------
-const treeCache = {};
-/** Low-poly fir. Geometry is merged once per variant and shared; scale is applied on the group. */
+/** A conifer, or now and then a bare birch. Geometry is shared between copies. */
 export function makeTree(scale = 1, snowy = true) {
-  const k = snowy ? 'snow' : 'green';
-  if (!treeCache[k]) {
-    const src = new THREE.Group();
-    cyl(0.15, 0.22, 2, mat(0x3d2b1f), 6, 0, 1, 0, src);
-    const leaf = mat(snowy ? 0x2f4a38 : 0x2f5a2c, { rough: 0.95 });
-    const snow = mat(0xe8eef2, { rough: 0.9 });
-    for (let i = 0; i < 3; i++) {
-      const h = 2.2 - i * 0.4, r = 1.6 - i * 0.4;
-      const c = new THREE.Mesh(new THREE.ConeGeometry(r, h, 7), leaf);
-      c.position.y = 1.8 + i * 1.1; src.add(c);
-      if (snowy) {
-        const s = new THREE.Mesh(new THREE.ConeGeometry(r * 0.6, h * 0.35, 7), snow);
-        s.position.y = 1.8 + i * 1.1 + h * 0.33; src.add(s);
-      }
-    }
-    treeCache[k] = mergeGroup(src).children.map((m) => [m.geometry, m.material]);
-  }
-  const g = new THREE.Group();
-  for (const [geo, m] of treeCache[k]) {
-    const mesh = new THREE.Mesh(geo, m);
-    mesh.castShadow = m.color.getHex() !== 0xe8eef2; mesh.receiveShadow = false;
-    g.add(mesh);
-  }
-  g.scale.setScalar(scale);
-  return g;
+  const k = Math.random();
+  return makePlant(k < 0.62 ? 'fir' : k < 0.84 ? 'pine' : 'birch', scale, snowy);
 }
 
 export function makeFlag(colors) {

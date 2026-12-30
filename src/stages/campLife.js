@@ -26,7 +26,7 @@ export function populate(g) {
   S.add(pot);
   if (!settings.lowQuality) pointLight(S, -26.6, 1.7, -8.9, 0xff9a4a, 1.6, 9);
   talk.add({
-    id: 'samuel', name: 'Samuel', x: -25.9, z: -10, yaw: 1.2, look: coat(SKIN.b, 0x5a6048, { hat: 'beanie', hatColor: 0x7a3328 }),
+    id: 'samuel', name: 'Samuel', x: -25.9, z: -10, yaw: 1.2, look: coat(SKIN.b, 0x5a6048, { faceShape: 'long', hat: 'beanie', hatColor: 0x7a3328 }),
     lines: [
       'Come close to the fire, brother. It is the only thing they give us for free.',
       'You want to know about food? Two days ago. One pot of buckwheat for nineteen men. I counted my spoons. I had four.',
@@ -36,7 +36,7 @@ export function populate(g) {
     again: 'If you find bread, do not shout. Nineteen men will hear you.',
   });
   talk.add({
-    id: 'bikram', name: 'Bikram', x: -29.6, z: -7.4, yaw: -1.9, pose: 'sit', look: coat(SKIN.e, 0x4d5544, { hat: 'ushanka' }),
+    id: 'bikram', name: 'Bikram', x: -29.6, z: -7.4, yaw: -1.9, pose: 'sit', look: coat(SKIN.e, 0x4d5544, { faceShape: 'round', hat: 'ushanka' }),
     lines: [
       'I melt snow in my helmet and drink it. It tastes of paint, but it fills the stomach for an hour.',
       'They told me I would guard a warehouse. On the third day they gave me a shovel and pointed at the front.',
@@ -52,7 +52,7 @@ export function populate(g) {
   S.add(lantern);
   g.lights.add({ x: 16.4, y: 1.9, z: -0.6, r: 3, size: 0.4, bulb: lantern, point: [pointLight(S, 15.6, 1.9, -1.2, 0xffc080, 0.8, 7)], indoor: true });
   talk.add({
-    id: 'ibrahim', name: 'Ibrahim', x: 15.7, z: -2.9, y: 0.4, pose: 'lie', radius: 2.7, look: coat(SKIN.c, 0x6a6e5c),
+    id: 'ibrahim', name: 'Ibrahim', x: 15.7, z: -2.9, y: 0.4, pose: 'lie', radius: 2.7, look: coat(SKIN.c, 0x6a6e5c, { faceShape: 'slim', hat: 'short' }),
     lines: [
       'Do not look at the leg. Look at my face. Good.',
       'We were four carrying water to the trench. I heard the drone and thought it was a motorbike. Who brings a motorbike there?',
@@ -62,7 +62,7 @@ export function populate(g) {
     again: 'If you go, say his name when you get there. Kwame Asante.',
   });
   talk.add({
-    id: 'joseph', name: 'Joseph', x: 11.7, z: -3.4, yaw: 1.57, look: coat(SKIN.a, 0x55604a, { hat: 'cap', hatColor: 0x3a4233 }),
+    id: 'joseph', name: 'Joseph', x: 11.7, z: -3.4, yaw: 1.57, look: coat(SKIN.a, 0x55604a, { faceShape: 'square', hat: 'cap', hatColor: 0x3a4233 }),
     lines: [
       'I was a nurse in Kampala. Here I have one bandage. I wash it and use it again.',
       'They say the truck to the hospital comes tomorrow. They have said tomorrow for six days.',
@@ -89,7 +89,7 @@ export function populate(g) {
     again: '05:00. First group. No papers, no return.',
   });
   talk.add({
-    id: 'daniel', name: 'Daniel', x: 6.6, z: -30.4, yaw: 2.8, look: coat(SKIN.d, 0x4a5340, { hat: 'beanie', hatColor: 0x2f4a5a }),
+    id: 'daniel', name: 'Daniel', x: 6.6, z: -30.4, yaw: 2.8, look: coat(SKIN.d, 0x4a5340, { faceShape: 'soft', hat: 'beanie', hatColor: 0x2f4a5a }),
     lines: [
       'The lines are for the ones who already went. They do not even print a new page.',
       'Otieno slept in the bunk above me. He sang in the dark, badly. Tuesday a drone followed him down the road like a dog, all the way, and then it stopped following.',
@@ -101,7 +101,7 @@ export function populate(g) {
 
   // ---------- Motor pool: the way out ----------
   talk.add({
-    id: 'yusuf', name: 'Yusuf', x: 22.6, z: -49.6, yaw: 0.6, look: coat(SKIN.b, 0x3f4a55, { hat: 'cap', hatColor: 0x2a3138 }),
+    id: 'yusuf', name: 'Yusuf', x: 22.6, z: -49.6, yaw: 0.6, look: coat(SKIN.b, 0x3f4a55, { faceShape: 'angular', hat: 'cap', hatColor: 0x2a3138 }),
     lines: [
       'Keep looking at the truck while I talk. I fix engines, so they forget that I have ears.',
       'The red drums are petrol. One bullet and everything beside them goes up. Do not stand near. Let them stand near.',
@@ -113,7 +113,7 @@ export function populate(g) {
 
   // ---------- Not on any errand ----------
   talk.add({
-    id: 'pascal', name: 'Pascal', x: 21, z: -30.6, yaw: 1.4, look: coat(SKIN.a, 0x5c5a48),
+    id: 'pascal', name: 'Pascal', x: 21, z: -30.6, yaw: 1.4, look: coat(SKIN.a, 0x5c5a48, { faceShape: 'angular', hat: 'fade', beard: 'stubble' }),
     lines: [
       'I am nineteen. On the form I wrote twenty-two because the agent said it paid better.',
       'My friend stepped out to smoke. That is all he did. They fly at night too, you know. They see the heat.',

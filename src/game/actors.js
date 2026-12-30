@@ -1,7 +1,7 @@
 // Shared actor physics/hit-testing and the AI soldier base class.
 import * as THREE from 'three';
 import { rayAABB, raySphere, angleDiff, yawTo, rand, randInt, clamp, dist2D } from '../core/util.js';
-import { makeHumanoid, setHeldGun, animateHumanoid } from '../core/models.js';
+import { makeHumanoid, setHeldGun, animateHumanoid, disposeHumanoid } from '../core/models.js';
 import { WEAPONS } from './weapons.js';
 import { audio } from '../core/audio.js';
 
@@ -333,5 +333,6 @@ export class Soldier extends Actor {
 
   removeModel() {
     if (this.model.parent) this.model.parent.remove(this.model);
+    disposeHumanoid(this.model);
   }
 }
