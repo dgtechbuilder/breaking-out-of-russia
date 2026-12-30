@@ -58,6 +58,19 @@ works — ES modules just need to be served over HTTP, not opened as `file://`.)
 - **Drone raids** — explosive FPV drones hit every stage, camp included, and dive on anyone in the
   open: guards, brothers and you. Half of the drones you see lock on, and a lock kills you 3 seconds
   later unless you shoot the drone down (or fry it with the Jammer Pulse). Roofs hide you from sight.
+- **Quiet spells and checkpoints** (`src/game/pacing.js`) — a fight of six kills or more is followed by
+  24 seconds (12 on the road) when no wave, truck, raid or ambush starts. Each one saves a
+  checkpoint: after a defeat, *Retry from the last fight* puts the squad, its gear and the cleared
+  ground back as they were. The clock keeps running across tries, so best times stay honest.
+- **Hits that land** — a head hit, a blast, the shovel or a few rounds close together rock a soldier
+  back for a moment: he stops firing and loses his aim. He cannot be staggered again for 1.6 seconds.
+- **A long way round, and a way through** — riskier detours hold better gear, and each stage has one
+  shortcut: loose boards on the armory's back door (camp), the wooden service gate by the left verge
+  of the full roadblock (convoy) and a cracked block under the west machine gun (border). On the
+  road, drive over yellow-banded supply boxes for ammunition and repairs.
+- **How close it was** — a failed stage shows how far you got and your furthest yet.
+- **Screen effects** (Settings, `src/core/feel.js`) — Full, Gentle or Off for camera shake, road bumps
+  and sky flashes. `feel.js` is shared with Kunta's other web games.
 - **Pressure** — scout drones spot you and call in mortar fire; reinforcement trucks roll in on a
   visible countdown.
 - **Life in the camp** — Camp Lockdown opens with a walk around: four errands and eight people or
