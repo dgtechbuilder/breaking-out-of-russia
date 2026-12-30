@@ -242,6 +242,8 @@ input[type=range] { width: 220px; accent-color: var(--red); }
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 20px 0; }
 .stat { background: rgba(255,255,255,.05); padding: 12px 14px; border-left: 3px solid var(--red); }
 .stat b { display: block; font-family: var(--marker); font-weight: 400; font-size: 32px; }
+#resClose .feel-bar { margin: 14px 0 !important; }
+#resBtns { margin: 14px 0 22px; }
 .stat span { opacity: .75; font-weight: 700; letter-spacing: .08em; font-size: 14px; }
 .note { font-size: 14px; opacity: .6; margin-top: 30px; max-width: 760px; line-height: 1.45; }
 #clickToPlay { position: fixed; left: 50%; bottom: 14%; transform: translateX(-50%); background: rgba(0,0,0,.7); padding: 10px 22px; font-weight: 800; letter-spacing: .12em; display: none; z-index: 5; pointer-events: none; }
@@ -366,6 +368,7 @@ body.touch .hud > .talk { bottom: auto; top: 41%; width: min(480px, 45%); paddin
   <div class="row"><label>Touch sensitivity</label><input type="range" id="touchSens" min="0.3" max="2.5" step="0.05"><span id="touchSensV"></span></div>
   <div class="row"><label>Aim assist</label><div class="seg" id="aaSeg"></div><small class="hint">Auto: light on mouse, strong on controller and touch</small></div>
   <div class="row"><label>Auto-fire</label><div class="seg" id="afSeg"></div><small class="hint">Shoots when your crosshair is on an enemy</small></div>
+  <div class="row"><label>Screen effects</label><div class="seg" id="feelSeg"></div><small class="hint">Camera shake, bumps on the road and flashes in the sky</small></div>
   <div class="row"><label>Controller rumble</label><div class="seg" id="rumbleSeg"></div></div>
   <div class="row"><label>Play mode</label><div class="seg" id="modeSeg"></div><small class="hint">You can also pick this before each match</small></div>
   <div class="row"><label>Graphics</label><div class="seg" id="qualSeg"></div></div>
@@ -431,10 +434,12 @@ body.touch .hud > .talk { bottom: auto; top: 41%; width: min(480px, 45%); paddin
   <div class="sub" id="resSub"></div>
   <h2 id="resTitle"></h2>
   <p class="tag" id="resText"></p>
-  <div class="stats" id="resStats"></div>
+  <div id="resClose"></div>
   <div class="btns" id="resBtns"></div>
+  <div class="stats" id="resStats"></div>
 </div></section>
 
+<script src="./src/core/feel.js"></script>
 <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
 <script type="module" src="./src/main.js"></script>
 </body>

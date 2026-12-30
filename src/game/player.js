@@ -11,6 +11,8 @@ import { assistStrength, autoFireOn, findAssistTarget, steerToward } from './aim
 import { inputKind, glyph } from '../core/glyphs.js';
 import { heroLook } from '../story/profile.js';
 
+const { Feel } = window;
+
 // The squad. Slot 0 is the player's own character, built from the profile they made in the
 // opening (name, skin, hair, shirt); the other three each have their own look and style.
 export const PLAYER_LOOKS = [
@@ -431,9 +433,9 @@ export class Player extends Actor {
     const t = this.game.truck;
     if (t) {
       // Seated in the open cab, looking over the hood. The camera rides the truck's bumps.
-      const sh = this.shake * this.shake * 0.06;
-      this.camera.position.set(t.pos.x - 0.6, 2.72 + (t.bounce || 0), -0.75);
-      this.camera.rotation.set(this.pitch + (Math.random() - 0.5) * sh, this.yaw + (Math.random() - 0.5) * sh, (t.roll || 0) * 0.6);
+      const sh = Feel.shake(this.shake * this.shake) * 0.06;
+      this.camera.position.set(t.pos.x - 0.6, 2.72 + Feel.shake(t.bounce || 0), -0.75);
+      this.camera.rotation.set(this.pitch + (Math.random() - 0.5) * sh, this.yaw + (Math.random() - 0.5) * sh, Feel.shake(t.roll || 0) * 0.6);
     }
     this.camera.fov = settings.fov;
     this.camera.updateProjectionMatrix();
@@ -454,7 +456,7 @@ export class Player extends Actor {
     const bx = Math.cos(this.bobT) * 0.025 * bobA;
     const c = this.camera;
     c.position.set(this.pos.x + Math.cos(this.yaw) * bx, this.pos.y + this.camY + by, this.pos.z - Math.sin(this.yaw) * bx);
-    const sh = this.shake * this.shake;
+    const sh = Feel.shake(this.shake * this.shake);
     const rk = this.rollT > 0 ? Math.sin((1 - this.rollT / ROLL_TIME) * Math.PI) : 0;
     c.rotation.set(
       this.pitch + this.recoilP + (Math.random() - 0.5) * sh * 0.08 - rk * 0.35,

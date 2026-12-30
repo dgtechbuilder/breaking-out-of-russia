@@ -21,7 +21,7 @@ export class Waves {
 
   update() {
     const g = this.game, d = this.defs[this.next];
-    if (!d) return;
+    if (!d || g.pacing.quiet > 0) return;
     if (!g.players.some((p) => !p.dead && p.pos.z < d.z)) return;
     if (g.enemies.filter((e) => !e.dead).length + d.troops.length > MAX_ALIVE) return;
     this.next++;

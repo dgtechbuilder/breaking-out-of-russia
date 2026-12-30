@@ -18,6 +18,7 @@ export const ENEMY_TYPES = {
   driver: { hp: 150, weapon: null, static: true, acc: 0, look: { uniform: true, top: 0x6a7359, pants: 0x596149, hat: 'beanie', hatColor: 0x2f3329 } },
 };
 
+const STAGGER = 0.42; // seconds
 const _v = new THREE.Vector3();
 
 export class Enemy extends Soldier {
@@ -51,6 +52,7 @@ export class Enemy extends Soldier {
     if (this.mount) this.accuracy *= 0.75; // shooting from a bouncing vehicle
     this.noDrop = !!opts.noDrop;
     this.flinch = 0;
+    this.staggerT = 0; this.staggerCd = 0; this.hurtSum = 0; this.hurtAt = 0; this.lean = new THREE.Vector3();
     this.kit = issueKit(type);
     if (this.kit.frags || this.kit.molotovs) this.pref = Math.min(this.pref, 20); // push up into throwing range
     if (this.state === 'combat') this.reactT = rand(0.4, 0.8);
@@ -91,16 +93,34 @@ export class Enemy extends Soldier {
     if (src && src.team === 'squad') this.enterCombat(src);
   }
 
+  /**
+   * A solid hit rocks him back for a moment: a head hit, a shovel, a blast, or a few rounds close
+   * together. He stops firing and loses his aim, then cannot be staggered again for a while.
+   */
+  takeHit(amount, info) {
+    const now = this.game.time;
+    this.hurtSum = now - this.hurtAt < 0.6 ? this.hurtSum + amount : amount;
+    this.hurtAt = now;
+    if (info.fire || now < this.staggerCd) return;
+    if (!info.head && !info.melee && !info.explosive && this.hurtSum < this.maxHp * 0.42) return;
+    this.staggerT = STAGGER;
+    this.staggerCd = now + STAGGER + 1.6;
+    this.burst = 0;
+    this.laserT = Math.min(this.laserT, 0);
+    if (info.dir) this.lean.set(info.dir.x, 0, info.dir.z).normalize(); else this.lean.set(Math.sin(this.yaw), 0, Math.cos(this.yaw));
+  }
+
   perceive() {
     const g = this.game;
-    if (g.truce) return null;
+    if (g.truce || g.pacing.settle > 0) return null;
     let best = null, bestScore = Infinity;
     const myEye = this.eye(_v.clone());
     for (const s of g.squad) {
       if (s.dead || s.hidden || s.downed || s.surrendered) continue;
       if (this.state !== 'combat' && s.holdPos) continue;
       const d = this.pos.distanceTo(s.pos);
-      const range = this.state === 'combat' ? this.sight + 30 : this.sight * 0.6;
+      let range = this.state === 'combat' ? this.sight + 30 : this.sight * 0.6;
+      if (this.state !== 'combat' && g.pacing.quiet > 0) range *= 0.6; // regrouping: you have to walk into them
       if (d > range) continue;
       if (d > 7 && d > range * g.lightLevel(s)) continue; // lost in the dark
       if (this.state !== 'combat' && d > 4) {
@@ -119,6 +139,7 @@ export class Enemy extends Soldier {
     const g = this.game;
     if (this.blind > 0) this.blind -= dt;
     if (this.flinch > 0) this.flinch -= dt;
+    if (this.staggerT > 0) this.staggerT = Math.max(0, this.staggerT - dt);
     if (this.state !== 'lurk' && this.state !== 'leap') this.percT -= dt;
     if (this.percT <= 0) {
       this.percT = 0.22;
@@ -221,6 +242,11 @@ export class Enemy extends Soldier {
   updateCombat(dt) {
     const g = this.game;
     const t = this.target;
+    if (this.staggerT > 0) {
+      const push = this.static || this.mount ? 0 : 3.2 * (this.staggerT / STAGGER);
+      this.vel.x = this.lean.x * push; this.vel.z = this.lean.z * push;
+      return;
+    }
     if (t && !t.dead && !t.downed) {
       if (this.canSeeTarget || dist2D(this.pos, t.pos) < 25) this.lookAtTarget(t, dt, this.static ? 3 : 7);
     }
@@ -297,6 +323,12 @@ export class Enemy extends Soldier {
 
   updateModel(dt) {
     super.updateModel(dt);
+    // Rocked back from the shot, about his feet.
+    const k = this.staggerT > 0 && !this.dead ? Math.sin((1 - this.staggerT / STAGGER) * Math.PI) * 0.3 : 0;
+    const s = Math.sin(this.yaw), c = Math.cos(this.yaw), r = this.model.rotation;
+    r.order = 'YXZ';
+    r.x = (this.lean.x * s + this.lean.z * c) * k;
+    r.z = -(this.lean.x * c - this.lean.z * s) * k;
     if (this.dead || !(this.kit.windup > 0) || this.kit.throwing?.kind === 'shell') return;
     const p = this.model.userData.parts; // left arm cocked back, ready to throw
     p.armL.rotation.set(-2.9, 0, -0.35);

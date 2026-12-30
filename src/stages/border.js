@@ -114,6 +114,13 @@ export const border = {
     for (let i = 0; i < 12; i++) { const x = rand(-28, 28), z = rand(-170, -300); if (Math.abs(x) > 8) crater(w, x, z, rand(2, 3.5)); }
     this.ruin(g, 29, -240, 'sniperB');
     this.ruin(g, -27, -292, 'sniperC');
+    // Each ruin is a detour with a man waiting inside, and better gear than the road.
+    for (const [x, z] of [[-29, -172], [29, -240], [-27, -292]]) {
+      g.spawnPickup('part', V(x - 2, z - 2), 'drum', { permanent: true });
+      g.spawnPickup('ammo', V(x + 2, z - 2.4), null, { permanent: true });
+      g.spawnPickup('weapon', V(x, z - 1), new Weapon('rpg', { reserve: 1 }), { permanent: true });
+      g.spawnEnemy('breacher', V(x + (x < 0 ? 1 : -1), z + 1), { yaw: x < 0 ? -Math.PI / 2 : Math.PI / 2 });
+    }
     // Supply cache before the final barricade
     w.addBox(6, 0, -301, 2.4, 0.9, 1.2, M.ammoCrate(), { material: 'wood' });
     g.addInteractable({
@@ -133,7 +140,8 @@ export const border = {
     g.spawnPickup('flarekit', V(4, -298), null, { permanent: true });
 
     // ---------- Final barricade (z = -320) ----------
-    wall(w, -42, -320, -8, -320, 2.8, 1.0, M.concrete());
+    wall(w, -42, -320, -8, -320, 2.8, 1.0, M.concrete(), { gaps: [{ at: -34, w: 2.4 }] });
+    this.crackedWall(g, -34, -320);
     wall(w, 8, -320, 42, -320, 2.8, 1.0, M.concrete());
     const gateMeshes = [];
     for (let i = 0; i < 4; i++) {
@@ -141,7 +149,7 @@ export const border = {
       const c = w.addBox(x, 0, -320, 4, 2.8, 1.2, i % 2 ? M.concreteDark() : mat(0xa83a2a, { rough: 0.8 }), { hp: 650, group: 'gate2', explosiveOnly: true, onDestroy: (game) => this.onBarricade(game) });
       gateMeshes.push(c.mesh);
     }
-    for (let x = -36; x <= 36; x += 6) if (Math.abs(x) > 9) tankTrap(w, x, -314);
+    for (let x = -36; x <= 36; x += 6) if (Math.abs(x) > 9 && x !== -36) tankTrap(w, x, -314);
     sandbags(w, -12, -308, 6); sandbags(w, 12, -308, 6); sandbags(w, 0, -306, 4);
     this.watchPlatform(g, -24, -323); this.watchPlatform(g, 24, -323);
     this.finalDefenders = this.spawnGroup(g, [
@@ -277,11 +285,39 @@ export const border = {
     if (g.drones.filter((d) => !d.dead && !d.fpv).length < 2 && front < -150) g.spawnDrone(V(rand(-20, 20), front - 40, 18));
   },
 
+  // ------------------------------------------------------------------ checkpoints and progress
+  snapshot() { return { phase: this.phase, warned: this.warned }; },
+  resume(g, s) {
+    this.warned = s.warned;
+    this.front = g.checkpoint.pos.z;
+    if (g.broken.has('gate2')) this.onBarricade(g);
+    else if (s.phase === 1) this.phase = 0; // update() starts the second half again
+  },
+  progress(g) {
+    const front = Math.min(...g.players.map((p) => p.pos.z));
+    return { value: -front / 398, label: `${Math.max(1, Math.ceil(front + 398))} m from the Ukrainian line` };
+  },
+
+  /** A cracked block at the far west end, right under the machine gun. Dig through, no explosives needed. */
+  crackedWall(g, x, z) {
+    const w = g.world;
+    const c = w.addBox(x, 0, z, 2.4, 2.4, 0.8, mat(0x77736a, { rough: 1, edge: 0.4 }), { hp: 400, group: 'crack', explosiveOnly: true });
+    w.addBox(x, 2.4, z, 2.4, 0.4, 1.0, M.concrete());
+    const dark = mat(0x24221f, { rough: 1 });
+    for (const [ox, oy, l, r] of [[-0.5, 1.5, 1.1, 0.9], [0.1, 0.9, 1.0, -0.7], [0.55, 1.6, 0.8, 0.5], [-0.3, 0.4, 0.7, 0.3]]) box(l, 0.05, 0.03, dark, ox, oy - 1.2, 0.41, c.mesh).rotation.z = r;
+    crate(w, x + 1.9, z + 1.1, 0.8);
+    g.addInteractable({
+      pos: V(x, z + 1.2), radius: 2, hold: 5, key: 'crack', text: '{key} Hold: dig through the cracked block',
+      enabled: () => !c.dead,
+      action: (p) => { g.destroyCollider(c, p); g.noise(p.pos, 40, p); g.popup('Through the wall! Stay low', null, 'good'); },
+    });
+  },
+
   onBarricade(g) {
     if (this.phase >= 2) return;
     this.phase = 2;
     g.reinf.active = false;
-    g.momentum.add(20, g.players[0]);
+    if (!g.resuming) { g.momentum.add(20, g.players[0]); g.pacing.save(); }
     g.popup('BARRICADE DOWN — RUN FOR THE LINE!', null, 'good');
     g.setObjective({ text: 'Reach the Ukrainian line', sub: 'Lower your weapon at the trenches — surrender, do not fight', pos: V(0, -404), markerLabel: 'SURRENDER HERE' });
     // A last chase squad pours out from behind.
@@ -314,6 +350,7 @@ export const border = {
 
     if (this.phase === 0 && this.front < -140) {
       this.phase = 1;
+      if (!g.checkpoint || g.checkpoint.stage.phase < 1) g.pacing.save();
       g.setObjective({ text: 'Break through to the final barricade', sub: 'Blind snipers with the flare gun. Grab RPG rockets at the cache. Blow the barricade with RPG or Stolen Mortar.', pos: V(0, -318), markerLabel: 'BARRICADE' });
       // Second-line waves
       this.spawnGroup(g, [['rifleman', -8, -205], ['rifleman', 10, -200], ['gunner', -2, -274], ['rifleman', 8, -262], ['rocketeer', -12, -238], ['officer', 4, -246]], 'alert');
