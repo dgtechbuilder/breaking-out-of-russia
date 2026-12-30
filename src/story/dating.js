@@ -1,5 +1,5 @@
-// Campaign prologue, part one: make a profile on a dating app, match with "Anastasia" and chat.
-// She is sweet, fast and very interested. Every road in the conversation ends with a plane ticket
+// Campaign prologue, part one: make a profile on a dating app, match with one of five
+// women (matches.js) and chat. Whoever you pick, she is sweet, fast and very interested. Every road in the conversation ends with a plane ticket
 // to Moscow and a promise that she'll be waiting at arrivals. She won't be.
 // Self-contained like contract.js: injects its own screen and styles. Calls onDone(profile).
 import { audio } from '../core/audio.js';
@@ -7,6 +7,7 @@ import { audio } from '../core/audio.js';
 import { HOMES, SKINS, HAIRS, SHIRTS, loadProfile, saveProfile, homeOf, esc } from './profile.js';
 import { stageHTML, bindStage } from './creator.js';
 import { unmountPreview } from './preview3d.js';
+import { MATCHES, matchOf, matchAvatar, kmAway } from './matches.js';
 
 const SEEN_KEY = 'bfr_dating';
 export { HOMES, loadProfile, homeOf };
@@ -32,61 +33,6 @@ function playerAvatar(p) {
     <circle cx="43" cy="45" r="2.2" fill="#111"/><circle cx="57" cy="45" r="2.2" fill="#111"/>
     <path d="M44 55q6 5 12 0" stroke="#2a1208" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>`;
 }
-
-const HER_AVATAR = `<svg viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="dtBg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb0c4"/><stop offset="1" stop-color="#ff6f91"/></linearGradient></defs>
-  <rect width="100" height="100" fill="url(#dtBg)"/>
-  <path d="M22 100c0-26 10-56 28-56s28 30 28 56z" fill="#e8c46a"/>
-  <path d="M16 100c2-18 16-26 34-26s32 8 34 26z" fill="#f4f1ec"/>
-  <rect x="44" y="58" width="12" height="14" fill="#f2cfb6"/>
-  <ellipse cx="50" cy="44" rx="17" ry="20" fill="#f6d8c2"/>
-  <path d="M31 46c-2-20 8-29 19-29s22 8 19 29c-2-12-9-17-19-18-9 1-17 6-19 18z" fill="#f0cf74"/>
-  <path d="M42 44q2-2 4 0M54 44q2-2 4 0" stroke="#3a2a1a" stroke-width="2" fill="none" stroke-linecap="round"/>
-  <ellipse cx="41" cy="52" rx="3.5" ry="2" fill="#ff9aa8" opacity=".6"/><ellipse cx="59" cy="52" rx="3.5" ry="2" fill="#ff9aa8" opacity=".6"/>
-  <path d="M45 56q5 4 10 0" stroke="#c43a55" stroke-width="2.6" fill="none" stroke-linecap="round"/></svg>`;
-
-// ------------------------------------------------------------------ the conversation
-// Each step: her messages, then the player's reply options. Every option moves the story on;
-// some get a different answer first. {name}, {country}, {city}, {code} are filled in.
-const SCRIPT = [
-  {
-    her: ['Привет {name}! 😊', 'Sorry, my English is not perfect.', 'I saw your photo and I could not stop smiling.'],
-    you: [
-      ['Hi Anastasia! Your smile is beautiful too.', 'You make me blush ☺️ Tell me about {country}? I have never been.'],
-      ['Is this real? 😅', 'Very real! I am real girl, not robot 😂 Tell me about {country}?'],
-    ],
-  },
-  {
-    her: [],
-    you: [
-      ['The food, the music, the people. You would love it.', 'I want to taste everything with you one day 🥰'],
-      ['Honestly, it is hard here right now. Not much work.', 'My poor sweetheart. You work so hard. You deserve a better life ❤️'],
-    ],
-  },
-  {
-    her: ['Every night I look at your photo before I sleep.', 'Can I tell you something crazy?', 'I think I am falling for you.'],
-    you: [
-      ['I feel it too.', 'I knew it! My heart knew it ❤️❤️'],
-      ['We have only been talking for a week...', 'Time is nothing when hearts know. My babushka married my grandfather after one month!'],
-    ],
-  },
-  {
-    her: ['Come to Moscow. Meet me. Meet my family. 💍', 'I want to be your wife, {name}.'],
-    you: [
-      ["I can't afford a ticket.", 'Don\'t worry about money, my love.'],
-      ["I don't have a visa.", 'Don\'t worry about visa, my love.'],
-    ],
-  },
-  {
-    her: ['My cousin works with an agency. They arrange everything: ticket, visa, even a good job so we can build our home together.', '[ticket]', 'Just say yes. I will wait at arrivals with flowers 🌷'],
-    you: [
-      ['Yes. I\'m coming. ❤️', null],
-      ['Let me think about it...', 'You don\'t love me? 💔', 'The agency says the ticket expires tonight.'],
-    ],
-    // "Think about it" loops back here with only the yes left.
-    repeatUntil: 0,
-  },
-];
-const AFTER = ['Yesss!!! 😭❤️ I am the happiest girl in Russia', 'See you in Moscow, my husband 💍'];
 
 const CSS = `
 #s-dating .inner { max-width: 1000px; padding-top: 28px; }
@@ -135,13 +81,16 @@ const CSS = `
 .dt-back { font: inherit; font-weight: 700; font-size: 16px; padding: 11px 18px; border-radius: 999px; border: 2px solid #ead9df; background: #fff; color: #1d1b22; cursor: pointer; }
 .dt-back:focus-visible, .dt-back.padfocus { outline: 3px solid #ffb000; outline-offset: 2px; }
 .dt-card { position: relative; border-radius: 18px; overflow: hidden; box-shadow: 0 8px 24px rgba(0,0,0,.18); background: #fff; animation: dtpop .35s; }
-.dt-card .dt-photo { height: 300px; }
+.dt-card .dt-photo { height: 280px; }
 .dt-card .dt-photo svg, .dt-av svg, .dt-big svg, .dt-msg .dt-mav svg { width: 100%; height: 100%; display: block; }
 .dt-card .dt-info { padding: 10px 14px 14px; }
 .dt-card .dt-info b { font-size: 22px; }
 .dt-card .dt-info p { margin: 4px 0 0; font-size: 14px; color: #555; }
 .dt-card .dt-online { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #2fc46a; margin-left: 6px; }
-.dt-swipe { display: flex; justify-content: center; gap: 26px; margin-top: 14px; }
+.dt-count { display: flex; justify-content: center; align-items: center; gap: 6px; margin-top: 12px; font-size: 12px; color: #8a7d82; }
+.dt-count i { width: 7px; height: 7px; border-radius: 50%; background: #ead9df; }
+.dt-count i.on { background: #ff5a7e; }
+.dt-swipe { display: flex; justify-content: center; gap: 26px; margin-top: 12px; }
 .dt-swipe button { width: 62px; height: 62px; border-radius: 50%; border: 0; font-size: 26px; cursor: pointer; background: #fff; box-shadow: 0 4px 14px rgba(0,0,0,.18); }
 .dt-swipe button.like { color: #ff5a7e; }
 .dt-swipe button.pass { color: #888; }
@@ -182,7 +131,15 @@ const CSS = `
   #s-dating h2 { display: none; }
   .dt-phone { height: 94vh; border-width: 7px; border-radius: 24px; }
   .dt-bar { padding-top: 18px; padding-bottom: 6px; }
-  .dt-card .dt-photo { height: 150px; }
+  .dt-card { display: flex; }
+  .dt-card .dt-photo { width: 104px; height: auto; flex: none; }
+  .dt-card .dt-info { padding: 8px 10px; }
+  .dt-card .dt-info b { font-size: 18px; }
+  .dt-card .dt-info p { font-size: 13px; line-height: 1.3; }
+  .dt-body:has(.dt-swipe) { padding: 8px 10px; }
+  .dt-count { margin-top: 6px; }
+  .dt-swipe { margin-top: 6px; }
+  .dt-swipe button { width: 48px; height: 48px; font-size: 21px; }
 }
 @media (max-width: 700px) and (min-height: 561px) {
   #s-dating .inner { padding-top: 14px; }
@@ -205,6 +162,9 @@ const CSS = `
   .dt-make .dt-chips button.sw { width: 32px; height: 32px; }
   .dt-nav .dt-cta, .dt-back { padding-top: 7px; padding-bottom: 7px; font-size: 15px; }
   .dt-side p { font-size: 15px; }
+}
+@media (min-height: 561px) and (max-height: 800px) {
+  .dt-card .dt-photo { height: clamp(106px, calc(100vh - 480px), 300px); }
 }
 @media (min-height: 640px) and (max-height: 740px) {
   .dt-make .dt-preview { margin-bottom: 14px; }
@@ -245,6 +205,7 @@ export function setupDating(onDone) {
   const sec = document.getElementById('s-dating');
   const prof = loadProfile();
   prof.path = 'dating';
+  let her = matchOf(prof.match), herAvatar = matchAvatar(her); // set for real when you like someone
   sec.innerHTML = `<div class="inner">
     ${seen() ? '<button class="b small dt-skip" id="dtSkip">Skip</button>' : ''}
     <div class="sub" id="dtSub">Prologue · home</div>
@@ -325,24 +286,41 @@ export function setupDating(onDone) {
     render(0);
   }
 
-  // ---------------- 2. one profile shows up. Whatever you press, it's a match.
+  // ---------------- 2. five profiles. Pass to see the next one, like to match. They all like you back.
   function swipeStep() {
     bar.innerHTML = '<span class="dt-logo">♥ Sweetline</span>';
-    side.innerHTML = `<p>Three days of nothing. Then, at 2 a.m., one new profile.</p>`;
-    body.innerHTML = `<div class="dt-card"><div class="dt-photo">${HER_AVATAR}</div><div class="dt-info"><b>Anastasia, 24</b><span class="dt-online"></span><p>📍 Moscow, Russia · 6,312 km away</p><p>Nurse. Kind heart. Looking for a serious man to start a family 🌷 I don't care about distance, only about soul.</p></div></div>
-      <div class="dt-swipe"><button class="pass" type="button" id="dtPass" aria-label="Pass">✕</button><button class="like" type="button" id="dtLike" aria-label="Like">♥</button></div>`;
-    $('dtPass').addEventListener('click', () => {
-      side.innerHTML += `<p>You pass. The app shows her again a minute later. <i>She liked you first.</i></p>`;
-      matchStep();
-    });
-    $('dtLike').addEventListener('click', matchStep);
-    setTimeout(() => $('dtLike')?.focus({ preventScroll: true }), 30);
+    let n = 0, laps = 0;
+    const render = (focusId) => {
+      const m = MATCHES[n];
+      side.innerHTML = laps
+        ? '<p>You have passed on everyone. The app shows them all again a minute later. <i>Every one of them liked you first.</i></p>'
+        : `<p>Three days of nothing. Then, at 2 a.m., five new profiles, all from Russia.</p><p>Press ♥ on the one you want to talk to, or ✕ to see the next.</p>`;
+      body.innerHTML = `<div class="dt-card"><div class="dt-photo">${matchAvatar(m)}</div><div class="dt-info"><b>${m.name}, ${m.age}</b><span class="dt-online"></span><p>📍 ${m.city}, Russia · ${kmAway(prof.home, m).toLocaleString('en-US')} km away</p><p>${m.bio}</p></div></div>
+        <div class="dt-count" role="img" aria-label="Profile ${n + 1} of ${MATCHES.length}">${MATCHES.map((_, i) => `<i class="${i === n ? 'on' : ''}"></i>`).join('')}</div>
+        <div class="dt-swipe"><button class="pass" type="button" id="dtPass" aria-label="Pass on ${m.name}, see the next profile">✕</button><button class="like" type="button" id="dtLike" aria-label="Like ${m.name}">♥</button></div>`;
+      body.scrollTop = 0;
+      $('dtPass').addEventListener('click', () => {
+        audio.play('click', null, 0.4);
+        n = (n + 1) % MATCHES.length;
+        if (n === 0) laps++;
+        render('dtPass');
+      });
+      $('dtLike').addEventListener('click', () => {
+        her = m;
+        herAvatar = matchAvatar(m);
+        prof.match = m.id;
+        saveProfile(prof);
+        matchStep();
+      });
+      setTimeout(() => $(focusId)?.focus({ preventScroll: true }), 30);
+    };
+    render('dtLike');
   }
 
   function matchStep() {
     audio.play('rally', null, 0.5);
-    body.innerHTML = `<div class="dt-match"><h4>It's a match!</h4><p>You and Anastasia liked each other.</p>
-      <div class="dt-pair"><div>${playerAvatar(prof)}</div><div>${HER_AVATAR}</div></div>
+    body.innerHTML = `<div class="dt-match"><h4>It's a match!</h4><p>You and ${her.name} liked each other.</p>
+      <div class="dt-pair"><div>${playerAvatar(prof)}</div><div>${herAvatar}</div></div>
       <button class="dt-cta" type="button" id="dtChat">Send a message</button></div>`;
     $('dtChat').addEventListener('click', chatStep);
     focusFirst(body);
@@ -350,7 +328,7 @@ export function setupDating(onDone) {
 
   // ---------------- 3. the chat
   function chatStep() {
-    bar.innerHTML = `<div class="dt-av">${HER_AVATAR}</div><div class="dt-who"><b>Anastasia</b><small>● online</small></div>`;
+    bar.innerHTML = `<div class="dt-av">${herAvatar}</div><div class="dt-who"><b>${her.name}</b><small>● online</small></div>`;
     body.innerHTML = '';
     replies.style.display = '';
     side.innerHTML = `<p>She writes back before you have finished typing hello.</p>`;
@@ -364,9 +342,9 @@ export function setupDating(onDone) {
     d.className = 'dt-msg' + (me ? ' me' : '');
     if (text === '[ticket]') {
       const h = homeOf(prof);
-      d.innerHTML = `<div class="dt-mav">${HER_AVATAR}</div><div class="dt-ticket"><div class="tk-top">E-TICKET · ONE WAY</div><div class="tk-route">${h.code}<span>✈</span>SVO</div><div class="tk-meta"><span>${esc(h.city)}</span><span>Moscow</span></div><div class="tk-name">${esc(prof.name)} · seat 34C</div></div>`;
+      d.innerHTML = `<div class="dt-mav">${herAvatar}</div><div class="dt-ticket"><div class="tk-top">E-TICKET · ONE WAY</div><div class="tk-route">${h.code}<span>✈</span>SVO</div><div class="tk-meta"><span>${esc(h.city)}</span><span>Moscow</span></div><div class="tk-name">${esc(prof.name)} · seat 34C</div></div>`;
     } else {
-      d.innerHTML = `${me ? '' : `<div class="dt-mav">${HER_AVATAR}</div>`}<div class="dt-b">${esc(fill(text))}</div>`;
+      d.innerHTML = `${me ? '' : `<div class="dt-mav">${herAvatar}</div>`}<div class="dt-b">${esc(fill(text))}</div>`;
     }
     body.appendChild(d);
     scrollDown();
@@ -378,7 +356,7 @@ export function setupDating(onDone) {
       if (i >= lines.length) { cb?.(); return; }
       const t = document.createElement('div');
       t.className = 'dt-msg dt-typing';
-      t.innerHTML = `<div class="dt-mav">${HER_AVATAR}</div><div class="dt-b"><i></i><i></i><i></i></div>`;
+      t.innerHTML = `<div class="dt-mav">${herAvatar}</div><div class="dt-b"><i></i><i></i><i></i></div>`;
       body.appendChild(t);
       scrollDown();
       const line = lines[i++];
@@ -388,10 +366,10 @@ export function setupDating(onDone) {
   }
 
   function runStep(n, again) {
-    const step = SCRIPT[n];
-    replies.innerHTML = '<div class="dt-hint">Anastasia is typing…</div>';
+    const step = her.script[n], last = n === her.script.length - 1;
+    replies.innerHTML = `<div class="dt-hint">${her.name} is typing…</div>`;
     herSays(again ? [] : step.her, () => {
-      const opts = again && step.repeatUntil != null ? [step.you[step.repeatUntil]] : step.you;
+      const opts = again ? [step.you[0]] : step.you; // asked to think about it: only the yes is left
       replies.innerHTML = opts.map(([t], i) => `<button type="button" data-i="${i}">${esc(fill(t))}</button>`).join('');
       replies.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
         const [mine, ...answer] = opts[Number(b.dataset.i)];
@@ -399,13 +377,14 @@ export function setupDating(onDone) {
         replies.innerHTML = '';
         bubble(mine, true);
         const picked = step.you.indexOf(opts[Number(b.dataset.i)]);
-        const loops = step.repeatUntil != null && picked !== step.repeatUntil;
-        later(() => herSays(answer.filter(Boolean), () => {
+        const loops = last && picked !== 0;
+        later(() => herSays(answer, () => {
           if (loops) runStep(n, true);
-          else if (n + 1 < SCRIPT.length) runStep(n + 1, false);
-          else herSays(AFTER, ending);
+          else if (!last) runStep(n + 1, false);
+          else herSays(her.after, ending);
         }), 500);
       }));
+      scrollDown(); // the reply buttons just took some of the chat's height
       focusFirst(replies);
     });
   }
@@ -417,7 +396,7 @@ export function setupDating(onDone) {
     markSeen();
     later(() => {
       bar.innerHTML = '<span class="dt-logo">♥ Sweetline</span>';
-      body.innerHTML = `<div class="dt-end"><b>This account no longer exists.</b>Messages to Anastasia can't be delivered.</div>`;
+      body.innerHTML = `<div class="dt-end"><b>This account no longer exists.</b>Messages to ${her.name} can't be delivered.</div>`;
       $('dtSub').textContent = 'Prologue · three weeks later';
       $('dtTitle').textContent = 'Sheremetyevo Airport, Moscow';
       side.innerHTML = `<div class="dt-later show"><p>You land at night with a new shirt and a ring you couldn't afford.</p>
