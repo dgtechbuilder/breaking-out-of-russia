@@ -19,12 +19,13 @@ import { Ambushes } from './ambush.js';
 import { BankHacks } from './bank.js';
 import { DroneRaids } from './raids.js';
 import { Lights } from './lights.js';
+import { Ordnance, rearm } from './ordnance.js';
 import { glyph } from '../core/glyphs.js';
 
 export const DIFFICULTY = {
-  recruit: { label: 'Recruit', enemyAcc: 0.7, enemyHp: 0.85, react: 1.25, playerDmg: 0.7 },
-  veteran: { label: 'Veteran', enemyAcc: 1.0, enemyHp: 1.0, react: 1.0, playerDmg: 1.0 },
-  hardened: { label: 'Hardened', enemyAcc: 1.25, enemyHp: 1.15, react: 0.8, playerDmg: 1.3 },
+  recruit: { label: 'Recruit', enemyAcc: 0.8, enemyHp: 0.85, react: 1.15, playerDmg: 0.9, regenDelay: 4.5, throwGap: [7, 11] },
+  veteran: { label: 'Veteran', enemyAcc: 1.1, enemyHp: 1.0, react: 0.9, playerDmg: 1.3, regenDelay: 5.5, throwGap: [3, 5.5] },
+  hardened: { label: 'Hardened', enemyAcc: 1.4, enemyHp: 1.15, react: 0.7, playerDmg: 1.7, regenDelay: 6.5, throwGap: [2, 4] },
 };
 
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3();
@@ -49,6 +50,7 @@ export class Game {
     this.momentum = new Momentum(this);
     this.bank = new BankHacks(this, hudRoot);
     this.ambushes = new Ambushes(this);
+    this.ordnance = new Ordnance(this);
 
     this.players = []; this.allies = []; this.squad = [];
     this.enemies = []; this.drones = []; this.vehicles = [];
@@ -317,7 +319,7 @@ export class Game {
 
   // ------------------------------------------------------------------ spawning
   spawnEnemy(type, pos, opts = {}) {
-    const e = new Enemy(this, type, new THREE.Vector3(pos.x, pos.y || 0, pos.z), opts);
+    const e = new Enemy(this, rearm(this, type, opts), new THREE.Vector3(pos.x, pos.y || 0, pos.z), opts);
     this.enemies.push(e);
     return e;
   }
@@ -565,7 +567,7 @@ export class Game {
     if (t.armor > 0) { const a = Math.min(t.armor, amount * 0.75); t.armor -= a; amount -= a; }
     t.hp -= amount;
     t.hurtT = 0.25;
-    t.regenT = 4.5;
+    t.regenT = this.diff.regenDelay;
     if (t.isHuman) {
       if (info.dir) t.hud.damageFrom(info.dir);
       if (!t._hurtSnd || this.time - t._hurtSnd > 0.25) { audio.play('hurt', null, 0.5); t._hurtSnd = this.time; }
@@ -915,7 +917,7 @@ export class Game {
       }
       for (const s of this.squad) {
         if (s.dead || s.downed || dist2D(s.pos, f.pos) > f.r - 0.5 || Math.abs(s.pos.y - f.pos.y) > 2) continue;
-        this.damageActor(s, 14 * dt, null, { fire: true });
+        this.damageActor(s, (f.owner?.team === 'enemy' ? 30 : 14) * dt, null, { fire: true });
       }
     }
     this.fires = this.fires.filter((f) => !f.dead);

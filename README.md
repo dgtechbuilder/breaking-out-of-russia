@@ -44,6 +44,9 @@ works — ES modules just need to be served over HTTP, not opened as `file://`.)
   squad stash; snap them on at **field workbenches**.
 - **Improvised gear** — Molotovs brewed from motor-pool fuel (`Q`), rigged flare guns that blind
   enemies and **snipers** (`F`).
+- **Enemies with real firepower** — soldiers throw frag grenades and firebombs to flush you out of
+  cover, grenadiers lob rounds from an under-barrel launcher, and shotgunners rush you. A shout and
+  a red GRENADE marker give you about two seconds to sprint or roll clear.
 - **Squad Momentum** — kills fill a shared meter; chained multi-kills fill it much faster.
   Spend it on call-ins:
   - **Jammer Pulse** (25, `Z`) — fries every drone, jams radios and delays reinforcements.
@@ -135,7 +138,7 @@ src/main.js           boot, menus, co-op lobby, main loop
 src/core/             input (keyboard/mouse, gamepad, touch), button glyphs, procedural audio,
                       particles/FX, collision + A* nav + static batching, procedural models, sky
 src/game/             game orchestrator, player, aim assist, AI allies/enemies, ambushes, drones/vehicles/projectiles,
-                      weapons, momentum + call-ins, drone raids, HUD, workbench
+                      weapons, enemy ordnance (ordnance.js), momentum + call-ins, drone raids, HUD, workbench
 src/story/dating.js   prologue: character creation + dating-app chat (Start Campaign)
 src/story/contract.js prologue: forced contract signing at the airport
 src/stages/           camp.js, convoy.js, border.js (+ shared builders in common.js)

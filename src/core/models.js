@@ -99,7 +99,7 @@ export function makeGun(type, att = {}) {
   const g = new THREE.Group();
   const muzzle = new THREE.Object3D();
   let len = 0.7;
-  if (type === 'ak74' || type === 'rpk') {
+  if (type === 'ak74' || type === 'ak74gl' || type === 'rpk') {
     const rpk = type === 'rpk';
     const bl = rpk ? 0.62 : 0.42;
     box(0.06, 0.085, 0.42, C.metal(), 0, 0, -0.02, g); // receiver
@@ -123,6 +123,10 @@ export function makeGun(type, att = {}) {
     } else {
       const m1 = box(0.045, 0.12, 0.07, mat(0xa0522d, { rough: 0.6 }), 0, -0.1, -0.08, g); m1.rotation.x = 0.25;
       const m2 = box(0.045, rpk ? 0.14 : 0.1, 0.07, mat(0xa0522d, { rough: 0.6 }), 0, rpk ? -0.2 : -0.18, -0.05, g); m2.rotation.x = 0.55;
+    }
+    if (type === 'ak74gl') { // under-barrel launcher
+      const t = cyl(0.036, 0.036, 0.2, C.metalLight(), 10, 0, -0.075, -0.4, g); t.rotation.x = Math.PI / 2;
+      box(0.03, 0.06, 0.05, C.metal(), 0, -0.1, -0.29, g);
     }
     if (rpk) {
       // bipod folded
@@ -171,6 +175,13 @@ export function makeGun(type, att = {}) {
     box(0.05, 0.08, 0.25, C.woodDark(), 0, -0.02, 0.35, g);
     box(0.09, 0.1, 0.1, mat(0x4b5233), 0.06, -0.06, -0.05, g);
     len = 0.85;
+  } else if (type === 'saiga') {
+    box(0.07, 0.1, 0.4, C.metal(), 0, 0, 0, g);
+    const b = cyl(0.024, 0.024, 0.42, C.metal(), 10, 0, 0.012, -0.4, g); b.rotation.x = Math.PI / 2;
+    box(0.08, 0.075, 0.2, C.metalLight(), 0, -0.005, -0.3, g);
+    box(0.05, 0.2, 0.1, C.metalLight(), 0, -0.14, -0.07, g).rotation.x = 0.2;
+    box(0.05, 0.09, 0.26, C.metal(), 0, -0.035, 0.31, g);
+    len = 0.62;
   } else if (type === 'svd') {
     box(0.055, 0.08, 0.45, C.metal(), 0, 0, 0, g);
     const b = cyl(0.012, 0.012, 0.6, C.metal(), 8, 0, 0.01, -0.5, g); b.rotation.x = Math.PI / 2;
