@@ -16,6 +16,7 @@ import { audio } from '../core/audio.js';
 /** Half of the drones you lay eyes on lock on to you, and a locked drone kills you 3 s later. */
 export const LOCK_CHANCE = 0.5;
 export const LOCK_TIME = 3;
+const START_GRACE = 8; // seconds to get your bearings before any drone can lock on
 const SIGHT = 75; // how far away a drone still counts as seen
 const MAX_FPV = 8;
 
@@ -202,7 +203,7 @@ export class DroneRaids {
   updateSightings(dt) {
     const g = this.game;
     g.worldMarkers = g.worldMarkers.filter((m) => !m.drone || !m.drone.dead);
-    for (const p of g.players) p._sightGrace = p.dead || p.downed ? 3 : Math.max(0, (p._sightGrace || 0) - dt);
+    for (const p of g.players) p._sightGrace = p.dead || p.downed ? 3 : Math.max(0, (p._sightGrace ?? START_GRACE) - dt);
     this.seeT -= dt;
     if (this.seeT > 0) return;
     this.seeT = 0.12;

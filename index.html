@@ -120,11 +120,11 @@ kbd { font-family: var(--cond); font-weight: 800; background: #f3efe8; color: #1
 .pbar { height: 4px; background: rgba(255,255,255,.2); margin-top: 6px; }
 .pbar div { height: 100%; background: var(--gold); width: 0; }
 
-.talk { position: absolute; left: 50%; bottom: 17%; transform: translateX(-50%); width: min(620px, 84%); box-sizing: border-box; display: none; background: rgba(8,9,11,.86); padding: 12px 18px 14px; border-radius: 4px; text-align: left; }
-.talk.show { display: block; }
-.talk b { color: var(--gold); letter-spacing: .04em; }
-.talk p { margin: 4px 0 0; font-size: 1.12em; line-height: 1.35; font-weight: 600; }
-.talk small { position: absolute; right: 14px; top: 12px; opacity: .6; }
+.hud > .talk { position: absolute; left: 50%; bottom: 17%; transform: translateX(-50%); width: min(620px, 84%); box-sizing: border-box; display: none; background: rgba(8,9,11,.86); padding: 12px 18px 14px; border-radius: 4px; text-align: left; }
+.hud > .talk.show { display: block; }
+.hud > .talk b { color: var(--gold); letter-spacing: .04em; }
+.hud > .talk p { margin: 4px 0 0; font-size: 1.12em; line-height: 1.35; font-weight: 600; }
+.hud > .talk small { position: absolute; right: 14px; top: 12px; opacity: .6; }
 .popups { position: absolute; left: 50%; top: 24%; width: max-content; max-width: 80%; transform: translateX(-50%); text-align: center; }
 .pop { font-weight: 800; letter-spacing: .06em; margin-bottom: 4px; animation: popin .25s ease-out, fadeout .5s 2s forwards; }
 .pop.chain { font-family: var(--marker); font-weight: 400; font-size: 2.2em; color: var(--gold); animation: chainin .3s ease-out, fadeout .4s 1.2s forwards; text-shadow: 0 0 14px rgba(255,140,30,.7), 0 2px 3px #000; }
@@ -279,6 +279,8 @@ input[type=range] { width: 220px; accent-color: var(--red); }
 body.touch .hud .minimap { width: calc(120px * var(--s)); height: calc(120px * var(--s)); left: 12px; top: 10px; }
 body.touch .hud .feed { display: none; }
 body.touch .hud .vitals { left: calc(140px * var(--s) + 6px); top: 10px; bottom: auto; transform: scale(.7); transform-origin: top left; }
+body.touch .bank { top: 8px; bottom: auto; flex-direction: column; transform: translateX(-50%) scale(.75); transform-origin: top center; }
+body.touch .bank-pops { position: absolute; top: 0; left: calc(100% + 8px); align-items: flex-start; white-space: nowrap; }
 body.touch .hud .ammo { right: auto; left: 50%; bottom: 8px; transform: translateX(-50%) scale(.75); transform-origin: bottom center; text-align: center; }
 body.touch .hud .ammo .gadgets { justify-content: center; }
 body.touch .hud .squad { transform: scale(.65); transform-origin: top right; right: 10px; top: 6px; }
@@ -295,7 +297,7 @@ body.touch .hud .callin .ci-name { display: none; }
 body.touch .hud .callin .ci-key { display: none; }
 body.touch .hud .prompt { top: 30%; }
 body.touch .hud .gadgets em { display: none; }
-body.touch .hud .talk { bottom: auto; top: 41%; width: min(480px, 45%); padding: 8px 14px 10px; }
+body.touch .hud > .talk { bottom: auto; top: 41%; width: min(480px, 45%); padding: 8px 14px 10px; }
 #rotate { position: fixed; inset: 0; z-index: 30; display: none; place-items: center; text-align: center; padding: 24px; background: #07080a; font-family: var(--marker); font-size: 26px; }
 @media (orientation: portrait) { body.touch.playing #rotate { display: grid; } }
 .cross.on-target i { background: var(--red); }
