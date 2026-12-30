@@ -114,8 +114,9 @@ boxes in the yellow zone, leave the damaged red ones; Space / A / tap). Whatever
 hired. The ticket routes through Moscow, and there is no connecting flight.
 
 **Prologue: Looking for love.** The dating path opens on your phone. Create your profile on the
-Sweetline dating app over three short pages (name and country, age and skin, hair and shirt), and match with Anastasia from Moscow, whether
-you swipe right or not. A week of sweet messages (you pick your replies) always ends the same way:
+Sweetline dating app over three short pages (name and country, age and skin, hair and shirt), then choose who to talk to:
+Anastasia (Moscow), Daria (Saint Petersburg), Alina (Kazan), Yulia (Sochi) or Polina (Novosibirsk). Each has
+her own portrait, job and conversation, and all of them come on just as sweet and just as fast. A week of sweet messages (you pick your replies) always ends the same way:
 a one-way ticket to Moscow and a promise she'll be waiting at arrivals with flowers.
 
 **Prologue: Sign the papers.** She isn't there. Two men in uniform take your passport and lead you
@@ -175,7 +176,8 @@ src/story/profile.js  your character (name, home, look), saved and used in every
 src/story/creator.js  character-creation fields + 3D preview, shared by both openings
 src/story/preview3d.js turntable that shows 3D characters in menus
 src/story/factory.js  prologue: job application, agent chat with fees, packing-line mini-game
-src/story/dating.js   prologue: dating-app profile + chat
+src/story/dating.js   prologue: dating-app profile, swiping + chat
+src/story/matches.js  the five women on the app: portraits, bios and conversations
 src/story/contract.js prologue: forced contract signing at the airport
 src/stages/           camp.js, convoy.js, border.js (+ shared builders in common.js)
 vendor/               three.js r170 (MIT)
