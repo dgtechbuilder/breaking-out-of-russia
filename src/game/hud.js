@@ -257,7 +257,7 @@ export class HUD {
       if (!m) { el.style.display = 'none'; continue; }
       v.set(m.pos.x, (m.pos.y || 0) + m.y, m.pos.z);
       const d = p.pos.distanceTo(v);
-      if ((m.cls === 'bench' && d > 22) || (m.cls === 'warn' && d > 90)) { el.style.display = 'none'; continue; }
+      if ((m.cls === 'bench' && d > 22) || (m.cls === 'warn' && d > 90) || (m.cls === 'nade' && d > 14)) { el.style.display = 'none'; continue; }
       v.project(cam);
       let x = (v.x * 0.5 + 0.5) * vp.w, y = (-v.y * 0.5 + 0.5) * vp.h;
       const behind = v.z > 1;

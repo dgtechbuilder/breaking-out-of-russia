@@ -2,13 +2,16 @@
 import * as THREE from 'three';
 import { Soldier, moveActor } from './actors.js';
 import { PALETTE } from '../core/models.js';
-import { rand, pick, dist2D, yawTo, chance } from '../core/util.js';
+import { rand, pick, dist2D, yawTo, chance, clamp } from '../core/util.js';
 import { audio } from '../core/audio.js';
+import { issueKit } from './ordnance.js';
 
 export const ENEMY_TYPES = {
   rifleman: { hp: 100, weapon: 'ak74', pref: [10, 22], acc: 0.42, look: { top: 0x55604a, pants: 0x3c4236, hat: 'helmet', vest: 0x2f3529 }, drop: 'ak74' },
   gunner: { hp: 140, weapon: 'rpk', pref: [14, 28], acc: 0.38, look: { top: 0x4d5544, pants: 0x363b30, hat: 'ushanka', hatColor: 0x5a4a35, vest: 0x2c3126 }, drop: 'rpk' },
   officer: { hp: 90, weapon: 'makarov', pref: [8, 16], acc: 0.45, look: { top: 0x4f5b45, pants: 0x3a4233, hat: 'cap', hatColor: 0x3b4a3a }, drop: 'makarov', speed: 4.6 },
+  grenadier: { hp: 110, weapon: 'ak74gl', pref: [18, 30], acc: 0.38, look: { top: 0x4a4f3a, pants: 0x33372c, hat: 'helmet', hatColor: 0x6a5a34, vest: 0x6a5a34 }, drop: 'ak74' },
+  breacher: { hp: 130, weapon: 'saiga', pref: [3, 6], acc: 0.6, look: { top: 0x2b2e33, pants: 0x24262a, hat: 'helmet', hatColor: 0x1c1e22, vest: 0x15171a }, drop: 'makarov', speed: 5.6 },
   rocketeer: { hp: 100, weapon: 'rpg', pref: [20, 40], acc: 0.4, look: { top: 0x5a5a48, pants: 0x3c4236, hat: 'beanie', hatColor: 0x2f3329, vest: 0x2f3529 }, drop: 'rpg' },
   sniper: { hp: 90, weapon: 'svd', static: true, acc: 0.55, look: { top: 0xdfe3e0, pants: 0xc9cdc9, hat: 'ghillie' }, drop: 'ak74', part: 'optic', sight: 170 },
   mg: { hp: 160, weapon: 'pkm', static: true, acc: 0.34, look: { top: 0x4d5544, pants: 0x363b30, hat: 'helmet', vest: 0x2c3126 }, drop: 'rpk', sight: 110 },
@@ -47,6 +50,8 @@ export class Enemy extends Soldier {
     if (this.mount) this.accuracy *= 0.75; // shooting from a bouncing vehicle
     this.noDrop = !!opts.noDrop;
     this.flinch = 0;
+    this.kit = issueKit(type);
+    if (this.kit.frags || this.kit.molotovs) this.pref = Math.min(this.pref, 20); // push up into throwing range
     if (this.state === 'combat') this.reactT = rand(0.4, 0.8);
     if (type === 'sniper') this.laser = game.makeLaser();
   }
@@ -183,7 +188,8 @@ export class Enemy extends Soldier {
     }
 
     // Weapons
-    if (this.type === 'rocketeer') this.rocketControl(dt, t);
+    if (g.ordnance.update(this, dt)) this.burst = 0; // busy throwing
+    else if (this.type === 'rocketeer') this.rocketControl(dt, t);
     else if (this.type === 'sniper') this.sniperControl(dt, t);
     else this.fireControl(dt, t, this.canSeeTarget && t && !t.dead && !t.downed && this.flinch <= 0);
 
@@ -237,6 +243,22 @@ export class Enemy extends Soldier {
       this.laserT = -rand(0.8, 1.6);
       this.shootAt(t, { aiDmg: 48, sound: 'sniper', rpm: 60 });
     }
+  }
+
+  /** Buckshot: brutal up close, harmless across a yard. */
+  shootAt(t, def) {
+    if (!def.pellets) { super.shootAt(t, def); return; }
+    const d = this.pos.distanceTo(t.pos);
+    if (d > def.range) return;
+    super.shootAt(t, { ...def, aiDmg: def.aiDmg * clamp(1.25 - d / def.range, 0.2, 1) });
+  }
+
+  updateModel(dt) {
+    super.updateModel(dt);
+    if (this.dead || !(this.kit.windup > 0) || this.kit.throwing?.kind === 'shell') return;
+    const p = this.model.userData.parts; // left arm cocked back, ready to throw
+    p.armL.rotation.set(-2.9, 0, -0.35);
+    p.foreL.rotation.set(-0.7, 0, 0);
   }
 
   updateLaser() {

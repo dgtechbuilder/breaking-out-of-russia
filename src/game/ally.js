@@ -86,6 +86,17 @@ export class Ally extends Soldier {
       return;
     }
 
+    // Run from a live grenade before anything else.
+    const nade = this.station ? null : g.ordnance.threat(this);
+    const out = nade && g.ordnance.away(this, nade);
+    if (out) {
+      this.crouch = false;
+      this.moveTo(out, 6.4, dt, 0.5);
+      this.turnToward(Math.atan2(-this.vel.x, -this.vel.z), 10, dt);
+      this.finishMove(dt);
+      return;
+    }
+
     // 1) Revive downed squad members.
     let rt = null, rd = this.station ? 5 : 28;
     for (const s of g.squad) {

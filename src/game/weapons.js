@@ -30,6 +30,8 @@ export const WEAPONS = {
   },
   // Enemy-only
   pkm: { name: 'PKM', aiBurst: [6, 12], aiPause: [0.7, 1.4], aiDmg: 9, rpm: 650, sound: 'mg', range: 120 },
+  ak74gl: { name: 'AK-74 + GP-25', aiBurst: [2, 5], aiPause: [0.7, 1.3], aiDmg: 8, rpm: 660, sound: 'ak', range: 90 },
+  saiga: { name: 'Saiga-12', aiBurst: [1, 2], aiPause: [0.6, 1.0], aiDmg: 34, rpm: 150, sound: 'shotgun', range: 17, pellets: true },
   svd: { name: 'SVD', aiBurst: [1, 1], aiPause: [2.8, 3.6], aiDmg: 48, rpm: 60, sound: 'sniper', range: 220 },
 };
 
