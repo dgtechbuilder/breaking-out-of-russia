@@ -1,9 +1,9 @@
 // Stage 2 — Convoy Hijack: hold the stolen Ural while technicals chase you down the highway.
 // The world scrolls past the truck (the truck stays near the origin), which keeps physics simple.
 import * as THREE from 'three';
-import { M, sandbags, jerseySegment } from './common.js';
+import { M, sandbags, jerseySegment, carShell, pitchedRoof } from './common.js';
 import { makePlant, grassPatch, wind } from '../core/nature.js';
-import { mat, box, cyl, makeTruck, makeTree, mergeGroup } from '../core/models.js';
+import { mat, box, cyl, hull, makeTruck, makeTree, mergeGroup } from '../core/models.js';
 import { Weapon } from '../game/weapons.js';
 import { Technical } from '../game/entities.js';
 import { audio } from '../core/audio.js';
@@ -106,6 +106,7 @@ export const convoy = {
       const pole = new THREE.Group();
       cyl(0.1, 0.12, 7, M.woodDark(), 6, 0, 3.5, 0, pole);
       box(1.6, 0.1, 0.1, M.woodDark(), 0, 6.6, 0, pole);
+      for (const s of [-1, 1]) { box(0.8, 0.06, 0.06, M.woodDark(), s * 0.33, 6.33, 0.07, pole).rotation.z = s * 0.62; cyl(0.05, 0.07, 0.16, mat(0x7a8a84, { rough: 0.3 }), 7, s * 0.68, 6.72, 0, pole); }
       this.addScenery(mergeGroup(pole), (i % 2 ? 1 : -1) * (9.6 + EDGE), -i * 40 + 60, 640);
     }
     for (let k = 0; k < 6; k++) {
@@ -130,11 +131,27 @@ export const convoy = {
     this.chimneys = [];
     for (let i = 0; i < 6; i++) {
       const hut = new THREE.Group();
-      box(6, 3, 5, i % 2 ? M.brick() : M.wood(), 0, 1.5, 0, hut);
-      const roof = box(6.6, 0.3, 5.6, M.roof(), 0, 3.4, 0, hut); roof.rotation.z = 0.2;
-      box(0.6, 1.6, 0.6, M.brick(), 1.6, 3.8, 1, hut); // chimney
-      box(1.2, 1.4, 0.06, mat(0xffc870, { emissive: 0xffb050, ei: 1.2 }), -1.4, 1.6, -2.52, hut); // lit window
-      box(1.0, 2.0, 0.06, M.woodDark(), 1.6, 1.0, -2.52, hut); // door
+      const brick = i % 2, trim = M.timber(), post = M.woodDark(), lit = mat(0xffc870, { emissive: 0xffb050, ei: 1.2 });
+      box(6, 3, 5, brick ? M.brick() : M.wood(), 0, 1.5, 0, hut);
+      hull(6.3, 0.4, 5.3, { f: 0.1, b: 0.1, s: 0.1 }, M.block(), 0, 0.2, 0, hut); // footing
+      for (const x of [-3, 3]) for (const z of [-2.5, 2.5]) box(0.26, 3, 0.26, brick ? M.brick() : post, x, 1.5, z, hut);
+      box(6.7, 0.12, 5.7, post, 0, 3.02, 0, hut);
+      pitchedRoof(hut, 0, 3.08, 0, 6.9, 5.9, { rise: 1.7, pipe: false });
+      box(0.62, 2.2, 0.62, M.brick(), 1.6, 4.3, 1, hut); // chimney
+      hull(0.8, 0.16, 0.8, { f: 0.1, b: 0.1, s: 0.1 }, M.block(), 1.6, 5.45, 1, hut);
+      for (const [x, z, side] of [[-1.4, -2.52, 0], [-3.02, 0.4, 1], [3.02, 0.4, 1]]) { // lit windows with frames and shutters
+        const v = new THREE.Group();
+        box(1.1, 1.1, 0.06, lit, 0, 0, 0, v);
+        for (const s of [-1, 1]) { box(0.1, 1.3, 0.14, trim, s * 0.58, 0, 0, v); box(1.3, 0.1, 0.14, trim, 0, s * 0.58, 0, v); box(0.5, 1.2, 0.06, post, s * 0.92, 0, 0, v).rotation.y = s * 0.2; }
+        box(0.06, 1.1, 0.1, trim, 0, 0, 0, v); box(1.1, 0.06, 0.1, trim, 0, 0.12, 0, v);
+        v.position.set(x, 1.7, z); if (side) v.rotation.y = Math.PI / 2;
+        hut.add(v);
+      }
+      box(1.0, 2.0, 0.06, post, 1.6, 1.25, -2.54, hut); // door, porch and steps
+      for (const s of [-1, 1]) { box(0.12, 2.2, 0.12, trim, 1.6 + s * 0.56, 1.3, -2.56, hut); box(0.12, 2.3, 0.12, trim, 1.6 + s * 0.85, 1.35, -3.5, hut); }
+      box(1.24, 0.14, 0.14, trim, 1.6, 2.34, -2.56, hut);
+      hull(2.2, 0.35, 1.3, { f: 0.9, s: 0.1 }, M.roof(), 1.6, 2.68, -3.05, hut);
+      box(1.9, 0.24, 1.2, trim, 1.6, 0.16, -3.1, hut); box(1.2, 0.12, 0.4, trim, 1.6, 0.06, -3.85, hut);
       const m = mergeGroup(hut);
       this.addScenery(m, (i % 2 ? 1 : -1) * rand(22, 40), -i * 105 + 20, 630, true);
       this.chimneys.push(m);
@@ -143,11 +160,7 @@ export const convoy = {
     const verge = (i) => (i % 2 ? 1 : -1);
     for (let i = 0; i < 6; i++) {
       const w2 = new THREE.Group();
-      const m = mat(pick([0x2a2624, 0x3a3530, 0x4a3a2e]), { rough: 0.9, edge: 0.6 });
-      box(1.9, 0.8, 4.2, m, 0, 0.6, 0, w2);
-      box(1.7, 0.6, 2.0, m, 0, 1.3, 0.2, w2);
-      box(1.72, 0.42, 0.06, mat(0x141414), 0, 1.3, -0.82, w2);
-      for (const [ox, oz] of [[-0.9, -1.3], [0.9, -1.3], [-0.9, 1.3], [0.9, 1.3]]) { const wh = cyl(0.35, 0.35, 0.25, mat(0x111111), 8, ox, 0.3, oz, w2); wh.rotation.z = Math.PI / 2; }
+      carShell(w2, pick([0x3a332e, 0x4a4038, 0x5a4636]));
       w2.rotation.set(0, rand(-0.8, 0.8), verge(i) * rand(0.05, 0.25));
       this.addScenery(mergeGroup(w2), verge(i) * (EDGE + rand(10.5, 15)), -i * 100 - 30, 600, true);
     }
@@ -155,7 +168,7 @@ export const convoy = {
       const j = new THREE.Group();
       for (let k = 0; k < 3; k++) {
         jerseySegment(1.46, M.concrete(), k * 1.5, j);
-        box(1.46, 0.06, 0.31, mat(k % 2 ? 0xd8d4c8 : 0xb03a2a, { edge: 0.55 }), k * 1.5, 0.95, 0, j);
+        box(1.46, 0.06, 0.31, mat(k % 2 ? 0xd8d4c8 : 0xb03a2a, { edge: 0.55, surf: 'metal' }), k * 1.5, 0.95, 0, j);
       }
       j.rotation.y = Math.PI / 2 + rand(-0.2, 0.2);
       this.addScenery(mergeGroup(j), verge(i + 1) * (EDGE + rand(9.2, 10.5)), -i * 61 - 10, 610, true);
@@ -164,7 +177,9 @@ export const convoy = {
       const b = new THREE.Group();
       box(0.25, 5, 0.25, M.woodDark(), -2.2, 2.5, 0, b);
       box(0.25, 5, 0.25, M.woodDark(), 2.2, 2.5, 0, b);
-      box(5.6, 2.6, 0.15, mat(pick([0x2f5a8a, 0xb5642a, 0x8a3a2a, 0x3f6b45]), { edge: 0.8 }), 0, 4.6, 0, b);
+      box(5.6, 2.6, 0.15, mat(pick([0x2f5a8a, 0xb5642a, 0x8a3a2a, 0x3f6b45]), { edge: 0.8, surf: 'metal' }), 0, 4.6, 0, b);
+      for (const s of [-1, 1]) { box(5.8, 0.12, 0.22, M.woodDark(), 0, 4.6 + s * 1.33, 0, b); box(0.12, 2.78, 0.22, M.woodDark(), s * 2.86, 4.6, 0, b); box(0.14, 4.6, 0.14, M.woodDark(), s * 2.2, 2.1, 0.95, b).rotation.x = -0.42; }
+      box(4.4, 0.12, 0.12, M.woodDark(), 0, 1.6, 0.05, b);
       box(4.6, 0.5, 0.17, mat(0xe8e2d0, { edge: 0.6 }), 0, 4.9, 0, b);
       box(3.0, 0.3, 0.17, mat(0xe8e2d0, { edge: 0.6 }), -0.6, 4.1, 0, b);
       b.rotation.y = verge(i) * 0.35;
@@ -172,12 +187,22 @@ export const convoy = {
     }
     for (let i = 0; i < 2; i++) {
       const tk = new THREE.Group();
-      const tm = mat(0x3c4232, { rough: 0.8, edge: 0.7 }), soot = mat(0x1e1c1a, { edge: 0.6 });
-      box(3.4, 1.1, 6.6, tm, 0, 0.95, 0, tk);
-      box(3.6, 0.7, 6.8, soot, 0, 0.35, 0, tk); // tracks
-      const tur = new THREE.Group(); tur.position.set(0, 1.75, 0.4); tur.rotation.set(0.1, rand(-1, 1), 0.15); tk.add(tur);
-      box(2.3, 0.75, 2.6, tm, 0, 0, 0, tur);
-      const gun = cyl(0.1, 0.12, 4.2, soot, 8, 0, 0, -3.2, tur); gun.rotation.x = Math.PI / 2 - 0.15;
+      const tm = mat(0x4a5238, { rough: 0.8, edge: 0.6, surf: 'metal' }), soot = mat(0x24211e, { edge: 0.5, surf: 'metal' });
+      hull(2.3, 0.75, 6.6, { f: 0.5, b: 0.3 }, tm, 0, 0.75, 0, tk);
+      hull(3.5, 0.42, 6.5, { f: 1.5, b: 0.35, s: 0.3 }, tm, 0, 1.33, 0.05, tk); // sloped glacis
+      for (const s of [-1, 1]) {
+        hull(0.62, 0.38, 6.3, { f: -0.25, b: -0.25 }, soot, s * 1.45, 0.26, 0, tk); hull(0.62, 0.5, 6.8, { f: 0.35, b: 0.35 }, soot, s * 1.45, 0.7, 0, tk); // tracks
+        for (let k = 0; k < 6; k++) { const w = cyl(0.36, 0.36, 0.12, M.rust(), 12, s * 1.78, 0.42, -2.35 + k * 0.94, tk); w.rotation.z = Math.PI / 2; }
+        box(0.7, 0.06, 6.3, tm, s * 1.5, 1.1, 0.1, tk);
+        for (let k = 0; k < 3; k++) box(0.5, 0.26, 1.2, tm, s * 1.5, 1.28, -0.6 + k * 1.35, tk); // stowage
+      }
+      const tur = new THREE.Group(); tur.position.set(0, 1.72, 0.4); tur.rotation.set(0.1, rand(-1, 1), 0.15); tk.add(tur);
+      hull(2.7, 0.62, 2.8, { f: 0.8, b: 0.5, s: 0.55 }, tm, 0, 0.1, 0, tur);
+      box(0.7, 0.42, 0.5, tm, 0, 0.05, -1.35, tur);
+      cyl(0.34, 0.38, 0.2, tm, 10, 0.4, 0.5, 0.3, tur); cyl(0.3, 0.3, 0.06, soot, 10, -0.4, 0.45, 0.35, tur).rotation.x = 0.9; // hatches, one blown open
+      for (let k = 0; k < 4; k++) for (const s of [-1, 1]) box(0.34, 0.24, 0.3, tm, s * (0.65 + k * 0.17), 0.12, -1.05 + k * 0.3, tur).rotation.y = s * 0.5; // armour bricks
+      const gun = cyl(0.085, 0.11, 4.2, soot, 10, 0, 0.02, -3.2, tur); gun.rotation.x = Math.PI / 2 - 0.12;
+      const ev = cyl(0.15, 0.15, 0.6, soot, 10, 0, -0.06, -3.6, tur); ev.rotation.x = Math.PI / 2 - 0.12;
       tk.rotation.set(0, rand(-0.6, 0.6), verge(i) * 0.08);
       this.addScenery(mergeGroup(tk), verge(i) * (EDGE + rand(16, 24)), -i * 300 - 180, 600, true);
     }
@@ -351,9 +376,17 @@ export const convoy = {
       const n = Math.round((x1 - x0) / 1.8);
       for (let i = 0; i < n; i++) {
         const cx = x0 + (i + 0.5) * ((x1 - x0) / n);
+        const bw = (x1 - x0) / n - 0.1;
         // The guards' own way through: three wooden sections by the left verge, not concrete.
         const wood = kind === 'full' && i < 3;
-        const m = box((x1 - x0) / n - 0.1, wood ? 1.15 : 1.3, wood ? 0.14 : 1.0, wood ? M.plank() : i % 2 ? M.concrete() : mat(0xb53a2a, { rough: 0.8 }), cx, 0.65, 0, group);
+        let m;
+        if (wood) m = box(bw, 1.15, 0.14, M.plank(), cx, 0.65, 0, group);
+        else {
+          const bm = i % 2 ? M.block() : mat(0xb53a2a, { rough: 0.8, edge: 0.4, surf: 'block' });
+          m = hull(bw, 0.5, 1.1, { f: 0.12, b: 0.12, s: 0.02 }, bm, cx, 0.25, 0, group);
+          hull(bw - 0.04, 0.8, 0.86, { f: 0.14, b: 0.14, s: 0.06 }, bm, 0, 0.65, 0, m);
+          for (const s of [-1, 1]) box(0.05, 0.12, 0.2, M.rust(), s * bw * 0.25, 1.08, 0, m); // lifting loops
+        }
         m.castShadow = true;
         (wood ? woodMeshes : barrierMeshes).push(m);
         if (wood) woodMeshes.push(box(1.7, 0.12, 0.1, M.woodDark(), cx, 0.65, 0.12, group));
@@ -364,7 +397,7 @@ export const convoy = {
         b.colliders.push(c);
       }
       // stripes
-      for (let x = x0 + (kind === 'full' ? 5.6 : 0.5); x < x1; x += 1.4) barrierMeshes.push(box(0.5, 0.08, 1.02, mat(0xf2f2f2), x, 1.0, 0, group));
+      for (let x = x0 + (kind === 'full' ? 5.6 : 0.5); x < x1; x += 1.4) barrierMeshes.push(box(0.5, 0.08, 0.76, mat(0xf2f2f2, { surf: 'metal' }), x, 1.0, 0, group));
     }
     // Shoulder nests
     const NEST = 10 + EDGE + 1.2;
@@ -389,8 +422,12 @@ export const convoy = {
       b.defenders.push(e);
       // A guard post behind the barrier
       const post = new THREE.Group();
-      box(2.5, 2.4, 2.5, M.concrete(), 0, 1.2, 0, post);
-      box(2.8, 0.2, 2.8, M.roof(), 0, 2.5, 0, post);
+      box(2.5, 2.4, 2.5, M.block(), 0, 1.2, 0, post);
+      hull(2.8, 0.3, 2.8, { f: 0.1, b: 0.1, s: 0.1 }, M.block(), 0, 0.15, 0, post);
+      for (const x of [-1.2, 1.2]) for (const z of [-1.2, 1.2]) box(0.28, 2.4, 0.28, M.block(), x, 1.2, z, post);
+      box(2.8, 0.12, 2.8, M.woodDark(), 0, 2.46, 0, post);
+      pitchedRoof(post, 0, 2.5, 0, 3.1, 3.1, { rise: 0.6 });
+      for (const s of [-1, 1]) { box(1.5, 0.6, 0.05, mat(0x141b22, { rough: 0.15, metal: 0.5 }), 0, 1.65, s * 1.26, post); box(1.7, 0.1, 0.16, M.timber(), 0, 1.3, s * 1.28, post); box(1.7, 0.1, 0.16, M.timber(), 0, 2.0, s * 1.28, post); }
       post.position.set(5, 0, -4);
       group.add(post);
       b.colliders.push(w.addCollider(3.75, 0, z0 - 5.25, 6.25, 2.6, z0 - 2.75, { nav: false }));
@@ -408,9 +445,9 @@ export const convoy = {
 
   spawnWreck(g, x, z0) {
     const group = new THREE.Group();
-    const m = mat(0x2a2624, { rough: 0.9 });
-    box(1.9, 0.8, 4.2, m, 0, 0.6, 0, group);
-    box(1.7, 0.6, 2.0, m, 0, 1.3, 0.2, group);
+    const shell = new THREE.Group();
+    carShell(shell, 0x3a332e);
+    group.add(mergeGroup(shell));
     group.position.set(x, 0, z0);
     group.rotation.y = rand(-0.3, 0.3);
     g.scene.add(group);
@@ -425,9 +462,9 @@ export const convoy = {
     if (!this.barrierProto) {
       const j = new THREE.Group();
       for (let k = -1; k <= 1; k++) {
-        box(1.44, 0.4, 0.8, M.concrete(), k * 1.46, 0.2, 0, j);
-        box(1.44, 0.7, 0.44, M.concrete(), k * 1.46, 0.75, 0, j);
-        for (let s = 0; s < 3; s++) box(0.46, 0.42, 0.48, mat(s % 2 ? 0xf2f2ea : 0xc8321f, { edge: 0.4 }), k * 1.46 + (s - 1) * 0.47, 0.82, 0, j);
+        hull(1.44, 0.42, 0.86, { f: 0.2, b: 0.2 }, M.block(), k * 1.46, 0.21, 0, j);
+        hull(1.44, 0.7, 0.46, { f: 0.06, b: 0.06, s: 0.03 }, M.block(), k * 1.46, 0.75, 0, j);
+        for (let s = 0; s < 3; s++) box(0.46, 0.42, 0.48, mat(s % 2 ? 0xf2f2ea : 0xc8321f, { edge: 0.4, surf: 'metal' }), k * 1.46 + (s - 1) * 0.47, 0.82, 0, j);
       }
       for (const x of [-1.9, 1.9]) { cyl(0.03, 0.03, 0.3, M.woodDark(), 6, x, 1.22, 0, j); box(0.26, 0.26, 0.14, this.lampMat, x, 1.46, 0, j); }
       this.barrierProto = mergeGroup(j);
