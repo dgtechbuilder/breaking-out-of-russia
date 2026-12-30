@@ -124,7 +124,8 @@ export const camp = {
     w.addCollider(-1.1, 0, -30.1, -0.9, 6, -29.9);
 
     // ---------- Armory ----------
-    building(w, -27, -45, -13, -32, 3.4, M.concrete(), M.roof(), [{ side: 'e', at: -38, w: 2.8 }], { floor: mat(0x55524c) });
+    building(w, -27, -45, -13, -32, 3.4, M.concrete(), M.roof(), [{ side: 'e', at: -38, w: 2.8 }, { side: 's', at: -24, w: 1.8 }], { floor: mat(0x55524c) });
+    this.looseBoards(g, -24, -32);
     ceilingLight(g, -20, 3.35, -38.5, pointLight(S, -20, 3, -38.5, 0xffe0b0, 6, 16));
     // Weapon racks along the west wall
     w.addBox(-26.3, 0, -38.5, 0.6, 1.9, 8, M.woodDark(), { material: 'wood' });
@@ -136,6 +137,12 @@ export const camp = {
     g.spawnPickup('part', V(-19.6, -44), 'suppressor', { permanent: true });
     crate(w, -14.5, -33.2, 1.1, 0, M.ammoCrate()); crate(w, -16, -33.2, 1.1, 0, M.ammoCrate());
     workbench(g, -21, -33.4, 0);
+
+    // The long way round, along the west fence. The tool shed has a silencer; the far one a better gun, and two men on it.
+    g.spawnPickup('part', V(-28.4, -21.6), 'suppressor', { permanent: true });
+    g.spawnPickup('flarekit', V(-29.4, -23), null, { permanent: true });
+    g.spawnPickup('weapon', V(-28.8, -58.6), new Weapon('rpk', { mag: 75, reserve: 180, att: { optic: true, drum: true } }), { permanent: true });
+    g.spawnPickup('fuel', V(-29.6, -57.4), null, { permanent: true });
 
     // ---------- Motor pool ----------
     parkedTruck(w, makeTruck(0x4e5a3a, false), 12, -40, 0);
@@ -236,6 +243,9 @@ export const camp = {
     g.spawnEnemy('officer', V(8.5, -61.5), { yaw: Math.PI / 2 });
     g.spawnEnemy('rifleman', V(-14, -58), { patrol: [V(-14, -58), V(-24, -50), V(-14, -50)] });
 
+    g.spawnEnemy('gunner', V(-25.4, -57.6), { yaw: 0 });
+    g.spawnEnemy('breacher', V(-28.6, -59.6), { yaw: -Math.PI / 2 });
+
     // ---------- Spawns, nav, objectives ----------
     g.spawnPoints = [V(-1.4, 7.6), V(1.4, 7.6), V(-4.4, 6), V(4.4, 6)];
     w.buildNav(-34, 66, -84, 16, 1);
@@ -313,6 +323,48 @@ export const camp = {
     }
   },
 
+  /** Planks nailed over the armory's back door. Pull them off, or shoot them, and skip the yard. */
+  looseBoards(g, x, z) {
+    const planks = new THREE.Group();
+    for (let i = 0; i < 6; i++) box(2.1, 0.3, 0.07, i % 2 ? M.plank() : M.wood(), rand(-0.05, 0.05), 0.24 + i * 0.4, 0, planks).rotation.z = rand(-0.07, 0.07);
+    planks.position.set(x, 0, z + 0.19);
+    g.scene.add(planks);
+    const glow = box(1.6, 2.2, 0.03, new THREE.MeshBasicMaterial({ color: 0xffd9a0 }), x, 1.2, z + 0.1); // light through the gaps
+    g.scene.add(glow);
+    const c = g.world.addCollider(x - 0.9, 0, z - 0.15, x + 0.9, 2.4, z + 0.15, { hp: 90, group: 'boards', material: 'wood' });
+    c.groupMeshes = [planks, glow];
+    this.boards = c;
+    g.addInteractable({
+      pos: V(x, z + 0.8), radius: 1.9, hold: 1.8, key: 'boards', text: '{key} Hold: pull the loose boards off',
+      enabled: () => !c.dead && !g.truce,
+      action: (p) => { g.destroyCollider(c, p); audio.play('melee', p.pos, 0.6); g.noise(p.pos, 10, p); g.momentum.add(5, p); },
+    });
+  },
+
+  // ------------------------------------------------------------------ checkpoints and progress
+  /** Not between opening the gate and beating the men outside: that wave comes with the gate. */
+  canSave(g) { return this.phase >= 1 && !(this.gateOpen && this.waves.remaining > 0); },
+  snapshot() { return { phase: this.phase, gateOpen: this.gateOpen, wave: this.waves.next }; },
+  resume(g, s) {
+    this.walked = true;
+    this.task = null;
+    g.worldMarkers = g.worldMarkers.filter((m) => m.cls !== 'talk');
+    this.waves.next = s.wave;
+    if (g.broken.has('boards')) for (const m of this.boards.groupMeshes) m.removeFromParent();
+    if (s.gateOpen) {
+      this.gateOpen = true;
+      this.gateMesh.visible = false;
+      g.world.removeCollider(this.gate);
+    }
+    if (g.alarm) this.onAlarm(g);
+    // One step back, so update() sets the objective again.
+    this.phase = Math.max(0, Math.min(s.phase, 3) - 1);
+  },
+  progress(g) {
+    const front = Math.min(...g.players.map((p) => p.pos.z));
+    return { value: (7 - front) / 79, label: `${Math.max(1, Math.ceil(front + 72))} m from the way out` };
+  },
+
   onKill(g, e, src) {
     this.waves.onKill(e);
     if (g.truce && src && src.team === 'squad') this.endTruce(g, 'No going back now');
@@ -356,10 +408,10 @@ export const camp = {
       g.setObjective({ text: 'Raid the armory', sub: 'West building — your brothers will grab weapons from the racks', pos: V(-12.5, -38), markerLabel: 'ARMORY' });
     }
     const inArmory = g.players.some((p) => p.pos.x < -13 && p.pos.x > -27 && p.pos.z < -32 && p.pos.z > -45);
-    if (this.phase === 1 && inArmory) {
+    if (this.phase === 1 && (inArmory || g.checkpoint?.stage.phase >= 2)) {
       this.phase = 2;
       g.setObjective({ text: 'Open the main gate', sub: 'Gate control is in the guard hut (north). Optional: fuel & parts in the motor pool (east)', pos: V(8.5, -60.6), markerLabel: 'GATE CONTROL' });
-      g.momentum.add(10, g.players[0]);
+      if (!g.checkpoint || g.checkpoint.stage.phase < 2) { g.momentum.add(10, g.players[0]); g.pacing.save(); }
     }
     if (this.phase === 1 && this.gateOpen) this.phase = 2;
     if (this.phase === 2 && this.gateOpen) {

@@ -66,6 +66,8 @@ export const duty = {
 
   /** Rifles stay slung under guard: on the march and in camp. */
   weaponsDown(g) { return this.phase !== 'trench'; },
+  // No checkpoints here yet: the shift clock, the column and leg wounds aren't saved, so a retry restarts the day.
+  canSave() { return false; },
 
   label() {
     const m = Math.floor(this.clock) % 1440;

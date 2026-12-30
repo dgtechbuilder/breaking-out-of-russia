@@ -16,6 +16,8 @@ import { setupPath } from './story/path.js';
 import { loadProfile, fillHero } from './story/profile.js';
 import { FLASHBACK_STAGES } from './story/scenes.js';
 
+const { Feel } = window;
+
 settings.load();
 const canvas = document.getElementById('view');
 const hudRoot = document.getElementById('hudroot');
@@ -132,6 +134,7 @@ function renderSettings() {
   const seg = (id, key, opts, cur = settings[key]) => segment($('#' + id), opts, cur, (v) => { settings[key] = v === 'true' ? true : v === 'false' ? false : v; settings.save(); if (key === 'quality' || key === 'playMode') applyMode(); });
   seg('aaSeg', 'aimAssist', [['auto', 'Auto'], ['off', 'Off'], ['light', 'Light'], ['strong', 'Strong']]);
   seg('afSeg', 'autoFire', [['auto', 'Touch only'], ['on', 'On'], ['off', 'Off']]);
+  segment($('#feelSeg'), [[2, 'Full'], [1, 'Gentle'], [0, 'Off']], Feel.level, (v) => Feel.set(+v));
   seg('rumbleSeg', 'rumble', [[true, 'On'], [false, 'Off']]);
   seg('modeSeg', 'playMode', [['pc', 'PC'], ['mobile', 'Mobile']], settings.mode);
   seg('fbSeg', 'flashbacks', [[true, 'On'], [false, 'Off']]);
@@ -294,18 +297,20 @@ function briefing(id) {
 
 $('#briefGo').addEventListener('click', () => { audio.init(); startStage(state.stageId); });
 
-function startStage(id) {
+/** `from` is a checkpoint and the clock when the last try ended (see pacing.js). */
+function startStage(id, from = null) {
   endFlashbackState();
-  launch(stageById(id), [p1Input, ...pads], (r) => endStage(r));
+  launch(stageById(id), [p1Input, ...pads], (r) => endStage(r), from);
 }
 
-function launch(stage, inputs, onEnd) {
+function launch(stage, inputs, onEnd, from = null) {
   if (state.game) { state.game.dispose(); state.game = null; }
   hudRoot.innerHTML = '';
   applyMode();
   state.game = new Game({
     renderer, hudRoot, stage, difficulty: state.difficulty,
     inputs,
+    from,
     onEnd,
     onPause: () => pause(),
   });
@@ -368,13 +373,22 @@ function endStage(r) {
     ['Time', fmtTime(st.time)], ['Kills', st.kills], ['Headshots', st.headshots], ['Best streak', best ? `x${best}` : '—'],
     ['Revives', st.revives], ['Times downed', st.downs], ['Call-ins', st.callins], ['Accuracy', `${Math.round(acc * 100)}%`],
   ].map(([k, v]) => `<div class="stat"><b>${v}</b><span>${k}</span></div>`).join('');
+  // How close it was: the furthest point of this run, with a mark at the furthest ever.
+  $('#resClose').innerHTML = '';
+  if (!r.win && st.progress) {
+    const far = Feel.best(`bfr-${s.id}`, st.best);
+    $('#resClose').innerHTML = Feel.barHTML({ value: st.best, best: far.before, label: far.isNew && far.before !== null ? `${st.progress.label}. Your furthest yet` : st.progress.label, color: 'var(--red)', width: 560 });
+  }
   const btns = [];
   if (r.win && !last) btns.push(`<button class="b primary" id="rNext">Next: ${STAGES[idx + 1].name}</button>`);
-  if (!r.win) btns.push('<button class="b primary" id="rRetry">Retry</button>');
+  const cp = !r.win && g.checkpoint;
+  if (cp) btns.push('<button class="b primary" id="rLast">Retry from the last fight</button>');
+  if (!r.win) btns.push(`<button class="b ${cp ? '' : 'primary'}" id="rRetry">${cp ? 'Start the stage again' : 'Retry'}</button>`);
   else btns.push('<button class="b" id="rRetry">Replay stage</button>');
   btns.push('<button class="b" id="rMenu">Menu</button>');
   $('#resBtns').innerHTML = btns.join('');
   $('#rNext')?.addEventListener('click', () => briefing(STAGES[idx + 1].id));
+  $('#rLast')?.addEventListener('click', () => startStage(s.id, { checkpoint: cp, time: st.time }));
   $('#rRetry').addEventListener('click', () => startStage(s.id));
   $('#rMenu').addEventListener('click', () => { if (state.game) state.game.dispose(); state.game = null; hudRoot.innerHTML = ''; show('title'); });
   // Frontline Duty has no flashback of its own; the story ones follow Camp Lockdown, Convoy and Border.
