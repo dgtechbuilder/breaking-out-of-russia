@@ -63,10 +63,11 @@ works — ES modules just need to be served over HTTP, not opened as `file://`.)
   calls, so the busier levels render with fewer draw calls than before.
 - **Ambushes** — once the alarm is up, soldiers hide around random corners on your route in the camp
   and at the border, then jump out with a shout. They hold fire for a beat, so quick reactions win.
-- **Bank hack alerts** — every 2–3 minutes of play a phone notification pops up: your Russian
-  salary account has been hacked again, and a different random amount is gone. The balance starts
-  at the promised 210,000 ₽ and carries over between runs (`localStorage` key `bfr_bank`); once it
-  hits zero, the "hackers" open loans in your name instead.
+- **Bank balance and hacks** — your Russian salary balance sits at the bottom of the screen,
+  starting at the promised 210,000 ₽. Every few seconds a small pop-up says you've been hacked
+  and lost another 100 ₽, 1,000 ₽ or more, and the balance flashes as it drops. It carries over
+  between runs (`localStorage` key `bfr_bank`); once it hits zero, the "hackers" take out loans in
+  your name and it goes negative.
 
 ## Stages
 

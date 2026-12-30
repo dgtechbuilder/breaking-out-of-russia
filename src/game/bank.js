@@ -1,33 +1,15 @@
-// Bank hack alerts: every 2–3 minutes of play, Emeka's Russian salary account gets
-// "hacked" and a different random amount is stolen. The balance persists across runs.
+// Bank hacks: an always-on balance display, and every few seconds a small pop-up says
+// Emeka's Russian salary account was hacked again (−100 ₽, −1,000 ₽ …). The balance
+// persists across runs.
 import { audio } from '../core/audio.js';
 import { rand, pick } from '../core/util.js';
 
 const KEY = 'bfr_bank';
 const START_BALANCE = 210000; // the "monthly salary" the recruiter promised, paid once
 
-const PAYEES = [
-  'SBP transfer to +7 9** *** 41 17',
-  'Card payment · electronics store, Moscow',
-  'Transfer to "Sergeant\'s cousin"',
-  'Crypto exchange top-up',
-  'Mobile top-up ×14',
-  'Online casino deposit',
-  'Transfer to unknown card ••0912',
-  '"Uniform and boots" deduction',
-  'Taxi Rostov-on-Don ×31',
-  '"Processing fee" · recruitment office',
-  'Cash withdrawal · ATM, Donetsk',
-  'Subscription "Premium Patriot"',
-];
-
-const HEADERS = [
-  'Your account has been hacked',
-  'Suspicious activity detected',
-  'Unauthorised transaction',
-  'Card compromised',
-  'Security alert',
-];
+// Amounts stolen per hack: mostly small, now and then a big one.
+const AMOUNTS = [100, 100, 150, 200, 250, 300, 500, 500, 750, 1000, 1000, 1500, 2000, 2500, 5000, 10000];
+const LINES = ['You\'ve been hacked', 'Hacked again', 'Card skimmed', 'Unknown transfer', 'Account breached'];
 
 const fmt = (n) => `${n < 0 ? '−' : ''}${Math.abs(Math.round(n)).toLocaleString('ru-RU')} ₽`;
 
@@ -49,11 +31,17 @@ export class BankHacks {
     this.state = load();
     this.timer = this.nextDelay();
     this.el = document.createElement('div');
-    this.el.className = 'bank-alerts';
+    this.el.className = 'bank';
+    this.el.innerHTML = `
+      <div class="bank-bal"><span class="bb-icon">₽</span><span class="bb-label">BALANCE</span><b class="bb-val"></b></div>
+      <div class="bank-pops"></div>`;
     root.appendChild(this.el);
+    this.q = { bal: this.el.querySelector('.bank-bal'), val: this.el.querySelector('.bb-val'), pops: this.el.querySelector('.bank-pops') };
+    this.render();
   }
 
-  nextDelay() { return rand(120, 180); }
+  // "Every few seconds".
+  nextDelay() { return rand(4, 9); }
 
   get balance() { return this.state.balance; }
 
@@ -66,52 +54,45 @@ export class BankHacks {
 
   hack() {
     const s = this.state;
-    let amount, title, line;
-    if (s.balance > 0) {
-      // A different, oddly specific amount every time; never more than what's left.
-      amount = Math.min(s.balance, Math.round(rand(3500, 72000)));
-      title = pick(HEADERS);
-      line = pick(PAYEES);
-    } else {
-      // Nothing left to steal, so they take out a loan in your name instead.
-      amount = Math.round(rand(15000, 50000) / 500) * 500;
-      title = 'New loan opened in your name';
-      line = 'Microloan · "QuickMoney 24/7" · 1.5% per day';
-    }
+    const amount = pick(AMOUNTS);
+    // Once it's empty they keep going: the "hackers" run up loans in your name.
+    const text = s.balance > 0 ? pick(LINES) : 'Loan taken in your name';
     s.balance -= amount;
     s.stolen += amount;
     s.hacks++;
     save(s);
-    this.show(title, line, amount, s.balance);
-    this.game.feed(`BANK HACKED: −${fmt(amount)} · balance ${fmt(s.balance)}`, '#ff3b2a');
+    this.pop(text, amount);
+    this.render(true);
   }
 
-  show(title, line, amount, balance) {
+  render(hit = false) {
+    this.q.val.textContent = fmt(this.state.balance);
+    this.q.bal.classList.toggle('neg', this.state.balance < 0);
+    if (hit) {
+      this.q.bal.classList.remove('hit');
+      void this.q.bal.offsetWidth; // restart the flash animation
+      this.q.bal.classList.add('hit');
+    }
+  }
+
+  pop(text, amount) {
     const d = document.createElement('div');
-    d.className = 'bank-alert';
-    d.innerHTML = `
-      <div class="ba-head"><span class="ba-icon">₽</span><span class="ba-app">RUB ACCOUNT ••4417</span><span class="ba-now">now</span></div>
-      <div class="ba-title"></div>
-      <div class="ba-line"></div>
-      <div class="ba-amt"></div>
-      <div class="ba-bal"></div>`;
-    d.querySelector('.ba-title').textContent = title;
-    d.querySelector('.ba-line').textContent = line;
-    d.querySelector('.ba-amt').textContent = `−${fmt(amount)}`;
-    d.querySelector('.ba-bal').textContent = `Available balance: ${fmt(balance)}`;
-    this.el.appendChild(d);
-    while (this.el.children.length > 2) this.el.firstChild.remove();
-    setTimeout(() => d.remove(), 7500);
+    d.className = 'bank-pop';
+    d.innerHTML = '<span class="bp-text"></span><b class="bp-amt"></b>';
+    d.firstChild.textContent = `${text}: you've lost`;
+    d.lastChild.textContent = fmt(amount);
+    this.q.pops.appendChild(d);
+    while (this.q.pops.children.length > 3) this.q.pops.firstChild.remove();
+    setTimeout(() => d.remove(), 3200);
     this.ping();
   }
 
-  // Two-note phone buzz, non-spatial.
+  // Short, quiet phone tick so it doesn't drown out combat.
   ping() {
     if (!audio.ctx) return;
-    const dest = audio.out(null, 0.6, 1000);
+    const dest = audio.out(null, 0.35, 1000);
     if (!dest) return;
-    audio.tone(dest, { dur: 0.12, freq: 1320, vol: 0.22, type: 'sine' });
-    audio.tone(dest, { t: 0.16, dur: 0.2, freq: 990, vol: 0.22, type: 'sine' });
+    audio.tone(dest, { dur: 0.08, freq: 1320, vol: 0.18, type: 'sine' });
   }
 
   destroy() { this.el.remove(); }
