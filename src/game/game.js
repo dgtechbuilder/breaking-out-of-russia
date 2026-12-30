@@ -5,7 +5,8 @@ import { FX } from '../core/fx.js';
 import { Sky } from '../core/sky.js';
 import { audio } from '../core/audio.js';
 import { settings } from '../core/input.js';
-import { mat, makeGun } from '../core/models.js';
+import { groundMaterial, growGrass, wind } from '../core/nature.js';
+import { mat, makeGun, humanoidDetail } from '../core/models.js';
 import { rand, pick, chance, spreadDir, dist2D, clamp } from '../core/util.js';
 import { Player, squadLooks, squadBody } from './player.js';
 import { Ally } from './ally.js';
@@ -66,6 +67,10 @@ export class Game {
     this.world.beginBatch();
     stage.build(this);
     this.world.flushBatch();
+    // Grass goes in last, so it can grow around everything the stage placed.
+    const gr = stage.grass;
+    wind.scroll.value = 0;
+    this.updateGrass = gr ? growGrass(this.world, gr.area, { density: gr.density, tone: gr.tone, avoid: this.mapFeatures.map((f) => [f.x - f.w / 2 - 0.2, f.z - f.d / 2 - 0.2, f.x + f.w / 2 + 0.2, f.z + f.d / 2 + 0.2]) }) : null;
     this.indoor = this.world.indoor;
     this.spawnSquad(inputs);
     this.setupGuide();
@@ -94,8 +99,9 @@ export class Game {
     this.sun = sun;
     this.sunOffset = sun.position.clone();
     // Ground
-    const gm = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400), mat(env.ground, { rough: 1 }));
+    const gm = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400, 48, 48), groundMaterial(env));
     gm.rotation.x = -Math.PI / 2;
+    gm.position.y = -0.012;
     gm.receiveShadow = true;
     this.scene.add(gm);
     this.groundMesh = gm;
@@ -183,6 +189,13 @@ export class Game {
     this.guide.renderOrder = 1;
     this.scene.add(this.guide);
     this.guideT = 0;
+  }
+
+  /** Distant characters use a lighter mesh. */
+  updateLOD(views) {
+    const near = (m) => { let d = Infinity; for (const v of views) d = Math.min(d, Math.hypot(v.x - m.position.x, v.z - m.position.z)); return d; };
+    for (const a of this.allies) humanoidDetail(a.model, near(a.model));
+    for (const e of this.enemies) if (e.model.parent) humanoidDetail(e.model, near(e.model));
   }
 
   updateGuide(dt) {
@@ -876,6 +889,10 @@ export class Game {
     this.updateGuide(dt);
     this.updateSnow(dt);
     for (const f of this.world.anims) f(dt, this.time);
+    wind.time.value = this.time;
+    const views = this.players.map((p) => p.pos);
+    this.updateGrass?.(views, this.grassRange);
+    this.updateLOD(views);
     // Shadow camera follows player 1.
     const lead = this.players[0];
     const boost = this.sky.update(dt, lead.pos, (v) => audio.play('distant', null, v));
@@ -1051,6 +1068,7 @@ export class Game {
     this.bank.destroy();
     this.scene.traverse((o) => {
       if (o.geometry && !o.geometry.parameters) o.geometry.dispose?.();
+      o.skeleton?.dispose();
     });
     this.renderer.renderLists.dispose();
   }

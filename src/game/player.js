@@ -14,10 +14,10 @@ import { heroLook } from '../story/profile.js';
 // The squad. Slot 0 is the player's own character, built from the profile they made in the
 // opening (name, skin, hair, shirt); the other three each have their own look and style.
 export const PLAYER_LOOKS = [
-  { name: 'Emeka', from: 'Nigeria', skin: 0x4a2c1a, top: 0xc0302a, pants: 0x34363c, hat: 'fade', band: 0xff5a36, shoes: 0xf2f0ea, face: 'smile' },
-  { name: 'Kofi', from: 'Ghana', skin: 0x3b2417, top: 0x5b2d8c, pants: 0x2f3d33, hat: 'beanie', hatColor: 0x1e5aa8, pom: 0xffd23a, glasses: 'round', backpack: 0x8a5a2a, band: 0x35d07f, face: 'smile' },
-  { name: 'Tendai', from: 'Zimbabwe', skin: 0x5a3620, top: 0x2a6e8c, pants: 0x4a4030, hat: 'capBack', hatColor: 0xd6a21e, beard: 'goatee', chain: true, band: 0xffd23a, shoes: 0xc4231a, face: 'smile' },
-  { name: 'Moussa', from: 'Senegal', skin: 0x2e1c12, top: 0x6b6f3a, pants: 0x30302c, hat: 'afro', beard: 'beard', earring: true, band: 0x3ac8ff, shoes: 0x2a6fdb, face: 'smile' },
+  { name: 'Emeka', from: 'Nigeria', skin: 0x7a4e35, top: 0xa8382e, pants: 0x3b3f48, hat: 'fade', band: 0xff5a36, shoes: 0xd9d6cc, face: 'calm', faceShape: 'slim', beard: 'stubble' },
+  { name: 'Kofi', from: 'Ghana', skin: 0x5c3b28, top: 0x5a4286, pants: 0x46544a, hat: 'beanie', hatColor: 0x2c5f9e, glasses: 'round', backpack: 0x85603a, band: 0x35d07f, face: 'smile', faceShape: 'round', height: 0.97 },
+  { name: 'Tendai', from: 'Zimbabwe', skin: 0x94643f, top: 0x2f6f8a, pants: 0x5c5140, hat: 'capBack', hatColor: 0xb98d2a, beard: 'goatee', chain: true, band: 0xffd23a, shoes: 0x9a3a30, face: 'calm', faceShape: 'angular', eyeColor: 0x5a3a1e },
+  { name: 'Moussa', from: 'Senegal', skin: 0x4a3024, top: 0x6f7446, pants: 0x4b463c, hat: 'short', hairColor: 0x2a2624, beard: 'beard', earring: true, band: 0x3ac8ff, shoes: 0x3d5f8c, face: 'calm', faceShape: 'long', height: 1.03 },
 ];
 /** The four squad looks, with slot 0 replaced by the player's own character. */
 export function squadLooks() {

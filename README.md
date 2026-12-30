@@ -24,6 +24,9 @@ works — ES modules just need to be served over HTTP, not opened as `file://`.)
 ## Features
 
 - **Snappy gunplay** — hitscan rifles with recoil, bloom and headshots; enemies drop in 3–4 rifle hits.
+- **Lifelike people and places** — every character is one smooth jointed mesh with their own face
+  (`src/core/humanoid.js`; face shapes are in `FACES`); wind-blown trees, scrub and grass grow on
+  textured ground (`src/core/nature.js`). Slow devices automatically ease off sharpness and grass.
 - **Easy aiming on the move** — small accuracy penalty for moving, plus aim assist (slow-down over
   targets, tracking while you strafe, bullet magnetism, aim-snap on controller/touch). Auto by
   device: light on mouse, strong on controller and touch; adjustable in Settings.

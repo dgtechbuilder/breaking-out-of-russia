@@ -29,12 +29,16 @@ export const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '
 
 const hex = (css) => parseInt(css.slice(1), 16);
 
+const HERO_FACES = ['slim', 'soft', 'angular', 'square', 'round', 'long'];
+
 /** 3D look (makeHumanoid options) for the player's own character. */
 export function heroLook(p = loadProfile()) {
   return {
     name: heroName(p), from: homeOf(p).country,
     skin: hex(SKINS[p.skin] || SKINS[1]), top: hex(SHIRTS[p.shirt] || SHIRTS[0]), pants: 0x34363c,
-    hat: HAIR_STYLE[HAIRS[p.hair]] || 'fade', band: 0xff5a36, shoes: 0xf2f0ea, face: 'smile',
+    hat: HAIR_STYLE[HAIRS[p.hair]] || 'fade', band: 0xff5a36, shoes: 0xd9d6cc, face: 'calm',
+    // Different choices give a different face, not just a recoloured one.
+    faceShape: HERO_FACES[((p.skin || 0) * 2 + (p.hair || 0) + 3) % HERO_FACES.length],
   };
 }
 

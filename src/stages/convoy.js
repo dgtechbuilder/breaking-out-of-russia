@@ -1,11 +1,13 @@
 // Stage 2 — Convoy Hijack: hold the stolen Ural while technicals chase you down the highway.
 // The world scrolls past the truck (the truck stays near the origin), which keeps physics simple.
 import * as THREE from 'three';
-import { M, sandbags } from './common.js';
+import { M, sandbags, jerseySegment } from './common.js';
+import { makePlant, grassPatch, wind } from '../core/nature.js';
 import { mat, box, cyl, makeTruck, makeTree, mergeGroup } from '../core/models.js';
 import { Weapon } from '../game/weapons.js';
 import { Technical } from '../game/entities.js';
 import { audio } from '../core/audio.js';
+import { settings } from '../core/input.js';
 import { rand, pick, clamp, damp, chance } from '../core/util.js';
 
 const V = (x, z, y = 0) => new THREE.Vector3(x, y, z);
@@ -27,7 +29,7 @@ export const convoy = {
   env: {
     sky: 0x9a8a88, fog: 0x9a8a88, fogNear: 50, fogFar: 300,
     skyLight: 0xffd2b0, groundLight: 0x4a4a55, hemi: 1.0,
-    sunColor: 0xffb070, sun: 1.7, sunDir: [-0.45, 0.32, -0.85], ground: 0xd7dbe0, snow: true,
+    sunColor: 0xffb070, sun: 1.7, sunDir: [-0.45, 0.32, -0.85], ground: 0xd7dbe0, snow: true, earth: 0x5f5c48, earthAmount: 0.6,
     skyTop: 0x4d5c84, sunGlow: 0xffa868, clouds: 24, cloudColor: 0xf2c4ac, cloudOpacity: 0.85, cloudWind: [0.6, 2], flashBoost: 0.15,
   },
   mapColor: 'rgba(200,205,210,0.6)',
@@ -89,13 +91,21 @@ export const convoy = {
     }
     for (let k = 0; k < 6; k++) {
       const strip = new THREE.Group();
-      for (let i = 0; i < 15; i++) {
+      for (let i = 0; i < 34; i++) {
         const side = i % 2 ? 1 : -1;
         const t = makeTree(rand(1.1, 2.2), true);
         t.rotation.y = rand(0, 6);
-        t.position.set(side * rand(12, 70), 0, -i * 7);
+        t.position.set(side * rand(i < 10 ? 12 : 20, 75), 0, -i * 3.08);
         strip.add(t);
       }
+      for (let i = 0; i < 16; i++) {
+        const p = makePlant(pick(['bush', 'bush', 'rock', 'stump']), rand(0.5, 1.1), true);
+        p.position.set((i % 2 ? 1 : -1) * rand(10.5, 24), 0, -rand(0, 105)); p.rotation.y = rand(0, 6);
+        strip.add(p);
+      }
+      // Roadside grass travels with its strip.
+      const tufts = Array.from({ length: settings.lowQuality ? 350 : 1300 }, (_, i) => [(i % 2 ? 1 : -1) * (10 + rand(0, 1) ** 1.7 * 20), -rand(0, 105), rand(0.8, 1.5)]);
+      this.addScenery(grassPatch(tufts), 0, -k * 105 + 60, 630, false, 70 + 105);
       this.addScenery(mergeGroup(strip), 0, -k * 105 + 60, 630, true, 70 + 105);
     }
     this.chimneys = [];
@@ -125,9 +135,8 @@ export const convoy = {
     for (let i = 0; i < 10; i++) {
       const j = new THREE.Group();
       for (let k = 0; k < 3; k++) {
-        box(1.46, 0.4, 0.78, M.concrete(), k * 1.5, 0.2, 0, j);
-        box(1.46, 0.8, 0.42, M.concrete(), k * 1.5, 0.8, 0, j);
-        box(1.46, 0.06, 0.44, mat(k % 2 ? 0xd8d4c8 : 0xb03a2a, { edge: 0.55 }), k * 1.5, 0.95, 0, j);
+        jerseySegment(1.46, M.concrete(), k * 1.5, j);
+        box(1.46, 0.06, 0.31, mat(k % 2 ? 0xd8d4c8 : 0xb03a2a, { edge: 0.55 }), k * 1.5, 0.95, 0, j);
       }
       j.rotation.y = Math.PI / 2 + rand(-0.2, 0.2);
       this.addScenery(mergeGroup(j), verge(i + 1) * rand(9.2, 10.5), -i * 61 - 10, 610, true);
@@ -429,6 +438,7 @@ export const convoy = {
     // ------------ Scroll the world ------------
     const dz = t.speed * dt;
     this.dist += dz;
+    wind.scroll.value = this.dist % 56000; // the ground texture slides past with the scenery
     for (const s of this.scenery) {
       s.obj.position.z += dz;
       if (s.obj.position.z > s.wrapAt) s.obj.position.z -= s.span;

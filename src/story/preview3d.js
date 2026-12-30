@@ -2,7 +2,7 @@
 // Uses the same makeHumanoid model the game uses, so what you build is who you play.
 // One shared renderer for every preview; mount() takes over a host element.
 import * as THREE from 'three';
-import { makeHumanoid, animateHumanoid } from '../core/models.js';
+import { makeHumanoid, animateHumanoid, disposeHumanoid } from '../core/models.js';
 
 let renderer = null, scene = null, camera = null, raf = 0, host = null;
 let figures = [];
@@ -44,7 +44,7 @@ function ensure() {
 }
 
 function clearFigures() {
-  for (const f of figures) scene.remove(f.model);
+  for (const f of figures) { scene.remove(f.model); disposeHumanoid(f.model); }
   figures = [];
 }
 

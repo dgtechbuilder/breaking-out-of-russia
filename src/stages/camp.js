@@ -1,9 +1,10 @@
 // Stage 1 — Camp Lockdown: close-quarters breakout through barracks, armory and gate.
 import * as THREE from 'three';
-import { M, wall, building, crate, crateStack, sandbags, barrel, bunk, workbench, lamp, pointLight, tree, parkedTruck, jersey, hesco, container, shed, lowWall, fireBarrel, waveFlag } from './common.js';
+import { M, wall, building, crate, crateStack, sandbags, barrel, bunk, workbench, lamp, pointLight, tree, parkedTruck, jersey, hesco, container, shed, lowWall, fireBarrel, waveFlag, undergrowth, copse, forest } from './common.js';
 import { mat, box, makeTruck, makeFlag } from '../core/models.js';
 import { Weapon } from '../game/weapons.js';
 import { audio } from '../core/audio.js';
+import { settings } from '../core/input.js';
 import { rand } from '../core/util.js';
 
 const V = (x, z, y = 0) => new THREE.Vector3(x, y, z);
@@ -24,11 +25,12 @@ export const camp = {
   env: {
     sky: 0x0d1424, fog: 0x0d1424, fogNear: 18, fogFar: 140,
     skyLight: 0x6c80b0, groundLight: 0x262628, hemi: 0.75,
-    sunColor: 0xa8bcff, sun: 0.75, sunDir: [0.35, 1, 0.45], ground: 0x7d838a, snow: true,
+    sunColor: 0xa8bcff, sun: 0.75, sunDir: [0.35, 1, 0.45], ground: 0x7d838a, snow: true, earth: 0x4d4a38, earthAmount: 0.75,
     skyTop: 0x03060f, stars: true, moon: [-0.45, 0.5, -0.75],
     clouds: 18, cloudColor: 0x343e58, cloudOpacity: 0.8, cloudWind: [2.2, -0.8], flashBoost: 0.4,
   },
   mapColor: 'rgba(60,66,74,0.88)',
+  grass: { area: [-31, -80, 31, 13], density: 3.2, tone: 0.85 },
   spawnYaw: 0,
   snowWind: 0.4,
 
@@ -177,12 +179,10 @@ export const camp = {
     searchlight(g, 24, 7.3, -26, -Math.PI / 2, 1.0);
     searchlight(g, 8.5, 3.6, -60.8, -0.3, 0.7);
 
-    // Trees outside the walls for silhouette
-    for (let i = 0; i < 24; i++) {
-      const side = i % 2 ? 1 : -1;
-      const x = side * rand(36, 60), z = rand(-90, 20);
-      tree(w, x, z, rand(1.2, 2.0));
-    }
+    // A forest beyond the walls, a few trees and scrub along the inside of the fence.
+    forest(w, settings.lowQuality ? 45 : 90, () => (Math.random() < 0.75 ? [(Math.random() < 0.5 ? -1 : 1) * rand(36, 70), rand(-100, 24)] : [rand(-60, 60), rand(18, 34)]).map((v, i, p) => (i === 0 && v > 32 && p[1] > -56 && p[1] < -38 ? -v : v)), 1.2, 2.3);
+    for (const [x, z] of [[-29.6, 10.5], [29.5, 11], [-29.4, -13.5], [29.6, -9.5], [29.4, -33], [-29.8, -49.5], [22.5, 10.5], [-19, 11]]) copse(w, 1, () => [x, z], 0.95, 1.35);
+    undergrowth(w, 60, () => (Math.random() < 0.6 ? [(Math.random() < 0.5 ? -1 : 1) * rand(26, 31), rand(-62, 12)] : [rand(-30, 30), rand(-62, 12)]));
 
     // ---------- Enemies ----------
     g.spawnEnemy('rifleman', V(-3, 0.5), { patrol: [V(-3, 0.5), V(-3, -2.5), V(3, -2.5), V(3, 0.5)], yaw: 0 });

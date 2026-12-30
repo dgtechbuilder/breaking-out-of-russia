@@ -19,9 +19,10 @@ settings.load();
 const canvas = document.getElementById('view');
 const hudRoot = document.getElementById('hudroot');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+let easing = 0; // 0 full detail; 1 and 2 trade sharpness and grass for speed on devices that need it
 function applyQuality() {
   const low = settings.lowQuality;
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, low ? 1.25 : 1.75));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, low ? 1.25 : 1.75) * [1, 0.85, 0.72][easing]);
   renderer.setSize(window.innerWidth, window.innerHeight, false);
   renderer.shadowMap.enabled = !low;
 }
@@ -388,17 +389,28 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'Escape' && state.screen === 'pause') { e.preventDefault(); resume(); }
 });
 
+// If the game runs below about 34 fps for a few seconds, ease the load one step at a time.
+let slowT = 0, frameAvg = 1 / 60;
+function easeLoad(dt, g) {
+  if (state.screen !== 'play' || g.time < 4 || dt > 0.25) return;
+  frameAvg += (dt - frameAvg) * 0.05;
+  slowT = frameAvg > 1 / 34 ? slowT + dt : 0;
+  if (slowT > 3 && easing < 2) { easing++; slowT = 0; frameAvg = 1 / 60; applyQuality(); g.layoutViewports(); }
+  g.grassRange = [46, 30, 20][easing];
+}
+
 // ------------------------------------------------------------------ loop
 let last = performance.now();
 function loop(now) {
   requestAnimationFrame(loop);
-  const dt = Math.min(0.05, (now - last) / 1000);
+  const real = (now - last) / 1000, dt = Math.min(0.05, real);
   last = now;
   pollPads();
   const g = state.game;
   if (g) {
     if (state.screen === 'play' || state.screen === 'pause' || state.screen === 'result' || state.screen === 'settings' || state.screen === 'controls') {
       if (state.screen !== 'play' && !g.paused && !g.over) g.paused = true;
+      easeLoad(real, g);
       g.frame(dt);
     }
   } else {
