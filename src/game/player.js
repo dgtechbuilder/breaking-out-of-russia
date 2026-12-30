@@ -9,16 +9,29 @@ import { clamp, damp, lerp, dirFromYawPitch, rand, setLayer, dist2D } from '../c
 import { audio } from '../core/audio.js';
 import { assistStrength, autoFireOn, findAssistTarget, steerToward } from './aimassist.js';
 import { inputKind, glyph } from '../core/glyphs.js';
+import { heroLook } from '../story/profile.js';
 
+// The squad. Slot 0 is the player's own character, built from the profile they made in the
+// opening (name, skin, hair, shirt); the other three each have their own look and style.
 export const PLAYER_LOOKS = [
-  { name: 'Emeka', from: 'Nigeria', skin: 0x4a2c1a, top: 0xc0302a, pants: 0x3a3a3c, hat: 'braids', band: 0xff5a36 },
-  { name: 'Kofi', from: 'Ghana', skin: 0x3b2417, top: 0x5b2d8c, pants: 0x2f3d33, hat: 'beanie', hatColor: 0x1e5aa8, band: 0x35d07f },
-  { name: 'Tendai', from: 'Zimbabwe', skin: 0x5a3620, top: 0x2a6e8c, pants: 0x4a4030, hat: 'cap', hatColor: 0xd6a21e, band: 0xffd23a },
-  { name: 'Moussa', from: 'Senegal', skin: 0x2e1c12, top: 0x6b6f3a, pants: 0x30302c, hat: null, band: 0x3ac8ff },
+  { name: 'Emeka', from: 'Nigeria', skin: 0x7a4e35, top: 0xa8382e, pants: 0x3b3f48, hat: 'fade', band: 0xff5a36, shoes: 0xd9d6cc, face: 'calm', faceShape: 'slim', beard: 'stubble' },
+  { name: 'Kofi', from: 'Ghana', skin: 0x5c3b28, top: 0x5a4286, pants: 0x46544a, hat: 'beanie', hatColor: 0x2c5f9e, glasses: 'round', backpack: 0x85603a, band: 0x35d07f, face: 'smile', faceShape: 'round', height: 0.97 },
+  { name: 'Tendai', from: 'Zimbabwe', skin: 0x94643f, top: 0x2f6f8a, pants: 0x5c5140, hat: 'capBack', hatColor: 0xb98d2a, beard: 'goatee', chain: true, band: 0xffd23a, shoes: 0x9a3a30, face: 'calm', faceShape: 'angular', eyeColor: 0x5a3a1e },
+  { name: 'Moussa', from: 'Senegal', skin: 0x4a3024, top: 0x6f7446, pants: 0x4b463c, hat: 'short', hairColor: 0x2a2624, beard: 'beard', earring: true, band: 0x3ac8ff, shoes: 0x3d5f8c, face: 'calm', faceShape: 'long', height: 1.03 },
 ];
+/** The four squad looks, with slot 0 replaced by the player's own character. */
+export function squadLooks() {
+  return [{ ...PLAYER_LOOKS[0], ...heroLook() }, ...PLAYER_LOOKS.slice(1)];
+}
+/** makeHumanoid options for a squad look (drops the name/home labels). */
+export function squadBody(look) {
+  const { name, from, ...rest } = look;
+  return { ...rest, band2: look.band };
+}
 
 const _v = new THREE.Vector3(), _d = new THREE.Vector3();
 export const ROLL_TIME = 0.55;
+const RUN = 5.6, SPRINT = 8.3, SPRINT_FIRING = 11; // m/s
 
 export class Player extends Actor {
   constructor(game, index, input, look) {
@@ -48,7 +61,7 @@ export class Player extends Actor {
     this.vmScene.add(this.vmHolder);
     this.vm = null;
 
-    this.body = makeHumanoid({ skin: look.skin, top: look.top, pants: look.pants, hat: look.hat, hatColor: look.hatColor, band: look.band, band2: look.band, face: 'smile' });
+    this.body = makeHumanoid(squadBody(look));
     setLayer(this.body, 10 + index);
     game.scene.add(this.body);
 
@@ -206,11 +219,13 @@ export class Player extends Actor {
       this.rumble(0.25, 0.4, 120);
     }
     this.noSprintT = Math.max(0, this.noSprintT - dt);
-    // Run and gun: firing no longer breaks a sprint; aiming down sights does (you slow to aim).
-    this.sprinting = it.sprint && mz > 0.3 && !this.downed && !it.ads && !this.crouch;
+    // Run and gun: shooting while you sprint makes you faster, also sideways and while aiming.
+    // Aiming without shooting still slows you down. The window spans single taps on a pistol.
     this.shotAgo = (this.shotAgo ?? 9) + dt;
-    const firing = this.shotAgo < 0.3;
-    let speed = this.sprinting ? (firing ? 7.6 : 8.3) : 5.6;
+    const firing = this.shotAgo < 0.45;
+    const canSprintThisWay = firing ? ml > 0.3 && mz > -0.3 : mz > 0.3 && !it.ads;
+    this.sprinting = it.sprint && canSprintThisWay && !this.downed && !this.crouch;
+    let speed = this.sprinting ? (firing ? SPRINT_FIRING : SPRINT) : RUN;
     if (this.crouch) speed = 2.9;
     speed *= lerp(1, 0.85, this.ads) * (w.def.moveMult || 1);
     if (this.downed) speed = 0.9;
@@ -415,13 +430,16 @@ export class Player extends Actor {
     if (it.pause) this.game.requestPause();
     const t = this.game.truck;
     if (t) {
-      this.camera.position.set(t.pos.x - 0.6, 2.75, -1.1);
-      this.camera.rotation.set(this.pitch, this.yaw, 0);
+      // Seated in the open cab, looking over the hood. The camera rides the truck's bumps.
+      const sh = this.shake * this.shake * 0.06;
+      this.camera.position.set(t.pos.x - 0.6, 2.72 + (t.bounce || 0), -0.75);
+      this.camera.rotation.set(this.pitch + (Math.random() - 0.5) * sh, this.yaw + (Math.random() - 0.5) * sh, (t.roll || 0) * 0.6);
     }
     this.camera.fov = settings.fov;
     this.camera.updateProjectionMatrix();
     const k = inputKind(this);
-    this.prompt = { text: k === 'pad' ? 'Driving — left stick: steer &amp; speed · <kbd>' + glyph(this, 'interact') + '</kbd> back to the truck bed'
+    this.driveT = (this.driveT || 0) + dt;
+    this.prompt = this.driveT > 8 && k !== 'touch' ? null : { text: k === 'pad' ? 'Driving — left stick: steer &amp; speed · <kbd>' + glyph(this, 'interact') + '</kbd> back to the truck bed'
       : k === 'touch' ? 'Driving — joystick: steer &amp; speed · <kbd>USE</kbd> back to the truck bed'
       : 'Driving — <kbd>W</kbd>/<kbd>S</kbd> speed · <kbd>A</kbd>/<kbd>D</kbd> steer · <kbd>E</kbd> back to the truck bed' };
     this.vmHolder.visible = false;
@@ -457,7 +475,8 @@ export class Player extends Actor {
     this.swayY = damp(this.swayY, clamp(it.lookY * 1.5, -0.06, 0.06), 10, dt);
     this.sprintAmt = damp(this.sprintAmt, this.sprinting && this.reloadT <= 0 && this.shotAgo > 0.4 && !this.intent.fire ? 1 : 0, 14, dt);
     const type = this.vmType;
-    const sh2 = sightHeight(type, (this.gadget ? {} : w.att));
+    // Optics must line up exactly with the view centre, so account for the viewmodel's scale.
+    const sh2 = sightHeight(type, (this.gadget ? {} : w.att)) * (!this.gadget && w.att.optic ? vm.scale.y : 1);
     const ads = this.gadget ? 0 : this.ads;
     const hip = type === 'makarov' || type === 'flaregun' ? [0.17, -0.17, -0.38] : type === 'rpg' ? [0.2, -0.13, -0.3] : type === 'shovel' ? [0.25, -0.25, -0.35] : type === 'molotov' ? [0.2, -0.2, -0.35] : [0.2, -0.215, -0.42];
     const adsP = [0, -sh2, type === 'makarov' ? -0.32 : type === 'rpg' ? -0.2 : -0.24];

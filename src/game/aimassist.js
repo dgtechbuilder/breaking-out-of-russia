@@ -31,7 +31,7 @@ export function findAssistTarget(game, p, cone) {
   cam.getWorldPosition(_o);
   cam.getWorldDirection(_f);
   let best = null, bestScore = Infinity;
-  const consider = (t, pt, halfWidth, isDrone) => {
+  const consider = (t, pt, halfWidth, isDrone, collider = null) => {
     _d.subVectors(pt, _o);
     const dist = _d.length();
     if (dist < 0.5 || dist > 95) return;
@@ -42,7 +42,8 @@ export function findAssistTarget(game, p, cone) {
     if (ang > reach) return;
     const score = ang / reach + dist / 400;
     if (score >= bestScore) return;
-    if (!game.world.clear(_o, pt)) return;
+    if (collider) { if (game.world.raycast(_o, _d, dist)?.collider !== collider) return; }
+    else if (!game.world.clear(_o, pt)) return;
     bestScore = score;
     best = { target: t, point: pt.clone(), angle: ang, radius, dist, isDrone };
   };
@@ -52,6 +53,16 @@ export function findAssistTarget(game, p, cone) {
     // Aim at the visible part: chest, or head when the body is behind cover.
     if (!game.world.clear(_o, _pt) && !e.downed) _pt.y = e.pos.y + e.standH - 0.15;
     consider(e, _pt, 0.35, false);
+  }
+  // Engines and tires of pursuit vehicles count as targets of their own.
+  for (const v of game.vehicles) {
+    if (v.dead || !v.parts) continue;
+    for (const part of v.parts) {
+      if (part.dead) continue;
+      const c = part.collider;
+      _pt.set((c.min.x + c.max.x) / 2, (c.min.y + c.max.y) / 2, (c.min.z + c.max.z) / 2);
+      consider(part, _pt, part.kind === 'engine' ? 0.4 : 0.3, false, c);
+    }
   }
   for (const d of game.drones) if (!d.dead) consider(d, _pt.copy(d.pos), 0.5, true);
   return best;

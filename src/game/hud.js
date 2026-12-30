@@ -118,6 +118,14 @@ export class HUD {
     setTimeout(() => d.remove(), 5000);
   }
 
+  /** Red jolt around the screen edge when an ambusher jumps out. */
+  scare() {
+    const el = document.createElement('div');
+    el.className = 'scare';
+    this.el.appendChild(el);
+    setTimeout(() => el.remove(), 700);
+  }
+
   damageFrom(dir) {
     const p = this.p;
     const ang = Math.atan2(-dir.x, -dir.z) - p.yaw; // direction the shot travelled
@@ -242,7 +250,7 @@ export class HUD {
       if (s === p || s.dead) continue;
       list.push({ pos: s.pos, cls: s.downed ? 'down' : 'mate', label: s.downed ? `${s.name} ✚` : s.name, y: s.downed ? 1.0 : 2.25, color: s.color, dist: s.downed });
     }
-    for (const m of g.worldMarkers) list.push(m);
+    for (const m of g.worldMarkers) if (m.pos !== g.objective?.pos) list.push(m);
     while (this.markerEls.length < list.length) {
       const d = document.createElement('div');
       d.className = 'wm';
@@ -257,12 +265,12 @@ export class HUD {
       if (!m) { el.style.display = 'none'; continue; }
       v.set(m.pos.x, (m.pos.y || 0) + m.y, m.pos.z);
       const d = p.pos.distanceTo(v);
-      if ((m.cls === 'bench' && d > 22) || (m.cls === 'warn' && d > 90)) { el.style.display = 'none'; continue; }
+      if ((m.cls === 'bench' && d > 22) || (m.cls === 'talk' && d > 34) || (m.cls === 'warn' && d > 90) || (m.cls === 'nade' && d > 14)) { el.style.display = 'none'; continue; }
       v.project(cam);
       let x = (v.x * 0.5 + 0.5) * vp.w, y = (-v.y * 0.5 + 0.5) * vp.h;
       const behind = v.z > 1;
       const offscreen = behind || x < 0 || x > vp.w || y < 0 || y > vp.h;
-      if (offscreen && (m.cls === 'mate')) { el.style.display = 'none'; continue; }
+      if (offscreen && (m.cls === 'mate' || m.cls === 'talk')) { el.style.display = 'none'; continue; }
       if (offscreen) {
         // Clamp to screen edge.
         let dx = x - vp.w / 2, dy = y - vp.h / 2;
