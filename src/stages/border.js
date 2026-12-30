@@ -51,6 +51,7 @@ export const border = {
     const S = g.scene;
     this.front = 0;
     this.phase = 0;
+    this.done = this.warned = false; // or a replay could never surrender
     this.waves = [];
     // Road
     w.addBox(0, -0.02, -210, 14, 0.04, 470, M.asphalt(), { collide: false });
