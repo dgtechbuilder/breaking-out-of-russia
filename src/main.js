@@ -18,6 +18,7 @@ import { setupFactory } from './story/factory.js';
 import { setupPath } from './story/path.js';
 import { loadProfile, fillHero } from './story/profile.js';
 import { FLASHBACK_STAGES } from './story/scenes.js';
+import { warmArt } from './core/propaganda.js';
 
 const { Feel } = window;
 
@@ -38,7 +39,7 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.autoClear = false;
-if (settings.lowQuality) setTimeout(warmSurfaces, 400, renderer, () => paintFlat(renderer, ENEMY_LOOKS));
+if (settings.lowQuality) setTimeout(warmSurfaces, 400, renderer, () => { paintFlat(renderer, ENEMY_LOOKS); setTimeout(warmArt, 60, renderer); });
 
 const kbm = new KeyboardMouse(canvas);
 const pads = []; // joined GamepadInput instances (P2..P4)

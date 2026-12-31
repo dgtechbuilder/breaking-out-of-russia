@@ -91,6 +91,9 @@ works — ES modules just need to be served over HTTP, not opened as `file://`.)
   (`src/core/flat.js`), and each kind of tree has one shared model.
 - **Two enemy looks** — every enemy wears one of two shared looks (`ENEMY_LOOKS` in
   `src/game/enemy.js`); weapons and tactics still vary by type.
+- **Propaganda on the walls** — ten original Soviet-style posters and murals hang inside the buildings.
+  They are painted in code on one shared sheet (`src/core/propaganda.js`); `hang()` in
+  `src/stages/common.js` puts one on a wall. Huts and ruined houses get theirs automatically.
 - **Barricades outside the barracks** — timber, tyres, barbed wire, tank traps and concrete blocks
   give you cover from the first step. Bullets pass through wire.
 - **Cover everywhere** — shipping containers, jersey barriers, sand-basket walls, sheds and ruined
