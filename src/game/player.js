@@ -98,6 +98,8 @@ export class Player extends Actor {
   }
 
   /** Movement multiplier from leg wounds. They never heal within a stage. */
+  /** Top speed without sprinting, m/s: what a column has to match. */
+  get runSpeed() { return RUN * (this.weapon?.def.moveMult || 1) * this.limp; }
   get limp() { return LIMP[Math.min(this.legWounds, LIMP.length - 1)]; }
 
   get weapon() { return this.weapons[this.cur]; }

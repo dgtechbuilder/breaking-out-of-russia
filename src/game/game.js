@@ -792,7 +792,7 @@ export class Game {
     this.fx.electric(pos, 0.6);
   }
 
-  explode(pos, { radius = 6, dmg = 200, owner = null, fort = 0, fx = 1, quiet = false } = {}) {
+  explode(pos, { radius = 6, dmg = 200, owner = null, fort = 0, fx = 1, quiet = false, drone = false } = {}) {
     this.fx.explosion(pos, fx);
     audio.play('explosion', pos, 1);
     const enemyOwned = !owner || owner.team !== 'squad';
@@ -803,7 +803,7 @@ export class Game {
     const from = pos.clone(); from.y += 0.4;
     const hitList = [...this.enemies, ...this.squad];
     for (const a of hitList) {
-      if (a.dead || a.hidden) continue;
+      if (a.dead || a.hidden || (drone && this.world.sheltered(a.pos))) continue; // a roof keeps drones off
       const c = a.chest(_v);
       const d = c.distanceTo(pos);
       if (d > radius) continue;

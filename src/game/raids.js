@@ -78,7 +78,7 @@ export class FpvDrone {
   /** Anyone it can see from above: squad and guards get an even chance. */
   pickTarget() {
     const g = this.game;
-    const near = (a) => !a.dead && !a.downed && !a.hidden && !a.surrendered && dist2D(a.pos, this.pos) < 70 && g.world.clear(this.pos, a.chest(_v));
+    const near = (a) => !a.dead && !a.downed && !a.hidden && !a.surrendered && !g.world.sheltered(a.pos) && dist2D(a.pos, this.pos) < 70 && g.world.clear(this.pos, a.chest(_v));
     const squad = g.squad.filter(near), guards = g.enemies.filter(near);
     const list = squad.length && (!guards.length || chance(0.5)) ? squad : guards;
     // Spread out: skip anyone another drone is already diving on, if there is a choice.
@@ -101,7 +101,7 @@ export class FpvDrone {
     this.life += dt;
     this.wob += dt;
     const t = this.target;
-    if (t && (t.dead || t.downed || t.hidden) && !this.aim) { this.target = null; this.diving = false; }
+    if (t && (t.dead || t.downed || t.hidden || g.world.sheltered(t.pos)) && !this.aim) { this.target = null; this.diving = false; }
     if (!this.target && !this.aim) {
       this.pickT = (this.pickT ?? 0) - dt;
       if (this.pickT <= 0) { this.pickT = 0.5; this.target = this.pickTarget(); }
@@ -146,7 +146,7 @@ function pose(d, dt) {
 function blast(g, pos) {
   // fort: 1 keeps gates and barricades standing. Until the alarm is up, guards take it for the
   // war outside and do not come looking for you.
-  g.explode(pos.clone(), { radius: BLAST_R, dmg: 140, owner: BLAST, fort: 1, fx: 0.8, quiet: !g.alarm });
+  g.explode(pos.clone(), { radius: BLAST_R, dmg: 140, owner: BLAST, fort: 1, fx: 0.8, quiet: !g.alarm, drone: true });
 }
 
 /** Red circle the size of the blast, with an inner ring that closes as the drone comes down. */
@@ -227,7 +227,7 @@ export class DroneRaids {
     if (this.seeT > 0) return;
     this.seeT = 0.12;
     for (const p of g.players) {
-      if (p._sightGrace > 0 || p.surrendered || p.ui) continue;
+      if (p._sightGrace > 0 || p.surrendered || p.ui || g.world.sheltered(p.pos)) continue;
       for (const d of g.drones) {
         if (d.dead || d.lock || d.seenBy?.has(p) || !this.sees(p, d)) continue;
         (d.seenBy ||= new Set()).add(p); // one roll per drone per player
@@ -257,7 +257,7 @@ export class DroneRaids {
     for (const d of g.drones) {
       if (!d.lock || d.dead) continue;
       const { p } = d.lock;
-      if (p.dead || p.downed || p.surrendered) { d.lock = null; d.target = null; continue; } // someone else got them first
+      if (p.dead || p.downed || p.surrendered || g.world.sheltered(p.pos)) { d.lock = null; d.target = null; continue; } // someone else got them first, or they made it indoors
       d.lock.t -= dt;
       const c = p.driving ? p.camera.getWorldPosition(_v) : p.chest(_v);
       if (d.lock.t <= 0) { this.kill(d, p); continue; }
@@ -276,6 +276,7 @@ export class DroneRaids {
     d.dead = d.removed = true;
     d.lock = null;
     g.scene.remove(d.model);
+    d.onEnd?.(d, false);
     if (p.driving) g.stage.toggleDrive?.(p); // blown out of the cab
     blast(g, d.pos);
     // The blast alone can be soaked up by armor, a roll or a wall. A lock cannot.
@@ -292,7 +293,7 @@ export class DroneRaids {
     }
     const n = t == null ? 0 : Math.ceil(t);
     if (el._n === n) return;
-    if (n) { el.innerHTML = `<b>${n}</b>DRONE LOCKED ON${p.weapons.some((w) => w && !w.def.melee) ? ' — SHOOT IT DOWN' : ''}`; audio.play('click', null, 0.8); }
+    if (n) { el.innerHTML = `<b>${n}</b>DRONE LOCKED ON${p.weapons.some((w) => w && !w.def.melee) ? ' — SHOOT IT DOWN' : ''}${p.game.world.indoor?.length ? (p.weapons.some((w) => w && !w.def.melee) ? ' OR GET INSIDE' : ' — GET INSIDE') : ''}`; audio.play('click', null, 0.8); }
     el._n = n;
     el.style.display = n ? 'block' : 'none';
   }
