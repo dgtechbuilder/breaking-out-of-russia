@@ -57,14 +57,17 @@ export function addEdges(m, strength = 1) {
  * Bake a group of static meshes into one mesh per material (a big draw-call saver for props
  * built from many boxes). Returns a new Group positioned like the source.
  */
-export function mergeGroup(src, { castShadow = true, receiveShadow = true } = {}) {
+export function mergeGroup(src, { castShadow = true, receiveShadow = true, least = 0 } = {}) {
   src.updateMatrixWorld(true);
   const inv = new THREE.Matrix4().copy(src.matrixWorld).invert();
   const byMat = new Map(), solid = [];
   src.traverse((o) => {
     if (!o.isMesh || Array.isArray(o.material)) return;
     const m4 = new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld);
-    if (settings.lowQuality && foldable(o.material)) { solid.push([o.geometry, m4, o.material]); return; }
+    if (settings.lowQuality && foldable(o.material)) {
+      if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+      if (o.geometry.boundingSphere.radius * m4.getMaxScaleOnAxis() < least) return;
+      solid.push([o.geometry, m4, o.material]); return; }
     (byMat.get(o.material) || byMat.set(o.material, []).get(o.material)).push([o.geometry, m4]);
   });
   const out = new THREE.Group();
@@ -155,7 +158,7 @@ function proto(key, build) {
   if (!p) {
     const g = new THREE.Group();
     build(g);
-    p = mergeGroup(g);
+    p = mergeGroup(g, { least: 0.1 }); // phones leave out wheel nuts and the like
     p.traverse((o) => { if (o.isMesh) o.geometry.parameters = { shared: true }; });
     protos.set(k, p);
   }

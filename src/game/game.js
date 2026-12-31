@@ -6,12 +6,13 @@ import { Sky } from '../core/sky.js';
 import { audio } from '../core/audio.js';
 import { settings } from '../core/input.js';
 import { paintSurfaces } from '../core/atlas.js';
+import { paintFlat, FlatCrowd, Flora } from '../core/flat.js';
 import { groundMaterial, growGrass, wind } from '../core/nature.js';
 import { mat, makeGun, humanoidDetail } from '../core/models.js';
 import { rand, pick, chance, spreadDir, dist2D, clamp } from '../core/util.js';
 import { Player, squadLooks, squadBody } from './player.js';
 import { Ally } from './ally.js';
-import { Enemy, ENEMY_TYPES } from './enemy.js';
+import { Enemy, ENEMY_TYPES, ENEMY_LOOKS } from './enemy.js';
 import { Drone, TransportTruck, Rocket, Thrown } from './entities.js';
 import { Weapon, WEAPONS, PART_NAMES } from './weapons.js';
 import { Momentum } from './momentum.js';
@@ -84,7 +85,7 @@ export class Game {
     this.killed = new Set(); this.taken = new Set(); this.broken = new Set();
     this.checkpoint = null;
 
-    if (settings.lowQuality) paintSurfaces(renderer);
+    if (settings.lowQuality) { paintSurfaces(renderer); paintFlat(renderer, ENEMY_LOOKS); }
     this.setupScene();
     this.world.shadows = !settings.lowQuality;
     this.world.beginBatch();
@@ -92,6 +93,7 @@ export class Game {
     this.enemies.forEach((e, i) => { e.spawnId = i; });
     this.pickups.forEach((k, i) => { k.spawnId = i; });
     this.world.flushBatch();
+    if (settings.lowQuality) { this.flora = new Flora(this.scene, this.world.flora); this.crowd = new FlatCrowd(this.scene); }
     // Grass goes in last, so it can grow around everything the stage placed.
     const gr = stage.grass;
     wind.scroll.value = 0;
@@ -219,11 +221,24 @@ export class Game {
     this.guideT = 0;
   }
 
-  /** Distant characters use a lighter mesh. */
-  updateLOD(views) {
+  /** Distant characters use a lighter mesh; on phones, far enemies, trees and small parts turn into flat cards or go. */
+  updateLOD(views, dt = 1) {
     const near = (m) => { let d = Infinity; for (const v of views) d = Math.min(d, Math.hypot(v.x - m.position.x, v.z - m.position.z)); return d; };
     for (const a of this.allies) humanoidDetail(a.model, near(a.model));
-    for (const e of this.enemies) if (e.model.parent) humanoidDetail(e.model, near(e.model));
+    if (!this.crowd) { for (const e of this.enemies) if (e.model.parent) humanoidDetail(e.model, near(e.model)); return; }
+    // Looking down a sight brings everything closer.
+    const zoom = Math.min(...this.players.map((p) => Math.tan(p.camera.fov * 0.00873) / Math.tan(settings.fov * 0.00873)));
+    this.crowd.begin();
+    for (const e of this.enemies) {
+      if (!e.model.parent) continue;
+      const d = near(e.model) * zoom;
+      e.setFlat(!e.dead && !e.mount && !e.surrender && (e.flat || e.model.visible) && d > (e.flat ? 17 : 19));
+      if (e.flat) this.crowd.add(e, e.T.look); else humanoidDetail(e.model, d);
+    }
+    this.crowd.end();
+    this.flora.update(views, dt, zoom);
+    this.world.cullFine(views, zoom);
+    for (const k of this.pickups) if (!k.dead) k.mesh.visible = k.ring.visible = views.some((v) => dist2D(v, k.pos) * zoom < 32);
   }
 
   /**
@@ -236,7 +251,7 @@ export class Game {
       this.lamps = [];
       this.scene.traverse((o) => { if (o.isPointLight) this.lamps.push(o); });
       for (const l of this.lamps) l.visible = false;
-      this.drawn = Array.from({ length: Math.min(3, this.lamps.length) }, () => new THREE.PointLight(0xffffff, 0, 10, 2));
+      this.drawn = Array.from({ length: Math.min(2, this.lamps.length) }, () => new THREE.PointLight(0xffffff, 0, 10, 2));
       this.scene.add(...this.drawn);
     }
     for (const l of this.lamps) {
@@ -956,7 +971,7 @@ export class Game {
     wind.time.value = this.time;
     const views = this.players.map((p) => p.pos);
     this.updateGrass?.(views, this.grassRange);
-    this.updateLOD(views);
+    this.updateLOD(views, dt);
     this.lightPool(views);
     // Shadow camera follows player 1.
     const lead = this.players[0];

@@ -68,8 +68,9 @@ void main() { // fade into the opposite edge so the tile repeats without a seam
 /** Finish the painting now, if it isn't done: a stage is about to start. */
 export function paintSurfaces(renderer) { while (!uSurf.value) paintNext(renderer); }
 /** Paint one surface at a time while the player is in the menus, so starting a stage never waits. */
-export function warmSurfaces(renderer) {
-  if (!uSurf.value) { paintNext(renderer); setTimeout(warmSurfaces, 60, renderer); }
+export function warmSurfaces(renderer, then) {
+  if (uSurf.value) { then?.(); return; }
+  paintNext(renderer); setTimeout(warmSurfaces, 60, renderer, then);
 }
 
 // ------------------------------------------------------------------ the shared material

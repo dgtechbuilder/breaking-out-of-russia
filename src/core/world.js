@@ -89,6 +89,8 @@ export class World {
   constructor(scene) {
     this.scene = scene;
     this.anims = []; // per-frame callbacks (dt, time) for cheap ambient motion
+    this.flora = []; // trees and bushes, on phones (see flat.js)
+    this.fine = []; // merged small parts, on phones, hidden when far
     this.batch = null; // while building, static meshes collect here and get merged by flushBatch()
     this.colliders = [];
     this.groundY = 0;
@@ -136,11 +138,12 @@ export class World {
       if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
       c.copy(o.geometry.boundingSphere.center).applyMatrix4(o.matrixWorld);
       const solid = low && foldable(o.material);
-      if (solid && o.geometry.boundingSphere.radius * o.matrixWorld.getMaxScaleOnAxis() < 0.075) return; // bolts and nails: too small to see on a phone
+      if (solid && o.geometry.boundingSphere.radius * o.matrixWorld.getMaxScaleOnAxis() < 0.12) return; // bolts, hinges and nails: too small to see on a phone
       const cell = solid ? 40 : 64;
-      const key = `${solid ? 'solid' : o.material.uuid}|${o.castShadow && !low ? 1 : 0}|${Math.floor(c.x / cell)}|${Math.floor(c.z / cell)}`;
+      const fine = solid && o.geometry.boundingSphere.radius * o.matrixWorld.getMaxScaleOnAxis() < 0.45;
+      const key = `${fine ? 'fine' : solid ? 'solid' : o.material.uuid}|${o.castShadow && !low ? 1 : 0}|${Math.floor(c.x / cell)}|${Math.floor(c.z / cell)}`;
       let b = buckets.get(key);
-      if (!b) buckets.set(key, b = { solid, material: solid ? atlasMaterial() : o.material, cast: o.castShadow, list: [] });
+      if (!b) buckets.set(key, b = { fine, solid, material: solid ? atlasMaterial() : o.material, cast: o.castShadow, list: [] });
       b.list.push([o.geometry, o.matrixWorld.clone(), solid ? o.material : undefined]);
     });
     for (const b of buckets.values()) {
@@ -148,12 +151,18 @@ export class World {
       mesh.castShadow = b.cast && this.shadows; mesh.receiveShadow = true;
       mesh.matrixAutoUpdate = false;
       this.scene.add(mesh);
+      if (b.fine) this.fine.push(mesh);
     }
     // Things that can be destroyed or moved stay separate, but each becomes a single mesh.
     if (low) {
       for (const k of this.colliders) if (k.mesh) compact(k.mesh);
       this.scene.traverse((o) => { if (o.isMesh && o.parent === this.scene) compact(o); });
     }
+  }
+
+  /** Hide merged small parts nobody could make out from here. */
+  cullFine(views, zoom = 1) {
+    for (const m of this.fine) { const s = m.geometry.boundingSphere; m.visible = views.some((v) => (Math.hypot(v.x - s.center.x, v.z - s.center.z) - s.radius) * zoom < 26); }
   }
 
   addCollider(x0, y0, z0, x1, y1, z1, opts = {}) {

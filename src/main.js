@@ -5,6 +5,8 @@ import { KeyboardMouse, GamepadInput, HybridInput, settings, isTouchDevice } fro
 import { TouchInput } from './core/touch.js';
 import { audio } from './core/audio.js';
 import { warmSurfaces } from './core/atlas.js';
+import { paintFlat } from './core/flat.js';
+import { ENEMY_LOOKS } from './game/enemy.js';
 import { Game, DIFFICULTY } from './game/game.js';
 import { STAGES, stageById } from './stages/index.js';
 import { squadLooks } from './game/player.js';
@@ -36,7 +38,7 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.autoClear = false;
-if (settings.lowQuality) setTimeout(warmSurfaces, 400, renderer);
+if (settings.lowQuality) setTimeout(warmSurfaces, 400, renderer, () => paintFlat(renderer, ENEMY_LOOKS));
 
 const kbm = new KeyboardMouse(canvas);
 const pads = []; // joined GamepadInput instances (P2..P4)
@@ -454,7 +456,7 @@ function easeLoad(dt, g) {
   frameAvg += (dt - frameAvg) * 0.05;
   slowT = frameAvg > 1 / 34 ? slowT + dt : 0;
   if (slowT > 3 && easing < 2) { easing++; slowT = 0; frameAvg = 1 / 60; applyQuality(); g.layoutViewports(); }
-  g.grassRange = [46, 30, 20][easing];
+  g.grassRange = (settings.lowQuality ? [30, 24, 18] : [46, 30, 20])[easing];
 }
 
 // ------------------------------------------------------------------ loop

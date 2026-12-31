@@ -564,7 +564,7 @@ function bodyGeometry(o, key, far) {
     // Face length stretches the whole head, hats included, so nothing comes loose.
     const st = new THREE.Matrix4().makeTranslation(0, b.origin[1], 0).multiply(new THREE.Matrix4().makeScale(1, f.long, 1)).multiply(new THREE.Matrix4().makeTranslation(0, -b.origin[1], 0));
     for (let i = n0; i < b.parts.length; i++) b.parts[i].m.premultiply(st);
-    geoCache.set(k, geo = b.build(settings.lowQuality ? [0, 0.02, 0.07][far] : 0));
+    geoCache.set(k, geo = b.build(settings.lowQuality ? [0, 0.03, 0.07][far] : 0));
   }
   simple = false;
   return geo;
@@ -572,7 +572,7 @@ function bodyGeometry(o, key, far) {
 
 /** Swap to the lighter mesh when nobody is close enough to tell. dist: metres to the nearest camera. */
 export function humanoidDetail(model, dist) {
-  const p = model.userData.parts, [a, b] = settings.lowQuality ? [8, 22] : [15, Infinity];
+  const p = model.userData.parts, [a, b] = settings.lowQuality ? [6, 14] : [15, Infinity];
   const far = dist > b - (p.far > 1 ? 2 : 0) ? 2 : dist > a - (p.far ? 2 : 0) ? 1 : 0;
   if (far === p.far) return;
   p.far = far;

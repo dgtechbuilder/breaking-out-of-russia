@@ -123,6 +123,7 @@ function resolveAxis(world, a, axis, delta, r, h, wasGround) {
 // --------------------------------------------------------------------------
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _dir = new THREE.Vector3();
 
+const still = () => {};
 export class Soldier extends Actor {
   constructor(game, team, look) {
     super(game, team);
@@ -137,6 +138,7 @@ export class Soldier extends Actor {
     this.seeT = 0; this.canSeeTarget = false;
     this.aimPitch = 0;
     this.deadT = 0;
+    this.flat = false;
     this.speed = 4.2;
     this.static = false;
     this.accuracy = 0.5;
@@ -311,12 +313,21 @@ export class Soldier extends Actor {
     if (!supp) g.noise(muz, 45, this);
   }
 
+  /** Phones: swap the model for a flat card, or back. A hidden model costs nothing, not even posing. */
+  setFlat(on) {
+    if (this.flat === on) return;
+    this.flat = on;
+    this.model.visible = !on;
+    if (on) this.model.updateMatrixWorld = still; else { delete this.model.updateMatrixWorld; this.updateModel(0); }
+  }
+
   updateModel(dt) {
     this.animT += dt * (0.4 + Math.min(1.2, this.speed2D() / 4));
     if (this.dead) this.deadT += dt;
     const m = this.model;
     m.position.copy(this.pos);
     m.rotation.y = this.yaw;
+    if (this.flat) return; // drawn as a flat card from here (see flat.js)
     animateHumanoid(m, {
       move: this.dead || this.downed ? 0 : Math.min(1, this.speed2D() / 4),
       t: this.animT,
