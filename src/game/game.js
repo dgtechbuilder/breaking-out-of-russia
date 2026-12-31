@@ -729,9 +729,12 @@ export class Game {
   noise(pos, radius, src) {
     for (const e of this.enemies) {
       if (e.dead || e.state === 'combat') continue;
-      if (e.pos.distanceTo(pos) < radius) e.alert(pos, src);
+      if (e.pos.distanceTo(pos) < radius && !this.staysPut(e)) e.alert(pos, src);
     }
   }
+
+  /** A stage may keep a guard at his post although he hears the fight. */
+  staysPut(e) { return e.state === 'idle' && !!this.stage.staysPut?.(this, e); }
 
   onEnemyCombat(e) {
     if (!this.alarm) {
@@ -744,7 +747,7 @@ export class Game {
     setTimeout(() => {
       if (e.dead || this.over) return;
       for (const o of this.enemies) {
-        if (o === e || o.dead || o.state === 'combat') continue;
+        if (o === e || o.dead || o.state === 'combat' || this.staysPut(o)) continue;
         if (o.pos.distanceTo(e.pos) < 28) { o.alert(e.target ? e.target.pos : e.pos, null); if (e.target && o.pos.distanceTo(e.pos) < 18) o.enterCombat(e.target); }
       }
     }, 900);
@@ -961,7 +964,7 @@ export class Game {
     this.pacing.update(dt);
     if (this.reinf.active && this.reinf.spawn && !this.pacing.quiet) {
       this.reinf.timer -= dt;
-      if (this.reinf.timer <= 0) { this.reinf.timer = this.reinf.interval; this.reinf.spawn(this); this.popup('Enemy reinforcements arriving!', null, 'warn'); }
+      if (this.reinf.timer <= 0) { this.reinf.timer = this.reinf.interval; if (this.reinf.spawn(this) !== false) this.popup('Enemy reinforcements arriving!', null, 'warn'); }
     }
     this.stage.update?.(this, dt);
     this.fx.update(dt);
