@@ -7,25 +7,25 @@ export const WEAPONS = {
   },
   makarov: {
     name: 'Makarov PM', slot: 1, auto: false, rpm: 420, dmg: 36, mag: 8, reserveStart: 32, reserveMax: 64,
-    reload: 1.3, spreadHip: 0.022, spreadAds: 0.005, recoil: 0.028, range: 45, adsZoom: 1.2, moveMult: 1.0,
+    reload: 0.6, spreadHip: 0.022, spreadAds: 0.005, recoil: 0.028, range: 45, adsZoom: 1.2, moveMult: 1.0,
     attachments: ['optic', 'suppressor'], sound: 'makarov', headMult: 2.2, icon: 'pistol',
     aiBurst: [1, 2], aiPause: [0.4, 0.8], aiDmg: 9,
   },
   ak74: {
     name: 'AK-74', slot: 0, auto: true, rpm: 660, dmg: 30, mag: 30, drumMag: 60, reserveStart: 90, reserveMax: 300,
-    reload: 2.0, spreadHip: 0.038, spreadAds: 0.006, recoil: 0.017, range: 90, adsZoom: 1.35, moveMult: 0.96,
+    reload: 0.85, spreadHip: 0.038, spreadAds: 0.006, recoil: 0.017, range: 90, adsZoom: 1.35, moveMult: 0.96,
     attachments: ['optic', 'drum', 'suppressor'], sound: 'ak', headMult: 2.0, icon: 'rifle',
     aiBurst: [3, 6], aiPause: [0.5, 1.1], aiDmg: 8,
   },
   rpk: {
     name: 'RPK', slot: 0, auto: true, rpm: 600, dmg: 34, mag: 45, drumMag: 75, reserveStart: 135, reserveMax: 360,
-    reload: 3.1, spreadHip: 0.055, spreadAds: 0.009, recoil: 0.013, range: 110, adsZoom: 1.4, moveMult: 0.88,
+    reload: 1.3, spreadHip: 0.055, spreadAds: 0.009, recoil: 0.013, range: 110, adsZoom: 1.4, moveMult: 0.88,
     attachments: ['optic', 'drum', 'suppressor'], sound: 'rpk', headMult: 2.0, icon: 'lmg',
     aiBurst: [5, 10], aiPause: [0.6, 1.2], aiDmg: 9,
   },
   rpg: {
     name: 'RPG-7', slot: 2, auto: false, rpm: 60, dmg: 240, splash: 6.5, mag: 1, reserveStart: 2, reserveMax: 5,
-    reload: 2.5, spreadHip: 0.02, spreadAds: 0.004, recoil: 0.09, range: 160, adsZoom: 1.5, moveMult: 0.9,
+    reload: 1.1, spreadHip: 0.02, spreadAds: 0.004, recoil: 0.09, range: 160, adsZoom: 1.5, moveMult: 0.9,
     attachments: ['optic'], sound: 'rocket', projectile: 'rocket', icon: 'rpg',
   },
   // Enemy-only

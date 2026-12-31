@@ -81,9 +81,12 @@ works — ES modules just need to be served over HTTP, not opened as `file://`.)
   spot you in the dark, and they shoot worse (`src/game/lights.js`).
 - **Red barrels explode** when shot, and set each other off.
 - **Waves on the way out** — five waves close in as you push from the barracks through the gate
-  (`src/game/waves.js`). The camp wakes up slowly: only a few guards for the first two minutes of
-  the breakout, then bigger waves, trucks and ambushes the longer you stay (`RAMP` in
-  `src/stages/camp.js`).
+  (`src/game/waves.js`). The camp wakes up slowly: five soldiers sneak in to surprise
+  you, then five more every 20 seconds, up to 10 after you at once in the first two minutes and 20
+  after four (`SQUADS` and `RAMP` in `src/stages/camp.js`).
+- **Drones dodge** — shoot at one and it may dart aside, a few times at most (`src/game/dodge.js`).
+- **Guns** (`src/core/guns.js`) are drawn from side profiles of the real ones, with working iron
+  sights and a simpler version for soldiers to carry.
 - **Weathered surfaces** — cracked concrete, brick under flaking plaster, planks, rust and canvas are
   painted by the shaders in `src/core/surface.js` (pass `surf: 'brick'` etc. to `mat()`); `wall()`
   adds posts, copings and broken tops. On low graphics

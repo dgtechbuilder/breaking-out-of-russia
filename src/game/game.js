@@ -19,6 +19,7 @@ import { Momentum } from './momentum.js';
 import { HUD } from './hud.js';
 import { WorkbenchUI } from './workbench.js';
 import { Ambushes } from './ambush.js';
+import { dodgeShot, settleDodge } from './dodge.js';
 import { BankHacks } from './bank.js';
 import { DroneRaids } from './raids.js';
 import { Pacing } from './pacing.js';
@@ -559,6 +560,7 @@ export class Game {
       return;
     }
     const d = spreadDir(dir, spread, new THREE.Vector3());
+    dodgeShot(this, origin, d, def.range * 2.5);
     const h = this.hitscan(origin, d, def.range * 2.5, p);
     const falloff = h.t > def.range ? 0.7 : 1;
     if (h.actor) {
@@ -945,7 +947,7 @@ export class Game {
     }
     for (const a of this.allies) a.update(dt);
     for (const e of this.enemies) e.update(dt);
-    for (const d of this.drones) if (!d.lock || d.dead) d.update(dt); // locked drones are flown by raids
+    for (const d of this.drones) { if (!d.lock || d.dead) d.update(dt); settleDodge(d, dt); } // locked drones are flown by raids
     this.raids.update(dt);
     this.drones = this.drones.filter((d) => !d.removed);
     for (const v of this.vehicles) v.update(dt);

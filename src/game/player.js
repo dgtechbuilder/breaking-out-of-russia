@@ -34,6 +34,7 @@ export function squadBody(look) {
 const _v = new THREE.Vector3(), _d = new THREE.Vector3();
 export const ROLL_TIME = 0.55;
 const LIMP = [1, 0.82, 0.7, 0.62];
+const SWITCH_TIME = 0.13, AIM_SPEED = 38; // seconds to swap guns; how fast the sights come up (about 0.08 s)
 const RUN = 5.6, SPRINT = 8.3, SPRINT_FIRING = 11; // m/s
 
 export class Player extends Actor {
@@ -128,7 +129,7 @@ export class Player extends Actor {
   switchTo(slot, force = false) {
     if (!this.weapons[slot] || (slot === this.cur && !force)) return;
     this.cur = slot;
-    this.switchT = 0.35;
+    this.switchT = SWITCH_TIME;
     this.reloadT = 0;
     this.rebuildViewmodel();
     audio.play('draw', null, 0.9);
@@ -320,7 +321,7 @@ export class Player extends Actor {
 
     const canUse = !this.downed || this.cur === 1;
     const wantAds = it.ads && canUse && !w.def.melee && this.switchT <= 0 && !this.gadget && this.rollT <= 0;
-    this.ads = damp(this.ads, wantAds ? 1 : 0, 16, dt);
+    this.ads = damp(this.ads, wantAds ? 1 : 0, AIM_SPEED, dt);
 
     // Reload
     if (this.reloadT > 0) {
@@ -502,8 +503,8 @@ export class Player extends Actor {
     this.swayY = damp(this.swayY, clamp(it.lookY * 1.5, -0.06, 0.06), 10, dt);
     this.sprintAmt = damp(this.sprintAmt, this.sprinting && this.reloadT <= 0 && this.shotAgo > 0.4 && !this.intent.fire ? 1 : 0, 14, dt);
     const type = this.vmType;
-    // Optics must line up exactly with the view centre, so account for the viewmodel's scale.
-    const sh2 = sightHeight(type, (this.gadget ? {} : w.att)) * (!this.gadget && w.att.optic ? vm.scale.y : 1);
+    // Sights must line up exactly with the view centre, so account for the viewmodel's scale.
+    const sh2 = sightHeight(type, (this.gadget ? {} : w.att)) * vm.scale.y;
     const ads = this.gadget ? 0 : this.ads;
     const hip = type === 'makarov' || type === 'flaregun' ? [0.17, -0.17, -0.38] : type === 'rpg' ? [0.2, -0.13, -0.3] : type === 'shovel' ? [0.25, -0.25, -0.35] : type === 'molotov' ? [0.2, -0.2, -0.35] : [0.2, -0.215, -0.42];
     const adsP = [0, -sh2, type === 'makarov' ? -0.32 : type === 'rpg' ? -0.2 : -0.24];
@@ -525,7 +526,7 @@ export class Player extends Actor {
       const dip = Math.sin(Math.min(1, k * 1.1) * Math.PI);
       rx -= 0.5 * dip; rz += 0.45 * dip; y -= 0.13 * dip;
     }
-    if (this.switchT > 0) y -= (this.switchT / 0.35) * 0.3;
+    if (this.switchT > 0) y -= (this.switchT / SWITCH_TIME) * 0.3;
     if (this.meleeT > 0) {
       const k = this.meleeT / 0.55;
       const s = Math.sin(k * Math.PI);
