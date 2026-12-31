@@ -16,6 +16,33 @@ const WAVES = [
   { z: -41, text: 'more men from the motor pool road', troops: ['rifleman', 'rifleman', 'gunner', 'rifleman', 'officer'], from: [{ x: 42, z: -47 }, { x: -29, z: -49 }, { x: 29.5, z: -33 }] },
   { z: -53, text: 'they are holding the gate', troops: ['rifleman', 'gunner', 'rifleman', 'rocketeer'], from: [{ x: 28, z: -62 }, { x: -24, z: -62.3 }, { x: 40, z: -47 }] },
 ];
+
+// The camp wakes up slowly. t: seconds since the breakout began. wave: most soldiers in a wave.
+// fight: most soldiers hunting you before others have to wait. truck: men in a truck, every: seconds
+// between trucks. reach: how far off (metres) a guard still comes running when he hears a fight.
+const RAMP = [
+  { t: 0, wave: 1, fight: 3, truck: 0, reach: 22 },
+  { t: 60, wave: 2, fight: 5, truck: 0, reach: 30 },
+  { t: 120, wave: 3, fight: 8, truck: 2, every: 50, reach: 45 },
+  { t: 180, wave: 4, fight: 11, truck: 4, every: 45, reach: Infinity },
+  { t: 240, wave: 6, fight: 15, truck: 5, every: 40, reach: Infinity },
+  { t: 330, wave: 7, fight: 20, truck: 6, every: 32, reach: Infinity },
+];
+const FIRST_TRUCK = 120;
+
+// Guards who take up a post later, one at a time from LATE_FROM seconds on, never in view.
+const LATE_FROM = 75, LATE_EVERY = 14;
+const LATE = [
+  ['rifleman', 4, -50.8, { yaw: Math.PI }],
+  ['rifleman', 10, -28.2, { yaw: Math.PI }],
+  ['officer', -12, -24],
+  ['rifleman', -14, -58, { patrol: [[-14, -58], [-24, -50], [-14, -50]] }],
+  ['sniper', 24, -26, { yaw: Math.PI * 0.8 }, 5.2],
+  ['gunner', 21, -36, { yaw: 0.5 }],
+  ['rifleman', 10, -50],
+  ['gunner', -2, -25.2, { yaw: Math.PI, crouch: true }],
+  ['rifleman', -19, -37, { yaw: -Math.PI / 2 }],
+];
 const BUNK = { x: 0, z: 7.3 };
 
 const V = (x, z, y = 0) => new THREE.Vector3(x, y, z);
@@ -29,7 +56,7 @@ export const camp = {
       factory: 'They promised a factory job in Kazakhstan. Good wages, a dormitory, papers in two weeks.',
       dating: 'She promised flowers at arrivals and a wedding in the spring. The men who met you promised a job and papers in two weeks.',
     },
-    'Instead the bus kept driving west. Your passport went into an officer\'s drawer. You were handed a uniform and told you would ship to the front at dawn.',
+    'Instead the bus kept driving west. Your passport went into an officer\'s drawer. You were handed a uniform, trained for two weeks and marched to the trenches. At 05:00 they send you out with the assault group.',
     'Tonight the guards are drunk and the armory door is open. {hero}, Kofi, Tendai, Moussa — four strangers who have become brothers.',
     'Take the guards quietly if you can. Arm up. Open the main gate. Do not leave anyone behind.',
   ],
@@ -268,32 +295,22 @@ export const camp = {
     undergrowth(w, 60, () => (Math.random() < 0.6 ? [(Math.random() < 0.5 ? -1 : 1) * rand(26, 31), rand(-62, 12)] : [rand(-30, 30), rand(-62, 12)]));
 
     // ---------- Enemies ----------
+    // A thin night watch. Everyone else turns up over time (RAMP and LATE).
     g.spawnEnemy('rifleman', V(-3, 0.5), { patrol: [V(-3, 0.5), V(-3, -2.5), V(3, -2.5), V(3, 0.5)], yaw: 0 });
-    g.spawnEnemy('officer', V(2.5, -3.2), { yaw: 0 });
-    g.spawnEnemy('rifleman', V(-1.5, -7.5), { yaw: 0 });
     g.spawnEnemy('rifleman', V(1.8, -8), { yaw: 0.4 });
     g.spawnEnemy('rifleman', V(-8, -18), { patrol: [V(-8, -18), V(8, -18), V(8, -26), V(-8, -26)] });
-    g.spawnEnemy('gunner', V(-2, -25.2), { yaw: Math.PI, crouch: true });
-    g.spawnEnemy('rifleman', V(10, -28.2), { yaw: Math.PI });
-    g.spawnEnemy('officer', V(-12, -24));
-    g.spawnEnemy('sniper', V(24, -26, 5.2), { yaw: Math.PI * 0.8 });
-    g.spawnEnemy('rifleman', V(-19, -37), { yaw: -Math.PI / 2 });
     g.spawnEnemy('rifleman', V(-16, -42), { yaw: -Math.PI / 2 });
     g.spawnEnemy('rifleman', V(15, -45), { patrol: [V(15, -45), V(24, -50), V(15, -55)] });
-    g.spawnEnemy('gunner', V(21, -36), { yaw: 0.5 });
-    g.spawnEnemy('rifleman', V(10, -50));
     g.spawnEnemy('mg', V(-6, -55.2), { yaw: Math.PI, crouch: false });
-    g.spawnEnemy('rifleman', V(4, -50.8), { yaw: Math.PI });
     g.spawnEnemy('officer', V(8.5, -61.5), { yaw: Math.PI / 2 });
-    g.spawnEnemy('rifleman', V(-14, -58), { patrol: [V(-14, -58), V(-24, -50), V(-14, -50)] });
-
     g.spawnEnemy('gunner', V(-25.4, -57.6), { yaw: 0 });
     g.spawnEnemy('breacher', V(-28.6, -59.6), { yaw: -Math.PI / 2 });
+    this.fightT = 0; this.posted = 0; this.postT = 0;
 
     // ---------- Spawns, nav, objectives ----------
     g.spawnPoints = [V(-1.4, 7.6), V(1.4, 7.6), V(-4.4, 6), V(4.4, 6)];
     w.buildNav(-34, 66, -84, 16, 1);
-    this.waves = new Waves(g, WAVES, WAVES.length + 1);
+    this.waves = new Waves(g, WAVES, WAVES.length + 1, { size: () => this.ramp().wave, room: () => this.room(g) });
     this.trespassT = 0; this.barkT = 0;
     // Walk the camp first. Guards leave you alone until you start something.
     this.phase = -1;
@@ -306,12 +323,56 @@ export const camp = {
       action: () => this.endTruce(g),
     });
     this.nextTask(g);
-    g.reinf.interval = 65;
+    g.reinf.interval = 60;
     g.reinf.spawn = (game) => {
-      const troops = ['rifleman', 'rifleman', 'gunner', 'officer'];
-      if (game.time > 240) troops.push('rifleman');
+      const r = this.ramp();
+      game.reinf.interval = r.every || 60;
+      const troops = ['rifleman', 'rifleman', 'gunner', 'officer', 'rifleman', 'rifleman'].slice(0, Math.min(r.truck, this.room(game)));
+      if (!troops.length) { game.reinf.timer = 10; return false; } // enough of them already: look again shortly
       game.spawnTransport([V(62, -47), V(22, -47)], troops);
     };
+  },
+
+  ramp() { return RAMP.findLast((r) => this.fightT >= r.t); },
+
+  /** How many more soldiers may join the ones already after you. */
+  room(g) {
+    return this.ramp().fight - g.enemies.filter((e) => !e.dead && !e.static && e.state !== 'idle' && e.state !== 'lurk').length
+      - g.vehicles.reduce((n, v) => n + (v.troops?.length || 0), 0);
+  },
+
+  /** A guard who hears the fight but stays at his post, so the whole camp does not come at once. */
+  staysPut(g, e) {
+    const near = Math.min(...g.players.filter((p) => !p.dead).map((p) => dist2D(p.pos, e.pos)));
+    return near > this.ramp().reach || (near > 12 && this.room(g) <= 0);
+  },
+
+  // Nobody jumps out at you in the first two minutes either.
+  ambushOk() { return this.fightT >= FIRST_TRUCK; },
+
+  post(g, i) {
+    const [type, x, z, o = {}, y = 0] = LATE[i];
+    const e = g.spawnEnemy(type, V(x, z, y), { ...o, patrol: o.patrol?.map(([px, pz]) => V(px, pz)) });
+    e.spawnId = 'late' + i; // so a checkpoint remembers him
+  },
+
+  /** Fill the empty posts one by one. A post somebody is looking at, or standing near, is skipped. */
+  updatePosts(g, dt) {
+    this.fightT += dt;
+    if (this.posted >= LATE.length || this.fightT < LATE_FROM || g.pacing.quiet > 0) return;
+    this.postT -= dt;
+    if (this.postT > 0) return;
+    const [, x, z, , y = 0] = LATE[this.posted];
+    const at = V(x, z, y + 1.4);
+    if (g.players.some((p) => !p.dead && (dist2D(p.pos, at) < 18 || g.world.clear(p.eye(new THREE.Vector3()), at)))) {
+      this.postT = 1;
+      if ((this.postWait = (this.postWait || 0) + 1) < 20) return; // give up on this one after 20 s
+    } else {
+      this.post(g, this.posted);
+      this.postT = LATE_EVERY;
+    }
+    this.postWait = 0;
+    this.posted++;
   },
 
   taskDone(t) { return t.who.every((id) => this.talk.get(id).heard); },
@@ -388,12 +449,15 @@ export const camp = {
   // ------------------------------------------------------------------ checkpoints and progress
   /** Not between opening the gate and beating the men outside: that wave comes with the gate. */
   canSave(g) { return this.phase >= 1 && !(this.gateOpen && this.waves.remaining > 0); },
-  snapshot() { return { phase: this.phase, gateOpen: this.gateOpen, wave: this.waves.next }; },
+  snapshot() { return { phase: this.phase, gateOpen: this.gateOpen, wave: this.waves.next, fightT: this.fightT, posted: this.posted }; },
   resume(g, s) {
     this.walked = true;
     this.task = null;
     g.worldMarkers = g.worldMarkers.filter((m) => m.cls !== 'talk');
     this.waves.next = s.wave;
+    this.fightT = s.fightT;
+    this.posted = s.posted;
+    for (let i = 0; i < s.posted; i++) if (!g.killed.has('late' + i) && dist2D(g.checkpoint.pos, { x: LATE[i][1], z: LATE[i][2] }) > 12) this.post(g, i);
     if (g.broken.has('boards')) for (const m of this.boards.groupMeshes) m.removeFromParent();
     if (s.gateOpen) {
       this.gateOpen = true;
@@ -416,7 +480,7 @@ export const camp = {
 
   onAlarm(g) {
     g.reinf.active = true;
-    g.reinf.timer = 40;
+    g.reinf.timer = Math.max(40, FIRST_TRUCK - this.fightT);
   },
 
   openGate(g, blown, by) {
@@ -428,7 +492,7 @@ export const camp = {
     audio.play('alarm', null, 0.5);
     g.popup(blown ? 'Gate blown open!' : 'Gate opening — GO!', null, 'good');
     if (!g.alarm) { g.alarm = true; this.onAlarm(g); }
-    g.reinf.timer = Math.min(g.reinf.timer || 99, 8);
+    if (this.fightT >= FIRST_TRUCK) g.reinf.timer = Math.min(g.reinf.timer || 99, 8);
     if (by && by.isHuman) g.momentum.add(15, by);
     // Gate defenders rush in from outside.
     this.waves.launch(WAVES.length + 1, { text: 'the last of them, on the road outside', troops: ['rifleman', 'gunner', 'rifleman', 'officer', 'rifleman'], from: [{ x: -4, z: -78 }, { x: 4, z: -78 }] });
@@ -437,6 +501,7 @@ export const camp = {
   update(g, dt) {
     this.talk.update(dt);
     if (g.truce) { this.updateTruce(g, dt); return; }
+    this.updatePosts(g, dt);
     this.waves.update();
     if ((g.alarm || this.phase >= 1) && g.allies.some((a) => a.holdPos)) {
       for (const a of g.allies) a.holdPos = false;
@@ -469,7 +534,7 @@ export const camp = {
   },
 };
 
-const BARKS = ['Guard: "Keep walking."', 'Guard: "Five o\'clock. Sleep while you can."', 'Guard: "What are you looking at?"', 'Guard: "Back to your bunk, all of you."'];
+const BARKS = ['Guard: "Keep walking."', 'Guard: "Five o\'clock. Sleep while you can."', 'Guard: "What are you looking at?"', 'Guard: "Back to your bunk."'];
 
 /** Bare bulb on a ceiling. Shoot it out to darken the room. */
 function ceilingLight(g, x, y, z, point) {

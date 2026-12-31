@@ -8,8 +8,13 @@ const MIN_DIST = 13, MAX_ALIVE = 28;
 const _a = new THREE.Vector3(), _b = new THREE.Vector3();
 
 export class Waves {
-  /** defs: [{z, text, troops: [types], from: [{x, z}]}], in the order they are met going north. */
-  constructor(game, defs, total = defs.length) {
+  /**
+   * opts.size(): most soldiers in a wave right now. opts.room(): how many more may join the fight.
+   * A wave that finds no room waits for some.
+   * defs: [{z, text, troops: [types], from: [{x, z}]}], in the order they are met going north.
+   */
+  constructor(game, defs, total = defs.length, opts = {}) {
+    this.opts = opts;
     this.game = game;
     this.defs = defs;
     this.total = total;
@@ -23,9 +28,15 @@ export class Waves {
     const g = this.game, d = this.defs[this.next];
     if (!d || g.pacing.quiet > 0) return;
     if (!g.players.some((p) => !p.dead && p.pos.z < d.z)) return;
-    if (g.enemies.filter((e) => !e.dead).length + d.troops.length > MAX_ALIVE) return;
+    const n = this.troops(d).length;
+    if (g.enemies.filter((e) => !e.dead).length + n > MAX_ALIVE || n > (this.opts.room?.() ?? n)) return;
     this.next++;
     this.launch(this.next, d);
+  }
+
+  troops(d) {
+    const n = this.opts.size?.() ?? d.troops.length;
+    return Array.from({ length: n }, (_, i) => d.troops[i] || 'rifleman');
   }
 
   launch(n, d) {
@@ -36,7 +47,8 @@ export class Waves {
     const seen = (s) => hs.some((p) => g.world.clear(p.eye(_a), _b.set(s.x, 1.4, s.z)));
     const rank = (s) => (near(s) < MIN_DIST ? 1000 : 0) + (seen(s) ? 100 : 0) + near(s);
     const spots = [...d.from].sort((a, b) => rank(a) - rank(b)).slice(0, 2); // two directions at once
-    d.troops.forEach((type, i) => {
+    const troops = this.troops(d);
+    troops.forEach((type, i) => {
       const s = spots[i % spots.length];
       let x = s.x, z = s.z;
       for (let k = 0; k < 10; k++) {
@@ -49,7 +61,7 @@ export class Waves {
       e.lastKnown = new THREE.Vector3(lead.pos.x + rand(-r, r), 0, lead.pos.z + rand(-r, r));
       e.wave = n;
     });
-    this.groups.set(n, d.troops.length);
+    this.groups.set(n, troops.length);
     audio.play('objective', null, 0.4);
     g.popup(`WAVE ${n} OF ${this.total}: ${d.text}`, null, 'warn');
   }
