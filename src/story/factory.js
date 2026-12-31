@@ -1,8 +1,7 @@
 // Campaign prologue, the other road in: the factory job simulator.
 // Find a "factory job in Kazakhstan" on a jobs site, fill in the application (this builds your
-// character), haggle with the agent Mr. Tunde over a stack of fees while your savings drain, then
-// pass his "trial shift" on a packing line mini-game. Whatever you score, you're hired. The ticket
-// routes through Moscow. Nobody is waiting for the connecting flight.
+// character), then a short WhatsApp chat with the agent Mr. Tunde: three fees, three taps, and your
+// savings are gone. The ticket routes through Moscow. Nobody is waiting for the connecting flight.
 // Self-contained like dating.js: injects its own screen and styles. Calls onDone(profile).
 import { audio } from '../core/audio.js';
 import { loadProfile, saveProfile, homeOf, esc, heroName } from './profile.js';
@@ -29,43 +28,31 @@ const AGENT_AVATAR = `<svg viewBox="0 0 100 100" aria-hidden="true"><rect width=
   <rect x="35" y="40" width="12" height="8" rx="2" fill="#141210"/><rect x="53" y="40" width="12" height="8" rx="2" fill="#141210"/><path d="M47 43h6" stroke="#141210" stroke-width="2"/>
   <path d="M42 56q8 6 16 0" stroke="#2a1208" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>`;
 
-// The agent chat. Each step: his lines, then your reply options as [your line, ...his answer].
-// fee: dollars that leave your savings once you reply.
+// The agent chat, kept to three taps. Each step: his lines, then your reply options as
+// [your line, his answer (optional)]. fee: dollars that leave your savings once you reply.
 const SCRIPT = [
   {
-    her: ['Good afternoon {name}! This is Mr. Tunde from Golden Gate Global Recruitment 🌍', 'Your application is very strong. The factory in Almaty wants you.'],
-    you: [
-      ['Thank you sir! When can I start?', 'I like a man who is ready! First we do the paperwork.'],
-      ['Is this company real? 🤔', 'Very real. 300 of my boys are there now, sending money home every month. First we do the paperwork.'],
-    ],
-  },
-  {
-    her: ['Processing fee is $450. It covers your file, the medical and the employer letter.'],
+    her: ['Good afternoon {name}! Mr. Tunde here, Golden Gate 🌍 The factory in Almaty wants you.', 'Processing fee is $450.'],
     fee: 450,
     you: [
-      ['OK. I will send it today.', 'Received ✅ You are a serious man.'],
-      ['That is a lot of money...', 'Everybody pays it, my brother. Your first salary covers it in one week. Received ✅'],
+      ['OK, sending it now.'],
+      ['Is this real? OK, sending.', 'Very real. 300 of my boys are there now.'],
     ],
   },
   {
-    her: ['Good news: the visa is approved!', 'Small thing: the embassy needs a "visa speed fee" of $600, or the slot goes to the next person.'],
+    her: ['Received ✅ Visa approved! Small thing: the embassy wants a $600 speed fee.'],
     fee: 600,
     you: [
-      ['Fine. Sending.', 'Received ✅ Now the company wants to see you work.'],
-      ['You did not tell me about this fee.', 'It is new this month, not my fault. The embassy is the embassy. Received ✅ Now the company wants to see you work.'],
+      ['Fine. Sending.'],
+      ['Another fee? OK...', 'It is new this month, my brother. Not my fault.'],
     ],
   },
   {
-    her: ['They need a short trial shift on the packing line. Online test, 30 seconds. Don\'t worry, it is easy.'],
-    you: [['I\'m ready.', null], ['What if I fail?', 'Nobody fails with Tunde 😄 Go.']],
-    game: true,
-  },
-  {
-    her: ['{score}', 'Last thing. Flights to Almaty are full, so you fly through Moscow. My partner meets you there with your connecting ticket.', '[ticket]', 'Airport tax and "partner handling": $480.'],
+    her: ['Received ✅ You are hired 🎉 You fly through Moscow. My partner meets you there.', '[ticket]', 'Last one: airport tax, $480.'],
     fee: 480,
     you: [
-      ['Thank you Mr. Tunde! Sending.', 'Received ✅ Safe journey, my brother. Big money is waiting.'],
-      ['Why Moscow? The job is in Kazakhstan.', 'It is just a connection, one night. Everybody goes this way. Received ✅ Safe journey, my brother.'],
+      ['Thank you sir! Sending.', 'Safe journey, my brother. Big money is waiting.'],
+      ['Why Moscow? OK, sending.', 'Just a connection. Everybody goes this way.'],
     ],
   },
 ];
@@ -134,42 +121,40 @@ const CSS = `
 .fx-later h3 { font-family: var(--marker); font-weight: 400; font-size: 32px; margin: 10px 0 8px; color: #fff; }
 .fx-later { animation: fadein .6s; }
 .fx-skip { position: absolute; top: 14px; right: 18px; }
-/* packing-line mini-game */
-.fx-game { display: flex; flex-direction: column; height: 100%; }
-.fx-hud { display: flex; justify-content: space-between; align-items: center; font-weight: 800; font-size: 15px; margin-bottom: 10px; }
-.fx-hud .fx-time { font-family: var(--cond); font-size: 26px; color: #d12d1f; }
-.fx-belt { position: relative; height: 170px; border-radius: 12px; background: #39424d; overflow: hidden; box-shadow: inset 0 -12px 0 #2a3038, inset 0 12px 0 #2a3038; touch-action: manipulation; cursor: pointer; }
-.fx-belt::before { content: ''; position: absolute; inset: 60px 0 auto 0; height: 50px; background: repeating-linear-gradient(90deg, #4a5560 0 22px, #3f4954 22px 44px); background-size: 44px 100%; animation: fxbelt var(--belt, .6s) linear infinite; }
-.fx-zone { position: absolute; top: 18px; bottom: 18px; left: 62%; width: 96px; border: 3px dashed #ffd23a; border-radius: 10px; background: rgba(255,210,58,.08); }
-.fx-zone::after { content: 'PACK'; position: absolute; top: -2px; left: 0; right: 0; text-align: center; font-size: 10px; font-weight: 900; letter-spacing: .2em; color: #ffd23a; }
-.fx-stamp { position: absolute; left: calc(62% + 18px); top: -70px; width: 60px; height: 70px; transition: top .08s; z-index: 2; }
-.fx-stamp div { width: 18px; height: 40px; margin: 0 auto; background: #8b98a6; border-radius: 4px 4px 0 0; }
-.fx-stamp span { display: block; width: 60px; height: 22px; background: #c4231a; border-radius: 4px; }
-.fx-stamp.down { top: 20px; }
-.fx-box { position: absolute; top: 58px; width: 62px; height: 54px; border-radius: 6px; background: linear-gradient(180deg, #d9a35e, #c18a46); box-shadow: inset 0 -6px 0 rgba(0,0,0,.12); display: grid; place-items: center; font-size: 22px; }
-.fx-box::before { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 10px; margin-left: -5px; background: rgba(255,255,255,.35); }
-.fx-box.bad { background: linear-gradient(180deg, #a5564a, #8a3d33); }
-.fx-box.packed { background: linear-gradient(180deg, #7fc98c, #4f9e5d); }
-.fx-box.packed::after { content: '✓'; color: #fff; font-weight: 900; position: relative; }
-.fx-box.wrong { animation: fxshake .3s; }
-.fx-pop { position: absolute; top: 8px; font-weight: 900; font-size: 18px; animation: fxfloat .8s forwards; pointer-events: none; }
-.fx-pack { margin-top: 14px; font-size: 22px; padding: 16px; }
-.fx-rules { font-size: 13px; color: #556; margin: 10px 0 0; line-height: 1.4; }
-.fx-result { text-align: center; padding-top: 20px; }
-.fx-result b { font-family: var(--cond); font-size: 60px; display: block; color: #2a8f6e; }
-@keyframes fxbelt { to { background-position: 44px 0; } }
 @keyframes fxpop { from { transform: scale(.94) translateY(6px); opacity: 0; } }
 @keyframes fxdot { 50% { transform: translateY(-4px); background: #999; } }
 @keyframes fxblink { 50% { opacity: .4; } }
 @keyframes fxdrop { 30% { color: #ff5a4a; transform: translateY(3px); } }
-@keyframes fxshake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
-@keyframes fxfloat { to { transform: translateY(-30px); opacity: 0; } }
 @media (max-height: 560px) {
   #s-factory .inner { padding-top: 10px; }
   #s-factory h2 { display: none; }
   .fx-dev { height: 92vh; }
   .fx-side p { font-size: 15px; }
-  .fx-belt { height: 130px; } .fx-box { top: 40px; } .fx-belt::before { top: 42px; }
+}
+/* On a phone the chat takes the whole screen, then shares it with the ending. */
+.fx-cash { font-family: var(--cond); font-size: 24px; letter-spacing: .03em; }
+.fx-cash small { display: block; font-family: system-ui, sans-serif; font-size: 11px; letter-spacing: 0; line-height: 1; }
+@media (max-width: 700px), (max-height: 560px) {
+  .fx-chatting h2, .fx-chatting .sub, .fx-chatting .fx-wallet { display: none; }
+  .fx-chatting .fx-dev.phone { position: fixed; inset: 0; height: auto; max-width: none; border: 0; border-radius: 0; box-shadow: none; }
+  .fx-chatting .fx-dev.phone .fx-bar { padding: calc(10px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) 10px calc(16px + env(safe-area-inset-left)); }
+  .fx-chatting .fx-skip { position: fixed; top: calc(12px + env(safe-area-inset-top)); right: calc(12px + env(safe-area-inset-right)); z-index: 2; }
+  .fx-chatting .fx-skip ~ .fx-wrap .fx-dev.phone .fx-bar { padding-right: calc(104px + env(safe-area-inset-right)); }
+  .fx-chatting .fx-body { padding-left: calc(12px + env(safe-area-inset-left)); padding-right: calc(12px + env(safe-area-inset-right)); }
+  .fx-chatting .fx-msg .fx-b { font-size: 17px; }
+  .fx-chatting .fx-replies { padding: 10px calc(12px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left)); gap: 10px; min-height: 134px; justify-content: center; }
+  .fx-chatting .fx-replies button { min-height: 52px; font-size: 18px; padding: 10px 16px; }
+  .fx-chatting:not(.fx-ended) .fx-side { display: none; }
+  .fx-ended .fx-dev.phone { bottom: 52%; }
+  .fx-ended .fx-side { position: fixed; inset: 48% 0 0 0; max-width: none; overflow-y: auto; padding: 4px 18px calc(12px + env(safe-area-inset-bottom)); }
+  .fx-ended .fx-later p { font-size: 17px; margin: 10px 0; }
+  .fx-ended .fx-later .b { width: 100%; min-height: 52px; }
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  .fx-chatting .fx-replies { flex-direction: row; min-height: 74px; align-items: center; }
+  .fx-chatting .fx-replies button { flex: 1; }
+  .fx-ended .fx-dev.phone { bottom: 0; right: 50%; }
+  .fx-ended .fx-side { inset: 0 0 0 50%; padding-top: 56px; padding-right: calc(18px + env(safe-area-inset-right)); }
 }
 `;
 
@@ -190,10 +175,11 @@ function mount() {
 export function setupFactory(onDone) {
   mount();
   const sec = document.getElementById('s-factory');
+  sec.classList.remove('fx-chatting', 'fx-ended');
   const prof = loadProfile();
   prof.path = 'factory';
   if (!SKILLS.includes(prof.skill)) prof.skill = SKILLS[0];
-  let savings = START_SAVINGS, score = 0;
+  let savings = START_SAVINGS;
   sec.innerHTML = `<div class="inner">
     ${seen() ? '<button class="b small fx-skip" id="fxSkip">Skip</button>' : ''}
     <div class="sub" id="fxSub">Prologue · home</div>
@@ -209,15 +195,17 @@ export function setupFactory(onDone) {
   const dev = $('fxDev'), bar = $('fxBar'), body = $('fxBody'), replies = $('fxReplies'), side = $('fxSide');
   const timers = [];
   const later = (fn, ms) => timers.push(setTimeout(fn, ms));
-  let gameStop = null;
   const fill = (s) => s.replace(/\{name\}/g, heroName(prof)).replace(/\{country\}/g, homeOf(prof).country).replace(/\{city\}/g, homeOf(prof).city).replace(/\{code\}/g, homeOf(prof).code);
   const focusFirst = (root) => setTimeout(() => root.querySelector('button')?.focus({ preventScroll: true }), 30);
-  const finish = () => { timers.forEach(clearTimeout); gameStop?.(); unmountPreview(); saveProfile(prof); onDone?.(prof); };
+  const finish = () => { timers.forEach(clearTimeout); unmountPreview(); saveProfile(prof); onDone?.(prof); };
   $('fxSkip')?.addEventListener('click', finish);
 
+  const agentBar = (status) => {
+    bar.innerHTML = `<div class="fx-av">${AGENT_AVATAR}</div><div class="fx-who"><b>Mr. Tunde · Golden Gate</b><small>${status}</small></div><div class="fx-cash"><small>Savings</small><span id="fxBarCash">$${savings.toLocaleString()}</span></div>`;
+  };
   const pay = (amount) => {
     savings = Math.max(0, savings - amount);
-    $('fxCash').textContent = '$' + savings.toLocaleString();
+    $('fxCash').textContent = $('fxBarCash').textContent = '$' + savings.toLocaleString();
     $('fxMeter').style.width = `${(savings / START_SAVINGS) * 100}%`;
     const w = $('fxWallet');
     w.classList.remove('drop'); void w.offsetWidth; w.classList.add('drop');
@@ -264,8 +252,9 @@ export function setupFactory(onDone) {
   // ---------------- 3. WhatsApp with the agent
   function chatStep() {
     dev.classList.add('phone');
+    sec.classList.add('fx-chatting');
     $('fxUrl').style.display = 'none';
-    bar.innerHTML = `<div class="fx-av">${AGENT_AVATAR}</div><div class="fx-who"><b>Mr. Tunde · Golden Gate</b><small>online</small></div>`;
+    agentBar('online');
     body.innerHTML = '';
     replies.style.display = '';
     $('fxSub').textContent = 'Prologue · two weeks of messages';
@@ -295,16 +284,11 @@ export function setupFactory(onDone) {
       t.innerHTML = `<div class="fx-mav">${AGENT_AVATAR}</div><div class="fx-b"><i></i><i></i><i></i></div>`;
       body.appendChild(t);
       scrollDown();
-      let line = lines[i++];
-      if (line === '{score}') line = scoreLine();
-      later(() => { t.remove(); bubble(line); audio.play('click', null, 0.25); later(next, 300); }, 500 + Math.min(1000, fill(line).length * 16));
+      const line = lines[i++];
+      later(() => { t.remove(); bubble(line); audio.play('click', null, 0.25); later(next, 200); }, 350 + Math.min(450, fill(line).length * 8));
     };
     next();
   }
-  const scoreLine = () => (score >= 12 ? `${score} boxes! The factory manager says you are the best this month 🔥`
-    : score >= 5 ? `${score} boxes. Very good! The factory is happy. You are hired 🎉`
-      : `${score} boxes... small small, they will train you. You are hired anyway 🎉`);
-
   function runStep(n) {
     const step = SCRIPT[n];
     replies.innerHTML = '<div class="fx-hint">Mr. Tunde is typing…</div>';
@@ -315,122 +299,29 @@ export function setupFactory(onDone) {
         audio.play('click', null, 0.4);
         replies.innerHTML = '';
         bubble(mine, 'me');
-        if (step.fee) later(() => { bubble(`💸 You sent $${step.fee}`, 'me paid'); pay(step.fee); }, 450);
+        later(() => { bubble(`💸 You sent $${step.fee}`, 'me paid'); pay(step.fee); }, 300);
         later(() => heSays(answer.filter(Boolean), () => {
-          if (step.game) gameStep(() => runStep(n + 1));
-          else if (n + 1 < SCRIPT.length) runStep(n + 1);
+          if (n + 1 < SCRIPT.length) runStep(n + 1);
           else ending();
-        }), step.fee ? 1100 : 500);
+        }), 700);
       }));
       focusFirst(replies);
     });
   }
 
-  // ---------------- 4. the trial shift: a packing-line mini-game
-  function gameStep(next) {
-    const chat = body.innerHTML;
-    dev.classList.remove('phone');
-    replies.style.display = 'none';
-    bar.innerHTML = '<span class="fx-logo">Golden Gate · Trial shift</span><small>Online assessment</small>';
-    side.innerHTML = `<p>A link opens on your cousin's laptop. A packing line, a timer, and a big red button.</p>`;
-    body.innerHTML = `<div class="fx-game">
-      <div class="fx-hud"><span>Packed <b id="fxScore">0</b></span><span id="fxCombo"></span><span class="fx-time" id="fxTime">0:30</span></div>
-      <div class="fx-belt" id="fxBelt"><div class="fx-zone"></div><div class="fx-stamp" id="fxStamp"><div></div><span></span></div></div>
-      <button class="fx-btn wide fx-pack" id="fxPack" type="button">PACK! (Space / A / tap the belt)</button>
-      <p class="fx-rules">Hit PACK when a box is inside the yellow zone. Leave the red, damaged boxes alone. The belt speeds up.</p>
-    </div>`;
-    const belt = $('fxBelt'), stamp = $('fxStamp');
-    const boxes = [];
-    let t = 0, spawnIn = 0.4, speed = 150, combo = 0, done = false, raf = 0, last = performance.now();
-    score = 0;
-    const zone = () => { const w = belt.clientWidth; return [w * 0.62, w * 0.62 + 96]; };
-    const pop = (text, color, x) => {
-      const d = document.createElement('div');
-      d.className = 'fx-pop';
-      d.style.left = `${x}px`; d.style.color = color;
-      d.textContent = text;
-      belt.appendChild(d);
-      setTimeout(() => d.remove(), 800);
-    };
-    const press = () => {
-      if (done) return;
-      stamp.classList.add('down');
-      setTimeout(() => stamp.classList.remove('down'), 110);
-      const [z0, z1] = zone();
-      const hit = boxes.find((b) => !b.done && b.x + 31 > z0 && b.x + 31 < z1);
-      if (!hit) { combo = 0; pop('Miss', '#ffd23a', z0); audio.play('empty', null, 0.4); }
-      else if (hit.bad) { hit.done = true; hit.el.classList.add('wrong'); combo = 0; score = Math.max(0, score - 1); pop('Damaged! −1', '#ff6a5a', z0); audio.play('hurt', null, 0.3); }
-      else { hit.done = true; hit.el.classList.add('packed'); combo++; score += combo >= 5 ? 2 : 1; pop(combo >= 5 ? `+2 combo ×${combo}` : '+1', '#7dffa0', z0); audio.play('melee', null, 0.35); }
-      $('fxScore').textContent = score;
-      $('fxCombo').textContent = combo >= 3 ? `🔥 ${combo} in a row` : '';
-    };
-    $('fxPack').addEventListener('click', press);
-    belt.addEventListener('pointerdown', (e) => { e.preventDefault(); press(); });
-    const key = (e) => { if (e.code === 'Space' && document.activeElement !== $('fxPack')) { e.preventDefault(); press(); } };
-    window.addEventListener('keydown', key);
-    const stop = () => { done = true; cancelAnimationFrame(raf); window.removeEventListener('keydown', key); gameStop = null; };
-    gameStop = stop;
-    const frame = (now) => {
-      const dt = Math.min(0.05, (now - last) / 1000);
-      last = now;
-      if (!belt.isConnected) { stop(); return; }
-      t += dt;
-      speed = 150 + t * 7;
-      belt.style.setProperty('--belt', `${(44 / speed).toFixed(3)}s`);
-      spawnIn -= dt;
-      if (spawnIn <= 0) {
-        spawnIn = Math.max(0.55, 1.15 - t * 0.02) + Math.random() * 0.35;
-        const el = document.createElement('div');
-        const bad = t > 3 && Math.random() < 0.22;
-        el.className = 'fx-box' + (bad ? ' bad' : '');
-        el.textContent = bad ? '✕' : '';
-        belt.appendChild(el);
-        boxes.push({ el, x: -70, bad, done: false });
-      }
-      for (let i = boxes.length - 1; i >= 0; i--) {
-        const b = boxes[i];
-        b.x += speed * dt;
-        b.el.style.transform = `translateX(${b.x}px)`;
-        if (!b.done && !b.bad && b.x + 31 > zone()[1] + 4) { b.done = true; combo = 0; $('fxCombo').textContent = ''; }
-        if (b.x > belt.clientWidth + 10) { b.el.remove(); boxes.splice(i, 1); }
-      }
-      const left = Math.max(0, 30 - t);
-      $('fxTime').textContent = `0:${String(Math.ceil(left)).padStart(2, '0')}`;
-      if (left <= 0) {
-        stop();
-        audio.play('objective', null, 0.5);
-        body.innerHTML = `<div class="fx-result"><p>Shift over</p><b>${score}</b><p>boxes packed</p><button class="fx-btn" id="fxBack" type="button">Back to WhatsApp</button></div>`;
-        $('fxBack').addEventListener('click', () => {
-          dev.classList.add('phone');
-          bar.innerHTML = `<div class="fx-av">${AGENT_AVATAR}</div><div class="fx-who"><b>Mr. Tunde · Golden Gate</b><small>online</small></div>`;
-          body.innerHTML = chat;
-          replies.style.display = '';
-          side.innerHTML = `<p>He answers before you can put the phone down.</p>`;
-          scrollDown();
-          next();
-        });
-        focusFirst(body);
-        return;
-      }
-      raf = requestAnimationFrame(frame);
-    };
-    raf = requestAnimationFrame(frame);
-    setTimeout(() => $('fxPack')?.focus({ preventScroll: true }), 30);
-  }
-
-  // ---------------- 5. Moscow
+  // ---------------- 4. Moscow
   function ending() {
     replies.innerHTML = '';
     replies.style.display = 'none';
     markSeen();
     later(() => {
-      bar.innerHTML = `<div class="fx-av">${AGENT_AVATAR}</div><div class="fx-who"><b>Mr. Tunde · Golden Gate</b><small>last seen 3 days ago</small></div>`;
+      sec.classList.add('fx-ended');
+      agentBar('last seen 3 days ago');
       body.insertAdjacentHTML('beforeend', `<div class="fx-msg me"><div class="fx-b">I landed. Where is your partner?</div></div><div class="fx-msg me"><div class="fx-b">Mr. Tunde??</div></div><div class="fx-end"><b>✓ Delivered, never read.</b>This number is no longer on WhatsApp.</div>`);
       scrollDown();
       $('fxSub').textContent = 'Prologue · three weeks later';
       $('fxTitle').textContent = 'Sheremetyevo Airport, Moscow';
-      side.innerHTML = `<div class="fx-later"><p>There is no flight to Almaty on the departures board. There never was.</p>
-        <p>You have $${savings.toLocaleString()} left of $${START_SAVINGS.toLocaleString()} saved. Mr. Tunde's number is switched off.</p>
+      side.innerHTML = `<div class="fx-later"><p>There is no flight to Almaty on the departures board. You have $${savings.toLocaleString()} left.</p>
         <p>Two men in uniform are holding a card with your name on it. "Your agent sent us," one says, and takes your passport "for registration".</p>
         <div class="btns"><button class="b primary" id="fxGo">Go with them</button></div></div>`;
       $('fxGo').addEventListener('click', finish);
