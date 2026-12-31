@@ -40,7 +40,7 @@ export class Drone {
     this.game.fx.electric(this.pos, 1);
     this.game.fx.explosion(this.pos, 0.35);
     audio.play('explosion', this.pos, 0.35);
-    if (src && src.isHuman) { this.game.momentum.add(6, src); this.game.popup('Drone down', src, 'kill'); }
+    if (src && src.isHuman) { this.game.momentum.add(6, src); this.game.popup('Drone down', src, 'kill'); this.game.fightBack(src); }
   }
 
   update(dt) {
@@ -124,7 +124,7 @@ export class AttackDrone {
       this.game.fx.electric(this.pos, 1);
       this.game.fx.explosion(this.pos, 0.45);
       audio.play('explosion', this.pos, 0.4);
-      if (src && src.isHuman) { this.game.momentum.add(5, src); this.game.popup('FPV drone down', src, 'kill'); }
+      if (src && src.isHuman) { this.game.momentum.add(5, src); this.game.popup('FPV drone down', src, 'kill'); this.game.fightBack(src); }
     }
     this.onEnd?.(this, !detonated, src);
   }

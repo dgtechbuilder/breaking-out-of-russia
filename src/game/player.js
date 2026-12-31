@@ -141,7 +141,16 @@ export class Player extends Actor {
 
   setDowned(v) {
     if (v) {
-      if (this.weapons[1] && this.cur !== 1) this.switchTo(1);
+      // Fight on with the pistol, or the rifle if there is none. Always with something to shoot.
+      const g = this.game, ok = (w) => w && !w.def.melee && !w.def.projectile;
+      this.canFight = !g.truce && !g.stage.unarmed && !g.stage.weaponsDown?.(g, this);
+      if (this.canFight) {
+        if (!ok(this.weapons[1]) && !(ok(this.weapons[0]) && this.weapons[0].mag + this.weapons[0].reserve > 0)) this.weapons[1] = new Weapon('makarov');
+        const side = this.weapons[1];
+        if (ok(side)) side.reserve = Math.max(side.reserve, side.magSize * 3);
+      }
+      const slot = this.weapons[1] ? 1 : ok(this.weapons[0]) ? 0 : this.cur;
+      if (this.cur !== slot) this.switchTo(slot);
       this.ads = 0;
       this.sliding = 0;
       this.reloadT = 0;
@@ -307,16 +316,14 @@ export class Player extends Actor {
     const padReloadBlocked = inputKind(this) === 'pad' && pr;
 
     // ---------------- Weapons ----------------
-    if (!this.downed || this.cur === 1) {
-      if (it.slot >= 0 && !this.downed) this.switchTo(it.slot);
-      if (it.cycle && !this.downed) this.cycle(it.cycle > 0 ? 1 : -1);
-    }
+    if (it.slot >= 0 && !this.downed) this.switchTo(it.slot);
+    if (it.cycle && !this.downed) this.cycle(it.cycle > 0 ? 1 : -1);
     this.switchT = Math.max(0, this.switchT - dt);
     this.meleeT = Math.max(0, this.meleeT - dt);
     w.cool = Math.max(0, w.cool - dt);
     if (this.gadget) { this.gadget.t -= dt; if (this.gadget.t <= 0) { this.gadget = null; this.rebuildViewmodel(); } }
 
-    const canUse = !this.downed || this.cur === 1;
+    const canUse = !this.downed || !w.def.projectile;
     const wantAds = it.ads && canUse && !w.def.melee && this.switchT <= 0 && !this.gadget && this.rollT <= 0;
     this.ads = damp(this.ads, wantAds ? 1 : 0, 16, dt);
 
@@ -379,7 +386,7 @@ export class Player extends Actor {
     this.updateBody(dt);
     // Find the assist target for the next frame (uses the updated camera).
     const S2 = assistStrength(this);
-    this.assist = (S2 > 0 || autoFireOn(this)) && !this.downed ? findAssistTarget(g, this, 0.05 + 0.07 * S2) : null;
+    this.assist = (S2 > 0 || autoFireOn(this)) ? findAssistTarget(g, this, 0.05 + 0.07 * S2) : null;
   }
 
   rumble(s, w, ms) { this.input?.rumble?.(s, w, ms); }
@@ -399,7 +406,7 @@ export class Player extends Actor {
     if (!this.onGround) spread += 0.03;
     if (this.sliding > 0) spread += 0.01;
     if (this.sprinting) spread += 0.012 * (1 - this.ads);
-    if (this.downed) spread += 0.02;
+    if (this.downed) spread += 0.008;
     const origin = this.camera.getWorldPosition(new THREE.Vector3());
     const dir = this.camera.getWorldDirection(new THREE.Vector3());
     // Bullet magnetism: shots that would just miss bend onto the target.

@@ -38,8 +38,8 @@ works — ES modules just need to be served over HTTP, not opened as `file://`.)
   controls: floating joystick, drag-to-look (also from the FIRE button), auto-fire, lighter graphics
   and Recruit difficulty by default.
 - **Squad of four** — AI brothers follow you, flank, fight, scavenge weapons off the dead and
-  **revive downed squadmates**. Get downed yourself and you can still fight with your pistol
-  while you bleed out.
+  **revive downed squadmates**. Get downed yourself and you have 20 seconds to fight on with
+  your pistol: kill the enemies around you (three at most) and you get back up.
 - **Local co-op, 1–4 players** — split-screen. Player 1 uses keyboard + mouse; plug in up to three
   gamepads and press **A / Start** in *Squad & Co-op* to join. Each human replaces an AI squadmate.
 - **Looted loadouts** — start with nothing but an entrenching tool. Strip AK-74s, RPKs, Makarovs

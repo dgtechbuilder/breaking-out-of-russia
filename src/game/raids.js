@@ -65,7 +65,7 @@ export class FpvDrone {
     this.game.fx.electric(this.pos, 1);
     this.game.fx.explosion(this.pos, 0.45);
     audio.play('explosion', this.pos, 0.4);
-    if (src && src.isHuman) { this.game.momentum.add(5, src); this.game.popup('Drone down', src, 'kill'); }
+    if (src && src.isHuman) { this.game.momentum.add(5, src); this.game.popup('Drone down', src, 'kill'); this.game.fightBack(src); }
   }
 
   detonate() {
