@@ -5,6 +5,7 @@ import { setHeldGunMesh } from './humanoid.js';
 import { makePlant } from './nature.js';
 import { addSurface } from './surface.js';
 import { settings } from './input.js';
+import { atlasMaterial, bakeAtlas, compact, foldable } from './atlas.js';
 
 const matCache = new Map();
 /**
@@ -13,16 +14,20 @@ const matCache = new Map();
  * opts.surf names a weathered surface from surface.js: concrete, block, brick, siding, grain, metal…
  */
 export function mat(color, opts = {}) {
-  const key = `${color}|${opts.emissive || ''}|${opts.ei || ''}|${opts.rough || ''}|${opts.metal || ''}|${opts.transparent || ''}|${opts.edge || ''}|${opts.surf ? opts.surf + settings.lowQuality : ''}`;
+  const key = `${color}|${opts.emissive || ''}|${opts.ei || ''}|${opts.rough || ''}|${opts.metal || ''}|${opts.transparent || ''}|${opts.edge || ''}|${opts.surf || ''}|${settings.lowQuality}`;
   let m = matCache.get(key);
   if (!m) {
-    m = new THREE.MeshStandardMaterial({
-      color, roughness: opts.rough ?? 0.85, metalness: opts.metal ?? 0.05,
+    const low = settings.lowQuality;
+    m = new (low ? THREE.MeshLambertMaterial : THREE.MeshStandardMaterial)({
+      color, ...(low ? {} : { roughness: opts.rough ?? 0.85, metalness: opts.metal ?? 0.05 }),
       emissive: opts.emissive ?? 0x000000, emissiveIntensity: opts.ei ?? 1,
       transparent: !!opts.transparent, opacity: opts.opacity ?? 1,
     });
     if (opts.edge) addEdges(m, opts.edge);
-    if (opts.surf) { m.userData.surf = opts.surf; addSurface(m, opts.surf); }
+    if (opts.surf) m.userData.surf = opts.surf;
+    // Phones fold every solid colour into one shared material when parts are merged (atlas.js).
+    if (low) { if (!opts.emissive && !opts.transparent) m.userData.paint = { surf: opts.surf, edge: opts.edge || 0, metal: opts.metal || 0 }; }
+    else if (opts.surf) addSurface(m, opts.surf);
     matCache.set(key, m);
   }
   return m;
@@ -52,24 +57,32 @@ export function addEdges(m, strength = 1) {
  * Bake a group of static meshes into one mesh per material (a big draw-call saver for props
  * built from many boxes). Returns a new Group positioned like the source.
  */
-export function mergeGroup(src, { castShadow = true, receiveShadow = true } = {}) {
+export function mergeGroup(src, { castShadow = true, receiveShadow = true, least = 0 } = {}) {
   src.updateMatrixWorld(true);
   const inv = new THREE.Matrix4().copy(src.matrixWorld).invert();
-  const byMat = new Map();
+  const byMat = new Map(), solid = [];
   src.traverse((o) => {
     if (!o.isMesh || Array.isArray(o.material)) return;
     const m4 = new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld);
+    if (settings.lowQuality && foldable(o.material)) {
+      if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+      if (o.geometry.boundingSphere.radius * m4.getMaxScaleOnAxis() < least) return;
+      solid.push([o.geometry, m4, o.material]); return; }
     (byMat.get(o.material) || byMat.set(o.material, []).get(o.material)).push([o.geometry, m4]);
   });
   const out = new THREE.Group();
   out.position.copy(src.position); out.rotation.copy(src.rotation); out.scale.copy(src.scale);
+  if (solid.length) byMat.set(atlasMaterial(), solid);
   for (const [material, list] of byMat) {
-    const mesh = new THREE.Mesh(bakeGeometry(list), material);
+    const mesh = new THREE.Mesh(list === solid ? bakeAtlas(list) : bakeGeometry(list), material);
     mesh.castShadow = castShadow; mesh.receiveShadow = receiveShadow;
     out.add(mesh);
   }
   return out;
 }
+
+/** Phones only: fold the solid parts of a model that is built during play into one mesh. */
+export const mergeInPlace = (o) => (settings.lowQuality ? compact(o) : o);
 
 export function box(w, h, d, material, x = 0, y = 0, z = 0, parent = null) {
   const m = new THREE.Mesh(boxGeo(w, h, d), material);
@@ -115,6 +128,7 @@ export function hull(w, h, d, { f = 0, b = 0, s = 0, l = s, r = s }, material, x
 const ringCache = new Map();
 /** Torus lying flat (tyres, wire coils, rims). */
 export function ring(r, t, material, x = 0, y = 0, z = 0, parent = null, seg = 14) {
+  if (settings.lowQuality) seg = Math.min(seg, 8);
   const k = `${r}|${t}|${seg}`;
   let g = ringCache.get(k);
   if (!g) { g = new THREE.TorusGeometry(r, t, seg > 10 ? 7 : 3, seg); g.rotateX(Math.PI / 2); ringCache.set(k, g); }
@@ -144,7 +158,7 @@ function proto(key, build) {
   if (!p) {
     const g = new THREE.Group();
     build(g);
-    p = mergeGroup(g);
+    p = mergeGroup(g, { least: 0.1 }); // phones leave out wheel nuts and the like
     p.traverse((o) => { if (o.isMesh) o.geometry.parameters = { shared: true }; });
     protos.set(k, p);
   }
@@ -153,6 +167,7 @@ function proto(key, build) {
 
 const cylCache = new Map();
 export function cyl(rt, rb, h, material, seg = 10, x = 0, y = 0, z = 0, parent = null) {
+  if (settings.lowQuality) seg = Math.min(seg, Math.max(rt, rb) < 0.06 ? 5 : 8);
   const k = `${rt}|${rb}|${h}|${seg}`;
   let g = cylCache.get(k);
   if (!g) { g = new THREE.CylinderGeometry(rt, rb, h, seg); cylCache.set(k, g); }
@@ -172,8 +187,24 @@ const C = {
   olive: () => mat(0x4b5233, { rough: 0.8 }),
 };
 
+// Each gun is built once per set of attachments, then every soldier and pickup shares it.
+const gunProtos = new Map();
 /** Gun model pointing down -Z. Returns group with .muzzle (Object3D) and .length. */
 export function makeGun(type, att = {}) {
+  const k = `${type}|${Object.keys(att).filter((a) => att[a]).sort()}|${settings.lowQuality}`;
+  let p = gunProtos.get(k);
+  if (!p) {
+    const src = buildGun(type, att);
+    p = { length: src.length, muzzle: src.muzzle.position.clone(), model: mergeGroup(src) };
+    for (const o of p.model.children) o.geometry.parameters = { shared: true };
+    gunProtos.set(k, p);
+  }
+  const g = p.model.clone(), muzzle = new THREE.Object3D();
+  muzzle.position.copy(p.muzzle); g.add(muzzle);
+  g.muzzle = muzzle; g.length = p.length;
+  return g;
+}
+function buildGun(type, att) {
   const g = new THREE.Group();
   const muzzle = new THREE.Object3D();
   let len = 0.7;

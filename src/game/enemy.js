@@ -6,16 +6,24 @@ import { rand, pick, dist2D, yawTo, chance, clamp } from '../core/util.js';
 import { audio } from '../core/audio.js';
 import { issueKit } from './ordnance.js';
 
+// Everyone on the other side wears one of two looks, so their models, textures and distant pictures are
+// shared. What they carry and how they fight still depends on the type below.
+export const ENEMY_LOOKS = [
+  { gun: 'ak74', look: { uniform: true, skin: PALETTE.skinLight[0], faceShape: 'square', top: 0x6a7359, pants: 0x596149, hat: 'helmet', vest: 0x454c3b, gloves: 0x2a2a26 } },
+  { gun: 'rpk', look: { skin: PALETTE.skinLight[0], faceShape: 'gaunt', top: 0x59616b, pants: 0x4a5059, hat: 'balaclava', hatColor: 0x33383f, vest: 0x2f343b, gloves: 0x24262a } },
+];
+const SOLDIER = 0, HEAVY = 1;
+
 export const ENEMY_TYPES = {
-  rifleman: { hp: 100, weapon: 'ak74', pref: [10, 22], acc: 0.42, look: { uniform: true, top: 0x6a7359, pants: 0x596149, hat: 'helmet', vest: 0x454c3b, gloves: 0x2a2a26 }, drop: 'ak74' },
-  gunner: { hp: 140, weapon: 'rpk', pref: [14, 28], acc: 0.38, look: { uniform: true, top: 0x666f58, pants: 0x565d49, hat: 'ushanka', hatColor: 0x5a4a35, vest: 0x424937, beard: 'mustache', hairColor: 0x6b4a2a }, drop: 'rpk' },
-  officer: { hp: 90, weapon: 'makarov', pref: [8, 16], acc: 0.45, look: { faceShape: 'gaunt', top: 0x5c6a50, pants: 0x4a5441, hat: 'peaked', hatColor: 0x3b4a3a, glasses: 'shades', beard: 'mustache', hairColor: 0x3a2a1c }, drop: 'makarov', speed: 4.6 },
-  grenadier: { hp: 110, weapon: 'ak74gl', pref: [18, 30], acc: 0.38, look: { uniform: true, top: 0x66694e, pants: 0x565a45, hat: 'helmet', hatColor: 0x6a5a34, vest: 0x6a5a34, gloves: 0x2a2a26 }, drop: 'ak74' },
-  breacher: { hp: 130, weapon: 'saiga', pref: [3, 6], acc: 0.6, look: { top: 0x2b2e33, pants: 0x24262a, hat: 'balaclava', hatColor: 0x1c1e22, vest: 0x15171a, gloves: 0x1c1c1c }, drop: 'makarov', speed: 5.6 },
-  rocketeer: { hp: 100, weapon: 'rpg', pref: [20, 40], acc: 0.4, look: { uniform: true, top: 0x6e6d57, pants: 0x596149, hat: 'balaclava', hatColor: 0x23262a, vest: 0x454c3b, backpack: 0x4a4a38, gloves: 0x1c1c1c }, drop: 'rpg' },
-  sniper: { hp: 90, weapon: 'svd', static: true, acc: 0.55, look: { faceShape: 'gaunt', top: 0xcfd4d0, pants: 0xbcc1bd, hat: 'ghillie', gloves: 0xdfe3e0 }, drop: 'ak74', part: 'optic', sight: 170 },
-  mg: { hp: 160, weapon: 'pkm', static: true, acc: 0.34, look: { uniform: true, top: 0x666f58, pants: 0x565d49, hat: 'helmet', goggles: false, vest: 0x424937, beard: 'beard', hairColor: 0x5a3a22 }, drop: 'rpk', sight: 110 },
-  driver: { hp: 150, weapon: null, static: true, acc: 0, look: { uniform: true, top: 0x6a7359, pants: 0x596149, hat: 'beanie', hatColor: 0x2f3329 } },
+  rifleman: { hp: 100, weapon: 'ak74', pref: [10, 22], acc: 0.42, look: SOLDIER, drop: 'ak74' },
+  gunner: { hp: 140, weapon: 'rpk', pref: [14, 28], acc: 0.38, look: HEAVY, drop: 'rpk' },
+  officer: { hp: 90, weapon: 'makarov', pref: [8, 16], acc: 0.45, look: HEAVY, drop: 'makarov', speed: 4.6 },
+  grenadier: { hp: 110, weapon: 'ak74gl', pref: [18, 30], acc: 0.38, look: SOLDIER, drop: 'ak74' },
+  breacher: { hp: 130, weapon: 'saiga', pref: [3, 6], acc: 0.6, look: HEAVY, drop: 'makarov', speed: 5.6 },
+  rocketeer: { hp: 100, weapon: 'rpg', pref: [20, 40], acc: 0.4, look: HEAVY, drop: 'rpg' },
+  sniper: { hp: 90, weapon: 'svd', static: true, acc: 0.55, look: SOLDIER, drop: 'ak74', part: 'optic', sight: 170 },
+  mg: { hp: 160, weapon: 'pkm', static: true, acc: 0.34, look: HEAVY, drop: 'rpk', sight: 110 },
+  driver: { hp: 150, weapon: null, static: true, acc: 0, look: SOLDIER },
 };
 
 const STAGGER = 0.42; // seconds
@@ -24,7 +32,7 @@ const _v = new THREE.Vector3();
 export class Enemy extends Soldier {
   constructor(game, type, pos, opts = {}) {
     const T = ENEMY_TYPES[type];
-    super(game, 'enemy', { skin: pick(PALETTE.skinLight), ...T.look });
+    super(game, 'enemy', ENEMY_LOOKS[T.look].look);
     this.type = type;
     this.T = T;
     this.hp = this.maxHp = T.hp * (game.diff.enemyHp || 1);

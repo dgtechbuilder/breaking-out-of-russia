@@ -84,7 +84,13 @@ works — ES modules just need to be served over HTTP, not opened as `file://`.)
   (`src/game/waves.js`).
 - **Weathered surfaces** — cracked concrete, brick under flaking plaster, planks, rust and canvas are
   painted by the shaders in `src/core/surface.js` (pass `surf: 'brick'` etc. to `mat()`); `wall()`
-  adds posts, copings and broken tops. Low graphics keeps the paint but skips the relief.
+  adds posts, copings and broken tops. On low graphics
+  (the phone default) `src/core/atlas.js` paints those surfaces once into one small shared texture, and
+  every solid prop is merged into one shared material, so a level takes a third of the draw calls.
+  Trees, bushes and enemies further than about 18 m are flat pictures of their own models
+  (`src/core/flat.js`), and each kind of tree has one shared model.
+- **Two enemy looks** — every enemy wears one of two shared looks (`ENEMY_LOOKS` in
+  `src/game/enemy.js`); weapons and tactics still vary by type.
 - **Barricades outside the barracks** — timber, tyres, barbed wire, tank traps and concrete blocks
   give you cover from the first step. Bullets pass through wire.
 - **Cover everywhere** — shipping containers, jersey barriers, sand-basket walls, sheds and ruined

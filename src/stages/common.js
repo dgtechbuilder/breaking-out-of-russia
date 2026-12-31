@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { mat, box, cyl, hull, ring, mergeGroup, makeTree, makeLamp } from '../core/models.js';
 import { makePlant } from '../core/nature.js';
+import { FLORA } from '../core/flat.js';
 import { rand } from '../core/util.js';
 import { settings } from '../core/input.js';
 
@@ -227,7 +228,13 @@ const bagGs = {};
 function bagGeo() {
   const low = settings.lowQuality;
   if (bagGs[low]) return bagGs[low];
-  const bagG = bagGs[low] = new THREE.SphereGeometry(1, low ? 6 : 10, low ? 4 : 6);
+  if (low) { // phones: a box with every corner rounded off by smooth shading
+    const g = bagGs[low] = new THREE.BoxGeometry(0.62, 0.225, 0.4), P = g.attributes.position, N = g.attributes.normal;
+    for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i); if (y > 0) P.setXYZ(i, x * 0.86, y, z * 0.7); N.setXYZ(i, N.getX(i) + x, N.getY(i) + y * 4, N.getZ(i) + z * 1.5); }
+    N.needsUpdate = true; g.normalizeNormals(); g.parameters.shared = true;
+    return g;
+  }
+  const bagG = bagGs[low] = new THREE.SphereGeometry(1, 10, 6);
   bagG.parameters.shared = true;
   const P = bagG.attributes.position, sq = (v, e) => Math.sign(v) * Math.abs(v) ** e;
   for (let i = 0; i < P.count; i++) P.setXYZ(i, sq(P.getX(i), 0.6) * 0.33, sq(P.getY(i), 0.7) * 0.122, sq(P.getZ(i), 0.65) * 0.225);
@@ -406,13 +413,17 @@ export function pointLight(scene, x, y, z, color = 0xffd8a0, intensity = 8, dist
   return l;
 }
 
+/** Put a plant in the ground. Phones hand it to Flora, which draws distant ones as flat cards. */
+function plant(world, p, x, z, snowy = true) {
+  const turn = rand(0, 6), { kind } = p.userData;
+  if (settings.lowQuality && snowy && FLORA.includes(kind)) { world.flora.push([kind, x, z, p.scale.x, turn]); return; }
+  p.position.set(x, 0, z); p.rotation.y = turn;
+  world.addStatic(p);
+}
+
 export function tree(world, x, z, s = 1, snowy = true) {
-  const t = makeTree(s, snowy);
-  t.position.set(x, 0, z);
-  t.rotation.y = rand(0, 6);
-  world.addStatic(t);
+  plant(world, makeTree(s, snowy), x, z, snowy);
   world.addCollider(x - 0.2 * s, 0, z - 0.2 * s, x + 0.2 * s, 3 * s, z + 0.2 * s, { material: 'wood' });
-  return t;
 }
 
 /** Scatter bushes, rocks and stumps. No colliders: they are too low to be cover. spot() => [x, z]. */
@@ -422,8 +433,7 @@ export function undergrowth(world, n, spot, snowy = true) {
     if (!free(world, x - 0.6, z - 0.6, x + 0.6, z + 0.6, 0.05, 1)) continue;
     if ((world.indoor || []).some((r) => x > r[0] - 0.5 && x < r[2] + 0.5 && z > r[1] - 0.5 && z < r[3] + 0.5)) continue;
     const p = makePlant(k < 0.6 ? 'bush' : k < 0.88 ? 'rock' : 'stump', k < 0.6 ? rand(0.6, 1.1) : rand(0.35, 0.8), snowy);
-    p.position.set(x, 0, z); p.rotation.y = rand(0, 6);
-    world.addStatic(p);
+    plant(world, p, x, z, snowy);
   }
 }
 
@@ -438,9 +448,8 @@ export function copse(world, n, spot, s0 = 0.9, s1 = 1.5) {
 /** Background forest: visual only, for ground nobody can reach. */
 export function forest(world, n, spot, s0 = 1.1, s1 = 2.2) {
   for (let i = 0; i < n; i++) {
-    const [x, z] = spot(), t = makeTree(rand(s0, s1));
-    t.position.set(x, 0, z); t.rotation.y = rand(0, 6);
-    world.addStatic(t);
+    const [x, z] = spot();
+    plant(world, makeTree(rand(s0, s1)), x, z);
   }
 }
 

@@ -47,7 +47,7 @@ function earthAt(x, z) {
 
 /** Ground with drifts, bare earth and fine grain instead of one flat colour. */
 export function groundMaterial(env) {
-  const m = new THREE.MeshStandardMaterial({ color: env.ground, roughness: 1, metalness: 0,
+  const m = new (lo() ? THREE.MeshLambertMaterial : THREE.MeshStandardMaterial)({ color: env.ground, ...(lo() ? {} : { roughness: 1, metalness: 0 }),
     polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 32 }); // keeps roads from flickering into the ground
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { uPatch: { value: patchTexture() }, uEarth: { value: new THREE.Color(env.earth ?? 0x5b5540) }, uAmt: { value: env.earthAmount ?? 0.8 }, uScroll: wind.scroll });
@@ -135,7 +135,7 @@ export function grassPatch(spots, tone = 1) {
 export function growGrass(world, [x0, z0, x1, z1], { avoid = [], density = 3, tone = 1 } = {}) {
   const T = 16, tiles = [];
   const indoor = world.indoor || [];
-  const den = density * (lo() ? 0.4 : 1);
+  const den = density * (lo() ? 0.24 : 1);
   for (let tx = x0; tx < x1; tx += T) for (let tz = z0; tz < z1; tz += T) {
     const near = world.colliders.filter((c) => c.min.y < 0.4 && c.max.x > tx && c.min.x < tx + T && c.max.z > tz && c.min.z < tz + T);
     const spots = [];
@@ -162,9 +162,10 @@ export function growGrass(world, [x0, z0, x1, z1], { avoid = [], density = 3, to
 const leafMats = new Map();
 /** Vertex-coloured material that sways more the higher up it is. Works on batched world geometry. */
 function plantMaterial(sway) {
-  if (leafMats.has(sway)) return leafMats.get(sway);
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, side: THREE.DoubleSide });
-  m.customProgramCacheKey = () => 'plant' + sway;
+  const key = sway + (lo() ? 'L' : 'H');
+  if (leafMats.has(key)) return leafMats.get(key);
+  const m = new (lo() ? THREE.MeshLambertMaterial : THREE.MeshStandardMaterial)({ vertexColors: true, ...(lo() ? {} : { roughness: 0.95, metalness: 0 }), side: THREE.DoubleSide });
+  m.customProgramCacheKey = () => 'plant' + key;
   m.onBeforeCompile = (s) => {
     s.uniforms.uTime = wind.time;
     s.vertexShader = 'uniform float uTime;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -175,7 +176,7 @@ function plantMaterial(sway) {
     transformed.z += cos(ph * 0.83) * k * 0.6;
   }`);
   };
-  leafMats.set(sway, m);
+  leafMats.set(key, m);
   return m;
 }
 
@@ -285,7 +286,7 @@ const BUILD = {
     return out;
   },
   rock(r, snowy) {
-    const g = new THREE.IcosahedronGeometry(0.5, 1), P = g.attributes.position, jit = new Map();
+    const g = new THREE.IcosahedronGeometry(0.5, lo() ? 0 : 1), P = g.attributes.position, jit = new Map();
     for (let k = 0; k < P.count; k++) { const key = `${P.getX(k).toFixed(2)}${P.getY(k).toFixed(2)}${P.getZ(k).toFixed(2)}`; if (!jit.has(key)) jit.set(key, 0.8 + r() * 0.4); const j = jit.get(key); P.setXYZ(k, P.getX(k) * j * 1.2, Math.max(-0.1, P.getY(k) * j * 0.75 + 0.14), P.getZ(k) * j); }
     g.computeVertexNormals();
     return [[g, (x, y, z, ny, i) => (snowy && ny > 0.7 ? 0xe2e8ec : tint(0x74716a, 0.8 + ((i / 3) | 0) % 5 * 0.07))]];
@@ -299,13 +300,17 @@ const BUILD = {
 };
 const SWAY = { fir: 0.01, pine: 0.012, birch: 0.018, bush: 0.03, rock: 0, stump: 0 };
 const plantCache = new Map();
+/** The shared mesh parts of a snowy plant, for instancing. */
+export const plantParts = (kind) => makePlant(kind).children[0];
 /** A plant as a Group with one shared mesh. kind: fir | pine | birch | bush | rock | stump. */
 export function makePlant(kind, scale = 1, snowy = true) {
-  const v = Math.floor(Math.random() * 3), key = `${lo()}|${kind}|${snowy}|${v}`;
+  const v = lo() ? 0 : Math.floor(Math.random() * 3), key = // phones share one model of each kind
+    `${lo()}|${kind}|${snowy}|${v}`;
   if (!plantCache.has(key)) { const r = rng(101 + v * 977 + kind.length * 31); for (let i = 0; i < 5; i++) r(); plantCache.set(key, weld(BUILD[kind](r, snowy))); }
   const g = new THREE.Group(), m = new THREE.Mesh(plantCache.get(key), plantMaterial(SWAY[kind]));
   m.castShadow = kind !== 'bush'; m.receiveShadow = kind === 'rock' || kind === 'stump';
   g.add(m);
   g.scale.setScalar(scale);
+  g.userData.kind = kind;
   return g;
 }
