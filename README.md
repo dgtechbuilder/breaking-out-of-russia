@@ -81,7 +81,9 @@ works — ES modules just need to be served over HTTP, not opened as `file://`.)
   spot you in the dark, and they shoot worse (`src/game/lights.js`).
 - **Red barrels explode** when shot, and set each other off.
 - **Waves on the way out** — five waves close in as you push from the barracks through the gate
-  (`src/game/waves.js`).
+  (`src/game/waves.js`). The camp wakes up slowly: only a few guards for the first two minutes of
+  the breakout, then bigger waves, trucks and ambushes the longer you stay (`RAMP` in
+  `src/stages/camp.js`).
 - **Weathered surfaces** — cracked concrete, brick under flaking plaster, planks, rust and canvas are
   painted by the shaders in `src/core/surface.js` (pass `surf: 'brick'` etc. to `mat()`); `wall()`
   adds posts, copings and broken tops. On low graphics
@@ -119,10 +121,8 @@ drag to turn. That name and look carry through every stage: the briefings, the H
 and your 3D model in game.
 
 **Prologue: A job abroad.** A jobs site lists one live vacancy: Factory Packer in Almaty,
-Kazakhstan. Fill in the application, then haggle with the agent Mr. Tunde on WhatsApp while a stack
-of fees drains your savings. His "trial shift" is a 30-second packing-line mini-game (pack the good
-boxes in the yellow zone, leave the damaged red ones; Space / A / tap). Whatever you score, you're
-hired. The ticket routes through Moscow, and there is no connecting flight.
+Kazakhstan. Fill in the application, then answer the agent Mr. Tunde on WhatsApp: three taps, three
+fees, and your savings are gone. On a phone the chat fills the screen. The ticket routes through Moscow, and there is no connecting flight.
 
 **Prologue: Looking for love.** The dating path opens on your phone. Create your profile on the
 Sweetline dating app over three short pages (name and country, age and skin, hair and shirt), then choose who to talk to:
@@ -220,7 +220,7 @@ src/story/path.js     prologue: pick the dating or factory-job opening (Start Ca
 src/story/profile.js  your character (name, home, look), saved and used in every stage
 src/story/creator.js  character-creation fields + 3D preview, shared by both openings
 src/story/preview3d.js turntable that shows 3D characters in menus
-src/story/factory.js  prologue: job application, agent chat with fees, packing-line mini-game
+src/story/factory.js  prologue: job application, short agent chat with fees
 src/story/dating.js   prologue: dating-app profile, swiping + chat
 src/story/matches.js  the five women on the app: portraits, bios and conversations
 src/story/contract.js prologue: forced contract signing at the airport

@@ -59,7 +59,7 @@ export function setupPath(onPick) {
       <button class="pt-card work" type="button" data-path="factory">
         <div class="pt-kind">FACTORY JOB SIMULATOR</div>
         <h3>A job abroad</h3>
-        <p>Apply for a factory job in Kazakhstan. Haggle with the agent over fees, then pass the trial shift on the packing line.</p>
+        <p>Apply for a factory job in Kazakhstan. Then the agent messages you, and the fees begin.</p>
         <span class="pt-go">Apply now ✈</span><span class="pt-art">⚙</span>
       </button>
     </div>
