@@ -14,6 +14,7 @@ const BTNS = [
   { id: 'melee', label: 'MELEE', cls: 'small' },
   { id: 'molotov', label: 'MOLOTOV', cls: 'small gadget' },
   { id: 'flare', label: 'FLARE', cls: 'small gadget' },
+  { id: 'smoke', label: 'SMOKE', cls: 'small gadget' },
   { id: 'use', label: 'USE', cls: 'use' },
   { id: 'pause', label: 'II', cls: 'pause' },
 ];
@@ -179,6 +180,7 @@ export class TouchInput {
     intent.melee = h('melee');
     intent.molotov = h('molotov');
     intent.flare = h('flare');
+    intent.smoke = h('smoke');
     intent.interact = k('use'); intent.interactPressed = h('use');
     intent.pause = h('pause');
     intent.menuOk = h('use'); intent.menuBack = h('pause');

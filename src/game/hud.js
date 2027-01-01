@@ -9,6 +9,7 @@ const GUN_SVG = {
   lmg: 'M2 15 L21 12.5 L23 10.5 L58 10 L60 8 L64 8 L64 10 L99 10.2 L99 12 L66 12.6 L64 13.6 L55 13.6 L56 15 L54 27 L46 26 L50 15 L37 15.4 L34 22 L29 21 L31 15.6 L23 16.5 L4 21 Z M70 13 L76 22 L78 22 L72 13 Z',
   pistol: 'M30 9 L72 9 L72 15 L50 15 L48 26 L38 26 L40 15 L30 15 Z',
   rpg: 'M4 11 L70 11 L84 7 L98 12.5 L84 18 L70 14 L4 14 Z M30 14 L32 22 L37 22 L35 14 Z M48 14 L50 22 L55 22 L53 14 Z',
+  sniper: 'M2 13 L22 11.5 L24 10 L40 9.5 L40 7.5 L32 7.5 L32 3.5 L60 3 L60 8 L50 8 L50 9.5 L66 9.5 L99 10.2 L99 11.6 L66 12.6 L52 13.6 L52 19 L44 19 L44 14 L36 14.4 L32 21 L27 20 L29 15 L24 18 L4 19 Z',
   shovel: 'M10 12.5 L62 11.5 L62 13.5 L10 14.5 Z M62 6 L88 8 L92 12.5 L88 17 L62 19 Z',
 };
 
@@ -18,6 +19,7 @@ const ICONS = {
   mortar: '<svg viewBox="0 0 24 24"><path d="M12 2c2 2 3 4.5 3 7v7H9V9c0-2.5 1-5 3-7z" fill="currentColor"/><path d="M8 17h8l1 4H7z" fill="currentColor"/></svg>',
   molotov: '<svg viewBox="0 0 24 24"><path d="M10 7h4v2l2 3v9H8v-9l2-3z" fill="currentColor"/><path d="M11 2h2v5h-2z" fill="currentColor"/><path d="M12 0c1 1 2 2 1 3.5-.5-1-1.5-1-1-3.5z" fill="#ff8a2a"/></svg>',
   flare: '<svg viewBox="0 0 24 24"><path d="M3 10h13v5H9v5H5v-5H3z" fill="currentColor"/><circle cx="20" cy="12" r="2.5" fill="#ff5a4a"/></svg>',
+  smoke: '<svg viewBox="0 0 24 24"><path d="M9 12h6v10H9z" fill="currentColor"/><path d="M6 11a3.5 3.5 0 01-.5-7A4.5 4.5 0 0114 2.6 4 4 0 0119 11z" fill="#b9c0c6"/></svg>',
   health: '<svg viewBox="0 0 24 24"><path d="M12 21s-8-5.2-8-11a4.6 4.6 0 018-3 4.6 4.6 0 018 3c0 5.8-8 11-8 11z" fill="currentColor"/></svg>',
   armor: '<svg viewBox="0 0 24 24"><path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z" fill="currentColor"/></svg>',
 };
@@ -30,6 +32,7 @@ export class HUD {
     el.className = 'hud';
     el.innerHTML = `
       <div class="vignette"></div><div class="downed-ov"></div><div class="blind-ov"></div>
+      <div class="scope"></div>
       <div class="markers"></div>
       <div class="minimap"><canvas width="220" height="220"></canvas><div class="mm-ring"></div></div>
       <div class="objective"><div class="obj-title"></div><div class="obj-sub"></div></div>
@@ -47,7 +50,7 @@ export class HUD {
       <div class="ammo">
         <div class="wname"></div>
         <div class="arow"><svg class="gunsvg" viewBox="0 0 100 30"><path d=""/></svg><span class="pips"></span><b class="mag">0</b><small class="res">0</small></div>
-        <div class="gadgets"><span class="g-mol">${ICONS.molotov}<b>0</b><em>Q</em></span><span class="g-fl">${ICONS.flare}<b>0</b><em>F</em></span></div>
+        <div class="gadgets"><span class="g-mol">${ICONS.molotov}<b>0</b><em>Q</em></span><span class="g-fl">${ICONS.flare}<b>0</b><em>F</em></span><span class="g-sm">${ICONS.smoke}<b>0</b><em>G</em></span></div>
       </div>
       <div class="cross"><i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i><i class="dot"></i></div>
       <div class="reticle"></div>
@@ -68,7 +71,7 @@ export class HUD {
       momFill: q('.mom-fill'), mom: q('.momentum'), callins: [...el.querySelectorAll('.callin')],
       hpv: q('.hpv'), hpbar: q('.vbar div'), arv: q('.arv'), arRow: q('.vrow.ar'), vtime: q('.vtime'), vwound: q('.vwound'), vlabel: q('.vlabel'),
       wname: q('.wname'), gun: q('.gunsvg path'), mag: q('.mag'), res: q('.res'), pips: q('.pips'),
-      mol: q('.g-mol b'), fl: q('.g-fl b'), gMol: q('.g-mol'), gFl: q('.g-fl'),
+      mol: q('.g-mol b'), fl: q('.g-fl b'), gMol: q('.g-mol'), gFl: q('.g-fl'), sm: q('.g-sm b'), gSm: q('.g-sm'), scope: q('.scope'),
       cross: q('.cross'), reticle: q('.reticle'), hit: q('.hitmark'), prompt: q('.prompt'), ptext: q('.ptext'), pbar: q('.pbar div'),
       popups: q('.popups'), vig: q('.vignette'), down: q('.downed-ov'), blind: q('.blind-ov'), markers: q('.markers'),
       dmg: q('.dmgdirs'), center: q('.center-msg'), pname: q('.pname'), feed: q('.feed'),
@@ -165,6 +168,9 @@ export class HUD {
     this.set('mol', Q.mol, 'text', String(p.molotovs));
     this.set('fl', Q.fl, 'text', String(p.flares));
     this.set('molop', Q.gMol, 'opacity', p.molotovs ? '1' : '0.35');
+    this.set('sm', Q.sm, 'text', String(p.smokes));
+    this.set('smop', Q.gSm, 'opacity', p.smokes ? '1' : '0.35');
+    this.set('scope', Q.scope, 'display', p.scoped ? 'block' : 'none');
     this.set('flop', Q.gFl, 'opacity', p.flares ? '1' : '0.35');
 
     // Device-specific button labels
@@ -174,6 +180,7 @@ export class HUD {
       Q.ciKeys.forEach((k, i) => { k.textContent = glyph(p, 'callin' + i); });
       Q.gKeys[0].textContent = glyph(p, 'molotov');
       Q.gKeys[1].textContent = glyph(p, 'flare');
+      Q.gKeys[2].textContent = glyph(p, 'smoke');
       this.el.classList.toggle('kind-touch', inputKind(p) === 'touch');
     }
     if (p.input?.touch) p.input.touch.setPrompt(p.prompt && !p.dead);

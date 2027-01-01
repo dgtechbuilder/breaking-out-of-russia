@@ -363,6 +363,15 @@ const BUILD = {
     return 0.2;
   },
 
+  smoke(g) {
+    tube(g, 0.031, 0.031, 0.065, -0.065, 0, F.olive(), 16);
+    for (const z of [0.068, -0.062]) tube(g, 0.0335, 0.0335, z, z - 0.008, 0, F.steel(), 16);
+    tube(g, 0.0318, 0.0318, 0.02, -0.005, 0, finish(0xd8d4c8, 'poly', 0.8, 0), 16); // white band
+    tube(g, 0.012, 0.012, -0.068, -0.09, 0, F.steel(), 10);
+    side(g, [[-0.094, 0.0], [-0.08, 0.014], [0.03, 0.04], [0.03, 0.036], [-0.074, 0.008]], 0.012, F.bright(), 0.001); // lever
+    return 0.1;
+  },
+
   molotov(g) {
     const glass = mat(0x6b8f4a, { rough: 0.15, metal: 0.2, transparent: true, opacity: 0.8 });
     const b = add(g, new THREE.LatheGeometry([[0, -0.08], [0.036, -0.08], [0.04, -0.074], [0.04, 0.035], [0.034, 0.06], [0.016, 0.085], [0.0145, 0.13], [0.018, 0.133], [0.018, 0.143], [0.0145, 0.145]].map((q) => new THREE.Vector2(...q)), seg(18)), glass);

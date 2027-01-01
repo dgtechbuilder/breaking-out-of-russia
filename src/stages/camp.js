@@ -171,6 +171,8 @@ export const camp = {
     const yardLight = [pointLight(S, 0, 6, -18, 0xffd8a0, 7, 26)];
     g.lights.post(-10, -10, 5, 1, yardLight); g.lights.post(10, -22, 5, -1, yardLight); g.lights.post(-6, -30, 5, 1, yardLight);
     const towerSpot = makeTower(g, 24, -26);
+    g.snipers.ladder(V(24, -23), V(25.2, -24.8, 5.21));
+    g.spawnPickup('smoke', V(17, -28.5), null, { permanent: true });
     const flag = makeFlag([0xffffff, 0x1c3faa, 0xd52b1e]);
     flag.position.set(-1, 0, -30); S.add(flag);
     waveFlag(w, flag);
@@ -203,6 +205,7 @@ export const camp = {
     for (const [t, z] of rack) g.spawnPickup('weapon', V(-25.2, z), new Weapon(t), { permanent: true });
     g.spawnPickup('weapon', V(-17, -44), new Weapon('rpg', { reserve: 2 }), { permanent: true });
     g.spawnPickup('ammo', V(-15, -44), null, { permanent: true });
+    g.spawnPickup('smoke', V(-22.4, -44), null, { permanent: true });
     g.spawnPickup('part', V(-21, -44), 'optic', { permanent: true });
     g.spawnPickup('part', V(-19.6, -44), 'suppressor', { permanent: true });
     crate(w, -14.5, -33.2, 1.1, 0, M.ammoCrate()); crate(w, -16, -33.2, 1.1, 0, M.ammoCrate());

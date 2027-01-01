@@ -21,7 +21,7 @@ export const ENEMY_TYPES = {
   grenadier: { hp: 110, weapon: 'ak74gl', pref: [18, 30], acc: 0.38, look: SOLDIER, drop: 'ak74' },
   breacher: { hp: 130, weapon: 'saiga', pref: [3, 6], acc: 0.6, look: HEAVY, drop: 'makarov', speed: 5.6 },
   rocketeer: { hp: 100, weapon: 'rpg', pref: [20, 40], acc: 0.4, look: HEAVY, drop: 'rpg' },
-  sniper: { hp: 90, weapon: 'svd', static: true, acc: 0.55, look: SOLDIER, drop: 'ak74', part: 'optic', sight: 170 },
+  sniper: { hp: 90, weapon: 'svd', static: true, acc: 0.55, look: SOLDIER, drop: 'svd', part: 'optic', sight: 170 },
   mg: { hp: 160, weapon: 'pkm', static: true, acc: 0.34, look: HEAVY, drop: 'rpk', sight: 110 },
   driver: { hp: 150, weapon: null, static: true, acc: 0, look: SOLDIER },
 };
@@ -256,7 +256,8 @@ export class Enemy extends Soldier {
       return;
     }
     if (t && !t.dead && !t.downed) {
-      if (this.canSeeTarget || dist2D(this.pos, t.pos) < 25) this.lookAtTarget(t, dt, this.static ? 3 : 7);
+      // A sniper keeps his eye on the road: he does not track you through the floor of his nest.
+      if (this.canSeeTarget || (this.type !== 'sniper' && dist2D(this.pos, t.pos) < 25)) this.lookAtTarget(t, dt, this.static ? 3 : 7);
     }
     if (!this.canSeeTarget) {
       this.lostT += dt;
@@ -314,6 +315,7 @@ export class Enemy extends Soldier {
 
   sniperControl(dt, t) {
     if (!t || !this.canSeeTarget || t.dead || t.downed || this.blind > 0) { this.laserT = Math.max(0, this.laserT - dt * 2); return; }
+    if (this.duckT > 0) return; // pinned down (see snipers.js)
     this.laserT += dt;
     if (this.laserT > 2.4 * this.game.diff.react) {
       this.laserT = -rand(0.8, 1.6);

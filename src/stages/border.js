@@ -17,7 +17,7 @@ export const border = {
   intro: [
     'The Ural is dead in a ditch. Four kilometres of cratered highway separate you from the Ukrainian trenches.',
     'Between here and there: dug-in infantry, snipers in the ruins, drones overhead and two fortified roadblocks.',
-    'Keep moving. Flank the guns. Blind the snipers with flares. Chain kills to call in the stolen mortar.',
+    'Keep moving. Flank the guns. Smoke, flares or a ladder will deal with the snipers. Chain kills to call in the stolen mortar.',
     'When you reach the Ukrainian line, lower your weapon. You are not here to fight them. You are here to go home.',
   ],
   env: {
@@ -41,6 +41,7 @@ export const border = {
     p.cur = 0;
     p.molotovs = 2;
     p.flares = 2;
+    p.smokes = 2;
   },
 
   label(g) {
@@ -121,6 +122,8 @@ export const border = {
       g.spawnPickup('weapon', V(x, z - 1), new Weapon('rpg', { reserve: 1 }), { permanent: true });
       g.spawnEnemy('breacher', V(x + (x < 0 ? 1 : -1), z + 1), { yaw: x < 0 ? -Math.PI / 2 : Math.PI / 2 });
     }
+    // Smoke, a little before each nest comes into play.
+    for (const [x, z] of [[-10, -130], [12, -196], [-12, -252], [8, -298]]) g.spawnPickup('smoke', V(x, z), null, { permanent: true });
     // Supply cache before the final barricade
     w.addBox(6, 0, -301, 2.4, 0.9, 1.2, M.ammoCrate(), { material: 'wood' });
     g.addInteractable({
@@ -274,9 +277,16 @@ export const border = {
     const room = [x - 4, z - 4, x + 4, z + 4], o = { t: 0.4 }, flip = Math.abs(z) % 4 > 1;
     hang(w, room, 'n', flip ? 'dawn' : 'order', x - 1.8, 1.7, 1.4, o); hang(w, room, 'w', 'fist', z + 2, 1.7, 1.5, o);
     hang(w, room, 'e', flip ? 'armour' : 'sky', z - 2.4, 1.7, 1.5, o); hang(w, room, 's', 'motherland', x - 2.9, 1.6, 1.4, o);
+    // Ladder by the east wall, up through a hatch behind the sniper.
+    const lad = new THREE.Group(), lm = M.woodDark();
+    for (const s of [-1, 1]) box(0.08, 4.3, 0.08, lm, 0, 2.15, s * 0.28, lad);
+    for (let i = 0; i < 10; i++) box(0.06, 0.05, 0.56, lm, 0, 0.35 + i * 0.42, 0, lad);
+    lad.position.set(x + 3.6, 0, z + 1.9); w.addStatic(lad);
+    for (const y of [3.06, 3.37]) w.addBox(x + 3.2, y, z + 1.9, 1.1, 0.02, 1.1, mat(0x14130f, { rough: 1 }), { collide: false });
+    g.snipers.ladder(V(x + 3.1, z + 1.9), V(x + 2.9, z + 0.7, 3.36));
     // Face back down the highway (+Z), angled toward the road.
     const e = g.spawnEnemy('sniper', V(x + rand(-2, 2), z + 2.8, 3.36), { yaw: Math.PI + (x < 0 ? 0.38 : -0.38), static: true });
-    g.worldMarkers.push({ pos: V(x, z, 3.3), cls: 'warn', label: 'SNIPER NEST', y: 3, hideWhen: () => e.dead, enemy: e });
+    g.worldMarkers.push({ pos: V(x, z, 3.3), cls: 'warn', label: 'SNIPER NEST', y: 5, hideWhen: () => e.dead, enemy: e });
     return e;
   },
 
@@ -291,6 +301,7 @@ export const border = {
     for (let i = 0; i < 8; i++) box(0.5, 0.05, 0.06, m, 0, 0.35 + i * 0.4, -1.78, d);
     d.position.set(x, 0, z);
     w.addStatic(d);
+    g.snipers.ladder(V(x, z - 2.5), V(x, z - 1.2, 3.31));
   },
 
   reinforce(g) {
@@ -372,7 +383,7 @@ export const border = {
     if (this.phase === 0 && this.front < -140) {
       this.phase = 1;
       if (!g.checkpoint || g.checkpoint.stage.phase < 1) g.pacing.save();
-      g.setObjective({ text: 'Break through to the final barricade', sub: 'Blind snipers with the flare gun. Grab RPG rockets at the cache. Blow the barricade with RPG or Stolen Mortar.', pos: V(0, -318), markerLabel: 'BARRICADE' });
+      g.setObjective({ text: 'Break through to the final barricade', sub: 'Against snipers: smoke, scope flash or ladder. Blow the barricade with an RPG (rockets at the cache) or Stolen Mortar.', pos: V(0, -318), markerLabel: 'BARRICADE' });
       // Second-line waves
       this.spawnGroup(g, [['rifleman', -8, -205], ['rifleman', 10, -200], ['gunner', -2, -274], ['rifleman', 8, -262], ['rocketeer', -12, -238], ['officer', 4, -246]], 'alert');
       g.spawnDrone(V(10, -200, 20));

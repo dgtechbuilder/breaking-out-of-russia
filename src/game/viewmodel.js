@@ -32,12 +32,14 @@ const HANDS = {
   shovel: { r: [0, -0.01, 0.12], l: [0, -0.01, -0.12] },
   flaregun: { r: [0, -0.075, 0.05], l: null },
   molotov: { r: [0, -0.03, 0.02], l: null },
+  smoke: { r: [0, -0.02, 0.03], l: null },
 };
 
 // Sight height above the bore for ADS alignment.
 export function sightHeight(type, att) {
   if (type === 'ak74' || type === 'rpk') return att.optic ? 0.115 : 0.083;
   if (type === 'makarov') return att.optic ? 0.055 : 0.037;
+  if (type === 'svd') return 0.105;
   if (type === 'rpg') return att.optic ? 0.085 : 0.07;
   return 0.05;
 }

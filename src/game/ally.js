@@ -154,7 +154,7 @@ export class Ally extends Soldier {
     if (!this.weaponType) {
       let best = null, bd = 35;
       for (const p of g.pickups) {
-        if (p.kind !== 'weapon' || p.dead || p.data.type === 'rpg') continue;
+        if (p.kind !== 'weapon' || p.dead || p.data.type === 'rpg' || p.data.type === 'svd') continue;
         const d = dist2D(p.pos, this.pos);
         if (d < bd) { bd = d; best = p; }
       }
