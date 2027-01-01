@@ -289,7 +289,7 @@ export class HybridInput {
 
   activeKind() {
     const k = this.kbm.lastActive, p = this.lastPad?.lastActive || 0, t = this.touch?.enabled ? this.touch.lastActive : 0;
-    if (this.touch?.enabled && t >= k && t >= p) return 'touch'; // also before the first touch, so prompts and auto-fire start right
+    if (this.touch?.enabled && t >= k && t >= p) return 'touch'; // also before the first touch, so prompts name the right button
     if (p > k) return 'pad';
     return 'kbm';
   }

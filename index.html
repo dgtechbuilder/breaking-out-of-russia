@@ -294,7 +294,6 @@ input[type=range] { width: 220px; accent-color: var(--red); }
 #touchui [data-btn=use] { right: 180px; bottom: 158px; }
 #touchui [data-btn=molotov] { top: 58px; }
 #touchui [data-btn=flare] { top: 109px; }
-@media (max-width: 640px) { body.touch .bank .bb-label { display: none; } body.touch .hud .objective .obj-title { font-size: 13px; } }
 /* HUD rearranged around the thumbs on touch screens. Sizes are in px: nothing to read goes below 11. */
 body.touch .hud { font-size: max(13px, calc(18px * var(--s))); }
 body.touch .hud .pname, body.touch .hud .feed, body.touch .hud .gadgets { display: none; }
@@ -356,6 +355,7 @@ body.touch .workbench h3 { font-size: 18px; margin: 0 0 2px; }
 body.touch .workbench .wb-stash { margin-bottom: 4px; }
 body.touch .workbench li { padding: 9px 10px; }
 body.touch .wb-help { display: none; }
+@media (max-width: 640px) { body.touch .bank .bb-label { display: none; } body.touch .hud .objective .obj-title { font-size: 13px; } body.touch .hud > .talk { left: 43%; width: 42%; } }
 #rotate { position: fixed; inset: 0; z-index: 30; display: none; place-items: center; text-align: center; padding: 24px; background: #07080a; font-family: var(--marker); font-size: 26px; }
 @media (orientation: portrait) { body.touch.playing #rotate { display: grid; } }
 .cross.on-target i { background: var(--red); }

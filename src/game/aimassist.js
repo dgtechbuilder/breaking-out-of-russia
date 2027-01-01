@@ -19,7 +19,7 @@ export function assistStrength(p) {
 export function autoFireOn(p) {
   if (settings.autoFire === 'on') return true;
   if (settings.autoFire === 'off') return false;
-  return inputKind(p) === 'touch';
+  return inputKind(p) === 'touch' && (p.input.touch || p.input).lastActive > 0; // never before the player's first touch
 }
 
 /**
