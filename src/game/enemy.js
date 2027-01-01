@@ -19,7 +19,7 @@ export const ENEMY_TYPES = {
   gunner: { hp: 140, weapon: 'rpk', pref: [14, 28], acc: 0.38, look: HEAVY, drop: 'rpk' },
   officer: { hp: 90, weapon: 'makarov', pref: [8, 16], acc: 0.45, look: HEAVY, drop: 'makarov', speed: 4.6 },
   grenadier: { hp: 110, weapon: 'ak74gl', pref: [18, 30], acc: 0.38, look: SOLDIER, drop: 'ak74' },
-  breacher: { hp: 130, weapon: 'saiga', pref: [3, 6], acc: 0.6, look: HEAVY, drop: 'makarov', speed: 5.6 },
+  breacher: { hp: 130, weapon: 'saiga', pref: [3, 6], acc: 0.6, look: HEAVY, drop: 'saiga', speed: 5.6 },
   rocketeer: { hp: 100, weapon: 'rpg', pref: [20, 40], acc: 0.4, look: HEAVY, drop: 'rpg' },
   sniper: { hp: 90, weapon: 'svd', static: true, acc: 0.55, look: SOLDIER, drop: 'ak74', part: 'optic', sight: 170 },
   mg: { hp: 160, weapon: 'pkm', static: true, acc: 0.34, look: HEAVY, drop: 'rpk', sight: 110 },

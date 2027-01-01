@@ -162,7 +162,9 @@ export class Player extends Actor {
         const side = this.weapons[1];
         if (ok(side)) side.reserve = Math.max(side.reserve, side.magSize * 3);
       }
-      const slot = this.weapons[1] ? 1 : ok(this.weapons[0]) ? 0 : this.cur;
+      // A shotgun in the pistol's place is no help at 20 metres: use the rifle while it has rounds.
+      const rifle = this.weapons[0], far = this.weapons[1]?.def.pellets && ok(rifle) && rifle.mag + rifle.reserve > 0;
+      const slot = far ? 0 : this.weapons[1] ? 1 : ok(this.weapons[0]) ? 0 : this.cur;
       if (this.cur !== slot) this.switchTo(slot);
       this.ads = 0;
       this.sliding = 0;
@@ -346,18 +348,22 @@ export class Player extends Actor {
       this.reloadT -= dt;
       if (this.reloadT <= 0) {
         const need = w.magSize - w.mag;
-        const take = Math.min(need, w.reserve);
+        const take = Math.min(w.def.shells ? 1 : need, w.reserve);
         w.mag += take; w.reserve -= take;
+        if (w.def.shells && take < need && w.reserve > 0) this.startReload(); // one shell at a time
       }
     } else if (!w.def.melee && it.reload && !padReloadBlocked && w.mag < w.magSize && w.reserve > 0 && canUse) {
       this.startReload();
     }
 
+    if (w.def.shells && w.mag <= 0 && w.reserve > 0 && this.reloadT <= 0 && canUse && !this.gadget) this.startReload(); // empty: feed it straight away
+
     // Auto-fire (easy mode): shoot when the crosshair rests on an enemy.
     this.autoFireT = Math.max(0, this.autoFireT - dt);
-    if (autoFireOn(this) && a && !a.isDrone && a.angle < a.radius + 0.02 && !w.def.melee && !w.def.projectile && w.mag > 0) this.autoFireT = 0.15;
+    if (autoFireOn(this) && a && !a.isDrone && a.angle < a.radius + 0.02 && !w.def.melee && !w.def.projectile && w.mag > 0 && (!w.def.pellets || a.dist < w.def.range)) this.autoFireT = 0.15;
     const autoTrig = this.autoFireT > 0 && w.cool <= 0;
     // Fire
+    if (w.def.shells && this.reloadT > 0 && w.mag > 0 && (it.firePressed || autoTrig)) this.reloadT = 0; // stop loading and shoot
     if (canUse && !w.def.melee && this.reloadT <= 0 && !this.gadget && !this.ui && this.rollT <= 0.08) {
       // A trigger already held when the gun comes up counts, except for rockets: those need a fresh press.
       const trig = (w.def.auto || (this.freshGun && !w.def.projectile) ? it.fire : it.firePressed) || autoTrig;
@@ -413,7 +419,7 @@ export class Player extends Actor {
     const w = this.weapon;
     this.reloadTotal = w.reloadTime;
     this.reloadT = this.reloadTotal;
-    audio.play('reload', null, 0.6);
+    audio.play(w.def.shells ? 'shell' : 'reload', null, 0.6);
   }
 
   fire(w) {
@@ -436,7 +442,8 @@ export class Player extends Actor {
       spread *= 1 - 0.55 * S;
     }
     g.playerFire(this, w, origin, dir, spread);
-    this.rumble(w.def.projectile ? 0.8 : 0.15, w.def.projectile ? 0.6 : 0.3, w.def.projectile ? 220 : 60);
+    const heavy = w.def.projectile || w.def.pellets;
+    this.rumble(heavy ? 0.8 : 0.15, heavy ? 0.6 : 0.3, w.def.projectile ? 220 : heavy ? 120 : 60);
     const rk = w.def.recoil * (this.ads > 0.5 ? 0.65 : 1) * (this.crouch ? 0.8 : 1);
     this.recoilP += rk;
     this.recoilY += rand(-rk, rk) * 0.6;
@@ -444,7 +451,7 @@ export class Player extends Actor {
     this.kick = 1;
     this.flashT = w.suppressed ? 0 : 0.045;
     this.shotAgo = 0;
-    if (w.def.projectile) this.shake = Math.max(this.shake, 0.35);
+    if (heavy) this.shake = Math.max(this.shake, w.def.projectile ? 0.35 : 0.22);
   }
 
   doMelee() {
@@ -529,7 +536,7 @@ export class Player extends Actor {
     const sh2 = sightHeight(type, (this.gadget ? {} : w.att)) * vm.scale.y;
     const ads = this.gadget ? 0 : this.ads;
     const hip = type === 'makarov' || type === 'flaregun' ? [0.17, -0.17, -0.38] : type === 'rpg' ? [0.2, -0.13, -0.3] : type === 'shovel' ? [0.25, -0.25, -0.35] : type === 'molotov' ? [0.2, -0.2, -0.35] : [0.2, -0.215, -0.42];
-    const adsP = [0, -sh2, type === 'makarov' ? -0.32 : type === 'rpg' ? -0.2 : -0.24];
+    const adsP = [0, -sh2, type === 'makarov' ? -0.32 : type === 'rpg' ? -0.2 : type === 'mp133' ? -0.36 : -0.24];
     let x = lerp(hip[0], adsP[0], ads), y = lerp(hip[1], adsP[1], ads), z = lerp(hip[2], adsP[2], ads);
     let rx = 0, ry = 0, rz = 0;
     // bob + sway
@@ -541,9 +548,21 @@ export class Player extends Actor {
     this.slungAmt = damp(this.slungAmt || 0, this.slung ? 1 : 0, 8, dt);
     rx += -0.9 * this.slungAmt; ry += 0.35 * this.slungAmt; y -= 0.12 * this.slungAmt; x -= 0.03 * this.slungAmt;
     // recoil
-    z += this.kick * (type === 'rpg' ? 0.12 : 0.045); rx += this.kick * (type === 'makarov' ? 0.18 : 0.05);
+    const buck = !this.gadget && w.def.pellets;
+    z += this.kick * (type === 'rpg' ? 0.12 : buck ? 0.1 : 0.045); rx += this.kick * (type === 'makarov' ? 0.18 : buck ? 0.13 : 0.05);
+    // pump-action: rack the fore-end between shots
+    if (vm.userData.slide && !this.gadget) {
+      const k = clamp((1 - w.cool / (60 / w.def.rpm) - 0.35) / 0.5, 0, 1), rack = Math.sin(k * Math.PI);
+      vm.userData.slide.position.z = 0.085 * rack; rz += 0.06 * rack; rx += 0.03 * rack;
+    }
     // reload dip
-    if (this.reloadT > 0) {
+    const feeding = this.reloadT > 0 && w.def.shells; // held tipped over while the shells go in
+    this.feedAmt = damp(this.feedAmt || 0, feeding ? 1 : 0, 16, dt);
+    if (this.feedAmt > 0.01) {
+      const push = feeding ? Math.sin((1 - this.reloadT / this.reloadTotal) * Math.PI) : 0;
+      rz += 0.5 * this.feedAmt; rx += (0.12 + 0.05 * push) * this.feedAmt; y += (0.015 * push - 0.04) * this.feedAmt;
+    }
+    if (this.reloadT > 0 && !feeding) {
       const k = 1 - this.reloadT / this.reloadTotal;
       const dip = Math.sin(Math.min(1, k * 1.1) * Math.PI);
       rx -= 0.5 * dip; rz += 0.45 * dip; y -= 0.13 * dip;

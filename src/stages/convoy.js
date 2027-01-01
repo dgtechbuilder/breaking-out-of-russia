@@ -47,7 +47,7 @@ export const convoy = {
   snowDrift: 0,
 
   loadout(p) {
-    p.weapons = [new Weapon('ak74', { reserve: 210 }), new Weapon('makarov'), new Weapon('rpg', { reserve: 3 })];
+    p.weapons = [new Weapon('ak74', { reserve: 210 }), new Weapon('mp133'), new Weapon('rpg', { reserve: 3 })];
     p.cur = 0;
     p.molotovs = 2;
     p.flares = 1;

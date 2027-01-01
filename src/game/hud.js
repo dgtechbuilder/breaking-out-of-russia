@@ -7,6 +7,7 @@ import { glyph, inputKind } from '../core/glyphs.js';
 const GUN_SVG = {
   rifle: 'M2 15 L21 12.5 L23 10.5 L58 10 L60 8 L64 8 L64 10 L97 10.2 L97 12 L66 12.6 L64 13.6 L55 13.6 L56 15 L53 24 L47 23 L50 15 L37 15.4 L34 22 L29 21 L31 15.6 L23 16.5 L4 21 Z',
   lmg: 'M2 15 L21 12.5 L23 10.5 L58 10 L60 8 L64 8 L64 10 L99 10.2 L99 12 L66 12.6 L64 13.6 L55 13.6 L56 15 L54 27 L46 26 L50 15 L37 15.4 L34 22 L29 21 L31 15.6 L23 16.5 L4 21 Z M70 13 L76 22 L78 22 L72 13 Z',
+  shotgun: 'M2 14 L20 11.5 L25 10 L46 9.5 L97 9.5 L97 11.3 L90 11.3 L90 13.6 L78 13.6 L78 15.4 L58 15.4 L58 13.6 L46 14.4 L37 15 L33 19 L29 18 L29 15 L4 21 Z',
   pistol: 'M30 9 L72 9 L72 15 L50 15 L48 26 L38 26 L40 15 L30 15 Z',
   rpg: 'M4 11 L70 11 L84 7 L98 12.5 L84 18 L70 14 L4 14 Z M30 14 L32 22 L37 22 L35 14 Z M48 14 L50 22 L55 22 L53 14 Z',
   shovel: 'M10 12.5 L62 11.5 L62 13.5 L10 14.5 Z M62 6 L88 8 L92 12.5 L88 17 L62 19 Z',
@@ -158,7 +159,7 @@ export class HUD {
     this.set('wname', Q.wname, 'text', w.name);
     if (w.def.melee) { this.set('mag', Q.mag, 'text', '—'); this.set('res', Q.res, 'text', ''); }
     else {
-      this.set('mag', Q.mag, 'text', p.reloadT > 0 ? '··' : String(w.mag));
+      this.set('mag', Q.mag, 'text', p.reloadT > 0 && !w.def.shells ? '··' : String(w.mag));
       this.set('res', Q.res, 'text', String(w.reserve));
     }
     this.set('lowammo', Q.mag, 'class', !w.def.melee && w.mag <= Math.ceil(w.magSize * 0.25) ? 'mag low' : 'mag');
@@ -210,7 +211,7 @@ export class HUD {
     this.set('squad', Q.squad, 'html', sq);
 
     // Crosshair
-    const spread = (p.bloom + (Math.hypot(p.vel.x, p.vel.z) > 1 ? 0.018 : 0) + (w.spreadHip || 0.03)) * (1 - p.ads);
+    const spread = (p.bloom + (Math.hypot(p.vel.x, p.vel.z) > 1 ? 0.018 : 0) + (w.spreadHip || 0.03) + (w.def.pattern || 0)) * (1 - p.ads);
     const gap = 6 + spread * 600;
     Q.cross.style.setProperty('--gap', `${gap.toFixed(1)}px`);
     const optic = w.att && w.att.optic && p.ads > 0.7 && !p.gadget;
