@@ -38,7 +38,7 @@ export const border = {
   droneRaids: { first: 12, every: () => [18, 28], size: () => [3, 5] },
 
   loadout(p) {
-    p.weapons = [new Weapon('ak74', { reserve: 180, att: { optic: true } }), new Weapon('makarov'), new Weapon('rpg', { reserve: 2 })];
+    p.weapons = [new Weapon('ak74', { reserve: 180, att: { optic: true } }), new Weapon('mp133'), new Weapon('rpg', { reserve: 2 })];
     p.cur = 0;
     p.molotovs = 2;
     p.flares = 2;

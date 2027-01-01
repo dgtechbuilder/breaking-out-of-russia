@@ -20,6 +20,7 @@ import { HUD } from './hud.js';
 import { WorkbenchUI } from './workbench.js';
 import { Ambushes } from './ambush.js';
 import { dodgeShot, settleDodge } from './dodge.js';
+import { fireBuckshot } from './buckshot.js';
 import { BankHacks } from './bank.js';
 import { DroneRaids } from './raids.js';
 import { Pacing } from './pacing.js';
@@ -565,6 +566,14 @@ export class Game {
       this.projectiles.push(r);
       this.noise(origin, 80, p);
       this.fx.smoke(origin.clone().addScaledVector(d, -1.2), [0.7, 0.7, 0.7], 1.5);
+      return;
+    }
+    if (def.pellets) {
+      dodgeShot(this, origin, dir, def.range * 2.5);
+      fireBuckshot(this, p, w, origin, dir, spread, muzzle);
+      this.fx.flash(muzzle, 0xffb060, 3.5, 10, 0.06);
+      audio.play(def.sound, null, 0.8);
+      this.noise(origin, 80, p);
       return;
     }
     const d = spreadDir(dir, spread, new THREE.Vector3());

@@ -45,6 +45,10 @@ works — ES modules just need to be served over HTTP, not opened as `file://`.)
 - **Looted loadouts** — start with nothing but an entrenching tool. Strip AK-74s, RPKs, Makarovs
   and RPG-7s from fallen guards. Scavenged **optics, drum magazines and suppressors** go into the
   squad stash; snap them on at **field workbenches**.
+- **Shotguns** (`src/game/buckshot.js`) — the MP-133 pump-action and the Saiga-12 sit in the sidearm
+  slot (`2`). Eight pellets a shot: lethal within about 10 m, weak past 20. The MP-133 loads shell by
+  shell and you can fire mid-reload. You start with it in the convoy and at the border, and find it in
+  the camp armory and the duty trench; enemy shotgunners drop the Saiga.
 - **Improvised gear** — Molotovs brewed from motor-pool fuel (`Q`), rigged flare guns that blind
   enemies and **snipers** (`F`).
 - **Enemies with real firepower** — soldiers throw frag grenades and firebombs to flush you out of

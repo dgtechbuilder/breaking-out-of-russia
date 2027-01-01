@@ -200,7 +200,7 @@ export const camp = {
     hang(w, arm, 'e', 'contract', -40.6, 1.8, 1.4);
     // Weapon racks along the west wall
     w.addBox(-26.3, 0, -38.5, 0.6, 1.9, 8, M.woodDark(), { material: 'wood' });
-    const rack = [['ak74', -41.8], ['ak74', -40.6], ['ak74', -39.4], ['rpk', -38.2], ['ak74', -37], ['makarov', -35.8]];
+    const rack = [['ak74', -41.8], ['ak74', -40.6], ['ak74', -39.4], ['rpk', -38.2], ['ak74', -37], ['makarov', -35.8], ['mp133', -34.6]];
     for (const [t, z] of rack) g.spawnPickup('weapon', V(-25.2, z), new Weapon(t), { permanent: true });
     g.spawnPickup('weapon', V(-17, -44), new Weapon('rpg', { reserve: 2 }), { permanent: true });
     g.spawnPickup('ammo', V(-15, -44), null, { permanent: true });

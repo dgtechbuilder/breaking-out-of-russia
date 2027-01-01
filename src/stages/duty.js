@@ -164,15 +164,17 @@ export const duty = {
     w.addBox(10, 0, -145, 2.2, 0.85, 1.1, M.ammoCrate(), { material: 'wood' });
     g.addInteractable({
       pos: V(10, -146.2), radius: 2.4, key: 'ammo',
-      text: (p) => ((p._ammoT || 0) > g.time ? `Crate empty… ${Math.ceil(p._ammoT - g.time)}s` : '{key} Take rifle magazines'),
+      text: (p) => ((p._ammoT || 0) > g.time ? `Crate empty… ${Math.ceil(p._ammoT - g.time)}s` : '{key} Take ammunition'),
       action: (p) => {
         if ((p._ammoT || 0) > g.time) return;
         p._ammoT = g.time + 20;
         p.weapons[0]?.addAmmo(90);
+        if (p.weapons[1]?.def.pellets) p.weapons[1].addAmmo(16);
         audio.play('pickup', null, 0.6);
-        g.popup('+3 magazines', p, 'ammo');
+        g.popup('Ammunition topped up', p, 'ammo');
       },
     });
+    g.spawnPickup('weapon', V(13.2, -146.4), new Weapon('mp133'), { permanent: true }); // good against drones that get close
     g.worldMarkers.push({ pos: V(10, -145), cls: 'bench', label: 'AMMO', y: 1.8, hideWhen: () => this.phase !== 'trench' });
     g.mapFeatures.push({ x: 0, z: -156, w: 46, d: 1.4, color: 'rgba(154,138,98,0.95)' });
 

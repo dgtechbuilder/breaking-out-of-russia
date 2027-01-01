@@ -170,6 +170,9 @@ const SOUNDS = {
   melee: { fn: (a, d) => { a.noiseBurst(d, { dur: 0.12, freq: 800, sweepTo: 300, vol: 0.6 }); }, range: 20 },
   throw: { fn: (a, d) => a.noiseBurst(d, { dur: 0.2, freq: 600, sweepTo: 1600, vol: 0.3 }), range: 20 },
   shotgun: { fn: (a, d) => { gun(900, 380, 0.24, 1.25)(a, d); a.noiseBurst(d, { t: 0.2, dur: 0.05, freq: 2600, q: 3, vol: 0.4 }); }, range: 90 },
+  // Pump-action: the blast, then the slide racked back and forward.
+  pump: { fn: (a, d) => { gun(800, 340, 0.27, 1.35)(a, d); a.noiseBurst(d, { t: 0.3, dur: 0.07, freq: 1700, q: 3, vol: 0.8 }); a.noiseBurst(d, { t: 0.46, dur: 0.06, freq: 2500, q: 3, vol: 0.95 }); a.tone(d, { t: 0.46, dur: 0.05, freq: 240, to: 150, vol: 0.3, type: 'square' }); }, range: 90 },
+  shell: { fn: (a, d) => { a.noiseBurst(d, { dur: 0.04, freq: 2200, q: 3, vol: 0.5 }); a.noiseBurst(d, { t: 0.09, dur: 0.05, freq: 3300, q: 4, vol: 0.6 }); }, range: 20 },
   launcher: { fn: (a, d) => { a.tone(d, { dur: 0.16, freq: 210, to: 60, vol: 1, type: 'triangle' }); a.noiseBurst(d, { dur: 0.12, type: 'lowpass', freq: 900, vol: 0.9 }); }, range: 90 },
   grenadeBounce: { fn: (a, d) => { a.tone(d, { dur: 0.07, freq: 1500, to: 900, vol: 0.4, type: 'triangle' }); a.noiseBurst(d, { dur: 0.04, freq: 2400, q: 3, vol: 0.6 }); }, range: 35 },
   grenadeShout: { fn: (a, d) => { for (const [t, f] of [[0, 190], [0.14, 240], [0.28, 200]]) { a.tone(d, { t, dur: 0.12, freq: f, to: f * 0.8, vol: 0.4, type: 'sawtooth', attack: 0.012 }); a.noiseBurst(d, { t, dur: 0.12, freq: 1000, q: 2.5, vol: 0.7, attack: 0.012 }); } }, range: 50 },
