@@ -38,11 +38,11 @@ export class TouchInput {
     const el = document.createElement('div');
     el.id = 'touchui';
     const RIGHT = ['fire', 'ads', 'lock', 'jump', 'crouch', 'roll', 'reload', 'swap', 'melee', 'use'];
-    const btn = (b) => `<button class="tb ${b.cls || ''}" data-btn="${b.id}" type="button">${b.label}</button>`;
+    const btn = (b) => `<button class="tb ${b.cls || ''}" data-btn="${b.id}" type="button">${b.label}${b.cls?.includes('gadget') ? '<i></i>' : ''}</button>`;
     el.innerHTML = `<div class="stick"><div class="knob"></div></div>
       <div class="rc">${BTNS.filter((b) => RIGHT.includes(b.id)).map(btn).join('')}</div>
       <div class="lc">${BTNS.filter((b) => !RIGHT.includes(b.id)).map(btn).join('')}</div>`;
-    const fit = () => el.style.setProperty('--ts', String(Math.max(0.62, Math.min(1, window.innerHeight / 440))));
+    const fit = () => el.style.setProperty('--ts', String(Math.max(0.72, Math.min(1, window.innerHeight / 440))));
     window.addEventListener('resize', fit); fit();
     document.body.appendChild(el);
     this.el = el;
@@ -72,13 +72,22 @@ export class TouchInput {
   }
 
   reset() {
-    this.move = null; this.looks.clear(); this.btnTouches.clear(); this.held.clear();
+    this.move = null; this.looks.clear(); this.btnTouches.clear(); this.held.clear(); this.pressed.clear();
+    this.lookDX = this.lookDY = 0; this.adsOn = this.crouchOn = false;
+    for (const b of Object.values(this.btnEls)) b.classList.remove('down');
     this.mx = this.mz = 0; this.sprint = false;
     this.stick.style.display = 'none';
   }
 
   setPrompt(show) { this.btnEls.use.classList.toggle('show', !!show); }
   setLock(on, held) { const c = this.btnEls.lock.classList; c.toggle('on', on); c.toggle('held', held); }
+  /** Molotov, flare and smoke buttons only appear while you carry some, with how many. */
+  setGadgets(molotovs, flares, smokes) {
+    const key = molotovs * 10000 + flares * 100 + smokes;
+    if (this.gadgets === key) return;
+    this.gadgets = key;
+    for (const [id, n] of [['molotov', molotovs], ['flare', flares], ['smoke', smokes]]) { this.btnEls[id].classList.toggle('show', n > 0); this.btnEls[id].lastChild.textContent = n; }
+  }
   setAds(on) { this.btnEls.ads.classList.toggle('on', on); }
 
   onStart(e) {

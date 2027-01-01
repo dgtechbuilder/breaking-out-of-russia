@@ -305,32 +305,35 @@ export class World {
     if (n.blocked[g[1] * n.w + g[0]]) { g = this.nearestWalkable(g[0], g[1]); if (!g) return null; }
     const W = n.w, start = s[1] * W + s[0], goal = g[1] * W + g[0];
     if (start === goal) return [{ x: to.x, z: to.z }];
-    const gs = new Map([[start, 0]]), came = new Map();
+    // Flat arrays kept between searches; a cell only counts once stamped with this search's number.
+    const size = W * n.h;
+    if (!n.cost || n.cost.length !== size) { n.cost = new Float64Array(size); n.came = new Int32Array(size); n.seen = new Uint32Array(size); n.shut = new Uint32Array(size); n.run = 0; }
+    const { cost, came, seen, shut, blocked } = n, run = ++n.run;
     const open = new Heap();
-    const hfn = (i) => { const x = i % W, z = (i / W) | 0; const dx = Math.abs(x - g[0]), dz = Math.abs(z - g[1]); return Math.max(dx, dz) + 0.414 * Math.min(dx, dz); };
-    open.push(start, hfn(start));
-    const closed = new Set();
+    const hfn = (x, z) => { const dx = Math.abs(x - g[0]), dz = Math.abs(z - g[1]); return Math.max(dx, dz) + 0.414 * Math.min(dx, dz); };
+    cost[start] = 0; seen[start] = run;
+    open.push(start, hfn(s[0], s[1]));
     let iter = 0, found = false;
     while (open.size && iter++ < maxIter) {
       const cur = open.pop();
       if (cur === goal) { found = true; break; }
-      if (closed.has(cur)) continue;
-      closed.add(cur);
-      const cx = cur % W, cz = (cur / W) | 0, cg = gs.get(cur);
+      if (shut[cur] === run) continue;
+      shut[cur] = run;
+      const cx = cur % W, cz = (cur / W) | 0, cg = cost[cur];
       for (let k = 0; k < 8; k++) {
         const dx = DX[k], dz = DZ[k];
         const nx = cx + dx, nz = cz + dz;
         if (nx < 0 || nz < 0 || nx >= W || nz >= n.h) continue;
         const ni = nz * W + nx;
-        if (n.blocked[ni] || closed.has(ni)) continue;
-        if (dx && dz && (n.blocked[cz * W + nx] || n.blocked[nz * W + cx])) continue;
+        if (blocked[ni] || shut[ni] === run) continue;
+        if (dx && dz && (blocked[cz * W + nx] || blocked[nz * W + cx])) continue;
         const ng = cg + (dx && dz ? 1.414 : 1);
-        if (ng < (gs.get(ni) ?? Infinity)) { gs.set(ni, ng); came.set(ni, cur); open.push(ni, ng + hfn(ni)); }
+        if (seen[ni] !== run || ng < cost[ni]) { cost[ni] = ng; seen[ni] = run; came[ni] = cur; open.push(ni, ng + hfn(nx, nz)); }
       }
     }
     if (!found) return null;
     const cells = [];
-    for (let c = goal; c !== start; c = came.get(c)) cells.push(c);
+    for (let c = goal; c !== start; c = came[c]) cells.push(c);
     cells.reverse();
     // Simplify: drop cells while straight-line walkable.
     const pts = cells.map((c) => ({ x: n.minX + ((c % W) + 0.5) * n.cell, z: n.minZ + (((c / W) | 0) + 0.5) * n.cell }));
@@ -374,7 +377,7 @@ class Heap {
     while (i > 0) {
       const par = (i - 1) >> 1;
       if (p[par] <= p[i]) break;
-      [k[par], k[i]] = [k[i], k[par]]; [p[par], p[i]] = [p[i], p[par]];
+      k[i] = k[par]; p[i] = p[par]; k[par] = key; p[par] = pri;
       i = par;
     }
   }
@@ -391,7 +394,7 @@ class Heap {
         if (l < k.length && p[l] < p[m]) m = l;
         if (r < k.length && p[r] < p[m]) m = r;
         if (m === i) break;
-        [k[m], k[i]] = [k[i], k[m]]; [p[m], p[i]] = [p[i], p[m]];
+        k[i] = k[m]; p[i] = p[m]; k[m] = lk; p[m] = lp;
         i = m;
       }
     }

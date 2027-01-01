@@ -15,8 +15,10 @@ export function blankIntent() {
   };
 }
 
+let touchDevice = null; // asked many times a frame, so the browser is only asked once
 export const isTouchDevice = () => {
-  try { return window.matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 1; } catch { return false; }
+  if (touchDevice === null) try { touchDevice = window.matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 1; } catch { touchDevice = false; }
+  return touchDevice;
 };
 
 const DEFAULTS = {
@@ -291,7 +293,7 @@ export class HybridInput {
 
   activeKind() {
     const k = this.kbm.lastActive, p = this.lastPad?.lastActive || 0, t = this.touch?.enabled ? this.touch.lastActive : 0;
-    if (t >= k && t >= p && t > 0) return 'touch';
+    if (this.touch?.enabled && t >= k && t >= p) return 'touch'; // also before the first touch, so prompts name the right button
     if (p > k) return 'pad';
     return 'kbm';
   }
