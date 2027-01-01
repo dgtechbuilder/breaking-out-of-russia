@@ -30,6 +30,9 @@ works — ES modules just need to be served over HTTP, not opened as `file://`.)
 - **Easy aiming on the move** — small accuracy penalty for moving, plus aim assist (slow-down over
   targets, tracking while you strafe, bullet magnetism, aim-snap on controller/touch). Auto by
   device: light on mouse, strong on controller and touch; adjustable in Settings.
+- **Aim lock** (`src/game/aimlock.js`) — the view locks onto an enemy, drone or truck engine and stays on
+  it, then moves to the next one. Tap LOCK (or AIM) on touch, hold `LT` on a controller, press `T` on a
+  keyboard. Flick to change enemy or let go. It needs a clear line to the target, so cover breaks it.
 - **Fluid movement** — sprint, slide (`C` while sprinting), slide-jump, crouch, and a **dodge roll**
   (`Alt` or double-tap a direction; `B`/`○` on a controller) that makes you briefly immune to gunfire.
   Shooting while you sprint makes you faster still, forward or sideways, even while aiming.
@@ -200,6 +203,7 @@ Recruit, Veteran and Hardened.
 | --- | --- | --- |
 | Move / Look | WASD / Mouse | Left / Right stick |
 | Fire / Aim | LMB / RMB | RT / LT |
+| Aim lock | T (toggle) | hold LT |
 | Sprint | Shift | L3 (toggle) |
 | Roll | Alt / double-tap W A S D | B · ○ while moving |
 | Slide / Crouch | C (tap while sprinting / hold) | B · ○ while sprinting / hold |
@@ -213,7 +217,7 @@ Recruit, Veteran and Hardened.
 | Pause | Esc / P | Start |
 
 On touch screens: left thumb moves (push to the top edge to sprint), drag the right side to look,
-and use the FIRE / AIM / JUMP / CROUCH / ROLL / RELOAD / SWAP / MELEE / USE buttons; tap the call-in
+and use the FIRE / AIM / LOCK / JUMP / CROUCH / ROLL / RELOAD / SWAP / MELEE / USE buttons; tap the call-in
 icons under the minimap. Turn the phone sideways.
 
 ## Code layout

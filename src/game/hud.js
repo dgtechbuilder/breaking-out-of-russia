@@ -4,6 +4,8 @@ import { CALLINS } from './momentum.js';
 import { fmtTime, clamp } from '../core/util.js';
 import { glyph, inputKind } from '../core/glyphs.js';
 
+const _lk = new THREE.Vector3();
+
 const GUN_SVG = {
   rifle: 'M2 15 L21 12.5 L23 10.5 L58 10 L60 8 L64 8 L64 10 L97 10.2 L97 12 L66 12.6 L64 13.6 L55 13.6 L56 15 L53 24 L47 23 L50 15 L37 15.4 L34 22 L29 21 L31 15.6 L23 16.5 L4 21 Z',
   lmg: 'M2 15 L21 12.5 L23 10.5 L58 10 L60 8 L64 8 L64 10 L99 10.2 L99 12 L66 12.6 L64 13.6 L55 13.6 L56 15 L54 27 L46 26 L50 15 L37 15.4 L34 22 L29 21 L31 15.6 L23 16.5 L4 21 Z M70 13 L76 22 L78 22 L72 13 Z',
@@ -51,6 +53,7 @@ export class HUD {
       </div>
       <div class="cross"><i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i><i class="dot"></i></div>
       <div class="reticle"></div>
+      <div class="lockbox"><i></i><i></i><i></i><i></i></div>
       <div class="hitmark"><i></i><i></i><i></i><i></i></div>
       <div class="prompt"><div class="ptext"></div><div class="pbar"><div></div></div></div>
       <div class="popups"></div>
@@ -69,7 +72,7 @@ export class HUD {
       hpv: q('.hpv'), hpbar: q('.vbar div'), arv: q('.arv'), arRow: q('.vrow.ar'), vtime: q('.vtime'), vwound: q('.vwound'), vlabel: q('.vlabel'),
       wname: q('.wname'), gun: q('.gunsvg path'), mag: q('.mag'), res: q('.res'), pips: q('.pips'),
       mol: q('.g-mol b'), fl: q('.g-fl b'), gMol: q('.g-mol'), gFl: q('.g-fl'),
-      cross: q('.cross'), reticle: q('.reticle'), hit: q('.hitmark'), prompt: q('.prompt'), ptext: q('.ptext'), pbar: q('.pbar div'),
+      cross: q('.cross'), reticle: q('.reticle'), lock: q('.lockbox'), hit: q('.hitmark'), prompt: q('.prompt'), ptext: q('.ptext'), pbar: q('.pbar div'),
       popups: q('.popups'), vig: q('.vignette'), down: q('.downed-ov'), blind: q('.blind-ov'), markers: q('.markers'),
       dmg: q('.dmgdirs'), center: q('.center-msg'), pname: q('.pname'), feed: q('.feed'),
     };
@@ -176,7 +179,7 @@ export class HUD {
       Q.gKeys[1].textContent = glyph(p, 'flare');
       this.el.classList.toggle('kind-touch', inputKind(p) === 'touch');
     }
-    if (p.input?.touch) p.input.touch.setPrompt(p.prompt && !p.dead);
+    if (p.input?.touch) { p.input.touch.setPrompt(p.prompt && !p.dead); p.input.touch.setLock(p.lock.on, !!p.lock.cur); }
 
     // Momentum + call-ins
     const m = g.momentum;
@@ -216,6 +219,7 @@ export class HUD {
     const optic = w.att && w.att.optic && p.ads > 0.7 && !p.gadget;
     Q.cross.classList.toggle('on-target', !!(p.assist && p.assist.angle < p.assist.radius + 0.02));
     this.set('crossop', Q.cross, 'opacity', p.ads > 0.6 || (p.sprinting && p.shotAgo > 0.4) || p.dead || p.driving ? '0' : '1');
+    this.updateLock(p);
     this.set('ret', Q.reticle, 'display', optic ? 'block' : 'none');
     Q.hit.style.opacity = p.hitmarker > 0 ? String(Math.min(1, p.hitmarker * 6)) : '0';
     Q.hit.classList.toggle('kill', p.hitKill);
@@ -244,6 +248,19 @@ export class HUD {
     this.updateMarkers();
     this.mmT -= dt;
     if (this.mmT <= 0) { this.mmT = 1 / 20; this.drawMinimap(); }
+  }
+
+  /** Red corners around the enemy the aim is locked on. They fade while he is behind cover. */
+  updateLock(p) {
+    const el = this.q.lock, L = p.lock;
+    this.set('lockd', el, 'display', L.cur ? 'block' : 'none');
+    if (!L.cur) return;
+    const v = _lk.copy(L.point).project(p.camera), vp = p.viewport;
+    const h = vp.h / (2 * Math.tan(p.camera.fov * Math.PI / 360) * Math.max(1, p.camera.position.distanceTo(L.point))); // pixels per metre there
+    const s = clamp(h * 0.95, 26, 150);
+    el.style.transform = `translate(${((v.x * 0.5 + 0.5) * vp.w - s / 2).toFixed(1)}px, ${((-v.y * 0.5 + 0.5) * vp.h - s / 2).toFixed(1)}px)`;
+    this.set('locks', el, 'width', `${s.toFixed(0)}px`);
+    this.set('locko', el, 'opacity', L.visible ? '1' : '0.35');
   }
 
   /** What a downed player can do about it. */

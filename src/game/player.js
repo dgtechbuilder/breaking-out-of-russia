@@ -8,6 +8,7 @@ import { blankIntent, settings } from '../core/input.js';
 import { clamp, damp, lerp, dirFromYawPitch, rand, setLayer, dist2D } from '../core/util.js';
 import { audio } from '../core/audio.js';
 import { assistStrength, autoFireOn, findAssistTarget, steerToward } from './aimassist.js';
+import { AimLock } from './aimlock.js';
 import { inputKind, glyph } from '../core/glyphs.js';
 import { heroLook } from '../story/profile.js';
 
@@ -81,7 +82,7 @@ export class Player extends Actor {
     this.gadget = null;
     this.slideDir = new THREE.Vector3(); this.slideSpeed = 0;
     this.rollT = 0; this.rollCd = 0; this.rollDir = new THREE.Vector3(); this.rollSide = 0;
-    this.assist = null; this.autoFireT = 0;
+    this.assist = null; this.autoFireT = 0; this.lock = new AimLock(this);
     this.camY = 1.62; this.shake = 0;
     this.sprinting = false; this.noSprintT = 0;
     this.hold = { key: null, t: 0 };
@@ -180,11 +181,11 @@ export class Player extends Actor {
     if (this.hurtT > 0) this.hurtT -= dt;
     if (this.blind > 0) this.blind -= dt;
 
-    if (this.dead) { this.updateDead(dt); return; }
+    if (this.dead) { this.lock.clear(); this.updateDead(dt); return; }
 
     if (this.ui) {
       this.ui.handle(it);
-      it.moveX = it.moveZ = 0; it.fire = it.firePressed = it.ads = false; it.jump = false;
+      it.moveX = it.moveZ = 0; it.fire = it.firePressed = it.ads = it.lock = false; it.jump = false;
       it.lookX = it.lookY = 0; it.interactPressed = false; it.interact = false;
       it.reload = false; it.molotov = it.flare = it.melee = false; it.callin = -1; it.slot = -1; it.cycle = 0; it.roll = false; it.crouchPressed = false;
     }
@@ -204,7 +205,7 @@ export class Player extends Actor {
     }
     if (this.legWounds >= 2) it.roll = false;
 
-    if (this.driving) { this.updateDriving(dt); return; }
+    if (this.driving) { this.lock.drop(); this.updateDriving(dt); return; }
 
     // ---------------- Look ----------------
     // The camera is always yours: looking works while running, sliding, rolling, shooting,
@@ -220,10 +221,11 @@ export class Player extends Actor {
     else this.assistHold = Math.max(0, (this.assistHold || 0) - dt);
     // Friction: small corrections slow down over an enemy; fast turns pass straight through.
     const intentK = clamp(1 - lookRate / 2.5, 0, 1);
-    const friction = S > 0 && onTarget ? 1 - 0.45 * S * intentK * (1 - Math.min(1, a.angle / (a.radius + 0.1))) : 1;
+    const friction = S > 0 && onTarget && !this.lock.cur ? 1 - 0.45 * S * intentK * (1 - Math.min(1, a.angle / (a.radius + 0.1))) : 1;
     this.yaw -= (it.lookX / zoom) * friction;
     this.pitch = clamp(this.pitch - (it.lookY / zoom) * friction, -1.45, 1.45);
-    if (S > 0 && a && !w.def.melee && this.assistHold <= 0) {
+    const locked = this.lock.update(dt, it);
+    if (!locked && S > 0 && a && !w.def.melee && this.assistHold <= 0) {
       const engaged = it.fire || it.ads || this.ads > 0.3 || this.autoFireT > 0;
       const moving = Math.hypot(this.vel.x, this.vel.z) > 1.5;
       // Tracking: follow the target while you strafe and shoot so it stays under the crosshair.
@@ -404,7 +406,7 @@ export class Player extends Actor {
     this.updateBody(dt);
     // Find the assist target for the next frame (uses the updated camera).
     const S2 = assistStrength(this);
-    this.assist = (S2 > 0 || autoFireOn(this)) ? findAssistTarget(g, this, 0.05 + 0.07 * S2) : null;
+    this.assist = this.lock.target() || ((S2 > 0 || autoFireOn(this)) ? findAssistTarget(g, this, 0.05 + 0.07 * S2) : null);
   }
 
   rumble(s, w, ms) { this.input?.rumble?.(s, w, ms); }

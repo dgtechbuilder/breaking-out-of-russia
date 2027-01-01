@@ -272,6 +272,8 @@ input[type=range] { width: 220px; accent-color: var(--red); }
 #touchui [data-btn=jump] { right: 12px; bottom: 24px; }
 #touchui [data-btn=crouch] { right: 12px; bottom: 98px; }
 #touchui [data-btn=ads] { right: 112px; bottom: 128px; }
+#touchui [data-btn=lock] { right: 256px; bottom: 84px; }
+#touchui .tb.held { background: rgba(255,59,42,.65); border-color: #fff; }
 #touchui [data-btn=roll] { right: 200px; bottom: 20px; }
 #touchui [data-btn=swap] { right: 196px; bottom: 96px; }
 #touchui [data-btn=reload] { right: 18px; bottom: 172px; }
@@ -308,6 +310,10 @@ body.touch .hud > .talk { bottom: auto; top: 41%; width: min(480px, 45%); paddin
 #rotate { position: fixed; inset: 0; z-index: 30; display: none; place-items: center; text-align: center; padding: 24px; background: #07080a; font-family: var(--marker); font-size: 26px; }
 @media (orientation: portrait) { body.touch.playing #rotate { display: grid; } }
 .cross.on-target i { background: var(--red); }
+.lockbox { position: absolute; left: 0; top: 0; aspect-ratio: 1; display: none; }
+.lockbox i { position: absolute; width: 28%; height: 28%; box-sizing: border-box; border: 0 solid var(--red); filter: drop-shadow(0 0 2px rgba(0,0,0,.9)); }
+.lockbox i:nth-child(1) { left: 0; top: 0; border-width: 3px 0 0 3px; } .lockbox i:nth-child(2) { right: 0; top: 0; border-width: 3px 3px 0 0; }
+.lockbox i:nth-child(3) { left: 0; bottom: 0; border-width: 0 0 3px 3px; } .lockbox i:nth-child(4) { right: 0; bottom: 0; border-width: 0 3px 3px 0; }
 .padfocus { outline: 3px solid var(--gold) !important; outline-offset: 3px; }
 .card.padfocus { background: rgba(255,60,40,.14); }
 .hint { opacity: .6; font-size: 14px; }
@@ -334,7 +340,7 @@ body.touch .hud > .talk { bottom: auto; top: 41%; width: min(480px, 45%); paddin
 .hud.story::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 55%, rgba(40,22,8,.55) 100%); mix-blend-mode: multiply; }
 body.story-mode .bank { display: none; }
 body.story-mode canvas#view { filter: sepia(.45) saturate(.85) contrast(1.05); }
-body.story-mode #touchui [data-btn=fire], body.story-mode #touchui [data-btn=ads], body.story-mode #touchui [data-btn=reload], body.story-mode #touchui [data-btn=swap], body.story-mode #touchui [data-btn=melee], body.story-mode #touchui [data-btn=molotov], body.story-mode #touchui [data-btn=flare], body.story-mode #touchui [data-btn=roll] { display: none !important; }
+body.story-mode #touchui [data-btn=fire], body.story-mode #touchui [data-btn=ads], body.story-mode #touchui [data-btn=lock], body.story-mode #touchui [data-btn=reload], body.story-mode #touchui [data-btn=swap], body.story-mode #touchui [data-btn=melee], body.story-mode #touchui [data-btn=molotov], body.story-mode #touchui [data-btn=flare], body.story-mode #touchui [data-btn=roll] { display: none !important; }
 .story-hud { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
 .st-ledger { position: absolute; right: 12px; top: 12px; display: flex; flex-direction: column; gap: 2px; align-items: flex-end; background: rgba(20,14,8,.72); border: 1px solid rgba(217,183,122,.4); padding: 5px 14px; font-weight: 700; letter-spacing: .06em; font-size: .7em; text-transform: uppercase; color: #efe4d0; white-space: nowrap; }
 .st-ledger b, .sc-ledger b { font-family: var(--marker); font-weight: 400; font-size: 1.35em; color: #fff; margin-left: 4px; }
@@ -415,6 +421,7 @@ body.touch .sc-help { display: none; }
   <div class="row"><label>Controller sensitivity</label><input type="range" id="padSens" min="0.3" max="2.5" step="0.05"><span id="padSensV"></span></div>
   <div class="row"><label>Touch sensitivity</label><input type="range" id="touchSens" min="0.3" max="2.5" step="0.05"><span id="touchSensV"></span></div>
   <div class="row"><label>Aim assist</label><div class="seg" id="aaSeg"></div><small class="hint">Auto: light on mouse, strong on controller and touch</small></div>
+  <div class="row"><label>Aim lock</label><div class="seg" id="alSeg"></div><small class="hint">Stays on an enemy you can see. LOCK on touch, T on a keyboard; on touch and controller, aiming locks too</small></div>
   <div class="row"><label>Auto-fire</label><div class="seg" id="afSeg"></div><small class="hint">Shoots when your crosshair is on an enemy</small></div>
   <div class="row"><label>Screen effects</label><div class="seg" id="feelSeg"></div><small class="hint">Camera shake, bumps on the road and flashes in the sky</small></div>
   <div class="row"><label>Controller rumble</label><div class="seg" id="rumbleSeg"></div></div>
@@ -435,6 +442,7 @@ body.touch .sc-help { display: none; }
     <div><span>Move</span><span>W A S D</span><span>Left stick</span><span>Left thumb joystick</span></div>
     <div><span>Look</span><span>Mouse</span><span>Right stick</span><span>Drag the right side, or slide your thumb from any button</span></div>
     <div><span>Fire / Aim</span><span>LMB / RMB</span><span>RT · R2 / LT · L2</span><span>FIRE / AIM</span></div>
+    <div><span>Aim lock</span><span>T</span><span>Hold LT · L2. Flick the stick to change enemy</span><span>LOCK or AIM. Swipe quickly to change enemy</span></div>
     <div><span>Sprint</span><span>Shift</span><span>L3 (toggle)</span><span>Push joystick to the top edge</span></div>
     <div><span>Roll</span><span>Alt, or double-tap a direction</span><span>B · ○ while moving</span><span>ROLL</span></div>
     <div><span>Slide</span><span>C while sprinting</span><span>B · ○ while sprinting</span><span>CROUCH while sprinting</span></div>

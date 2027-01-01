@@ -138,6 +138,7 @@ function renderSettings() {
   bind('touchSens', 'touchSensitivity', (x) => x.toFixed(2));
   const seg = (id, key, opts, cur = settings[key]) => segment($('#' + id), opts, cur, (v) => { settings[key] = v === 'true' ? true : v === 'false' ? false : v; settings.save(); if (key === 'quality' || key === 'playMode') applyMode(); });
   seg('aaSeg', 'aimAssist', [['auto', 'Auto'], ['off', 'Off'], ['light', 'Light'], ['strong', 'Strong']]);
+  seg('alSeg', 'aimLock', [[true, 'On'], [false, 'Off']]);
   seg('afSeg', 'autoFire', [['auto', 'Touch only'], ['on', 'On'], ['off', 'Off']]);
   segment($('#feelSeg'), [[2, 'Full'], [1, 'Gentle'], [0, 'Off']], Feel.level, (v) => Feel.set(+v));
   seg('rumbleSeg', 'rumble', [[true, 'On'], [false, 'Off']]);
