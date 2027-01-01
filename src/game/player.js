@@ -34,7 +34,7 @@ export function squadBody(look) {
 const _v = new THREE.Vector3(), _d = new THREE.Vector3();
 export const ROLL_TIME = 0.55;
 const LIMP = [1, 0.82, 0.7, 0.62];
-const SWITCH_TIME = 0.13, AIM_SPEED = 38; // seconds to swap guns; how fast the sights come up (about 0.08 s)
+const SWITCH_TIME = 0.13, AIM_SPEED = 38; // seconds the new gun takes to swing up (looks only: it can fire at once); how fast the sights come up (about 0.08 s)
 const RUN = 5.6, SPRINT = 8.3, SPRINT_FIRING = 11; // m/s
 
 export class Player extends Actor {
@@ -62,6 +62,7 @@ export class Player extends Actor {
     this.vmSun.position.set(0.5, 1, 0.3);
     this.vmScene.add(this.vmAmb, this.vmSun);
     this.vmHolder = new THREE.Group();
+    this.vmCache = new Map();
     this.vmScene.add(this.vmHolder);
     this.vm = null;
 
@@ -108,8 +109,15 @@ export class Player extends Actor {
   rebuildViewmodel() {
     if (this.vm) this.vmHolder.remove(this.vm);
     const w = this.gadget ? { type: this.gadget.type, att: {} } : this.weapon;
-    this.vm = makeViewmodel(w.type, w.att, this.look.top, this.look.skin);
-    this.vm.scale.setScalar(0.9);
+    // Built once per gun and kept, so switching back and forth never stalls a frame.
+    const key = `${w.type}|${Object.keys(w.att).filter((k) => w.att[k]).sort()}|${this.look.top}|${this.look.skin}|${settings.lowQuality}`;
+    this.vm = this.vmCache.get(key);
+    if (!this.vm) {
+      this.vm = makeViewmodel(w.type, w.att, this.look.top, this.look.skin);
+      this.vm.scale.setScalar(0.9);
+      this.vmCache.set(key, this.vm);
+    }
+    this.vm.userData.flash.visible = false;
     this.vmHolder.add(this.vm);
     this.vmType = w.type;
     const tw = this.weapon;
@@ -131,6 +139,8 @@ export class Player extends Actor {
     this.cur = slot;
     this.switchT = SWITCH_TIME;
     this.reloadT = 0;
+    this.gadget = null; // already thrown, so don't wait for the empty hand
+    this.freshGun = true;
     this.rebuildViewmodel();
     audio.play('draw', null, 0.9);
   }
@@ -200,7 +210,7 @@ export class Player extends Actor {
     // The camera is always yours: looking works while running, sliding, rolling, shooting,
     // reloading, throwing, reviving, downed, with every weapon. Aim assist steps aside the
     // moment you deliberately turn.
-    const w = this.weapon;
+    let w = this.weapon;
     const zoom = Math.pow(lerp(1, w.adsZoom || 1, this.ads), 0.6); // gentler slow-down when aiming/scoped
     const S = this.downed ? assistStrength(this) * 0.5 : assistStrength(this);
     const a = this.assist;
@@ -321,13 +331,14 @@ export class Player extends Actor {
     // ---------------- Weapons ----------------
     if (it.slot >= 0 && !this.downed) this.switchTo(it.slot);
     if (it.cycle && !this.downed) this.cycle(it.cycle > 0 ? 1 : -1);
+    w = this.weapon; // the one just drawn, from this very frame
     this.switchT = Math.max(0, this.switchT - dt);
     this.meleeT = Math.max(0, this.meleeT - dt);
-    w.cool = Math.max(0, w.cool - dt);
+    for (const q of this.weapons) if (q) q.cool = Math.max(0, q.cool - dt); // holstered guns get ready too
     if (this.gadget) { this.gadget.t -= dt; if (this.gadget.t <= 0) { this.gadget = null; this.rebuildViewmodel(); } }
 
     const canUse = !this.downed || !w.def.projectile;
-    const wantAds = it.ads && canUse && !w.def.melee && this.switchT <= 0 && !this.gadget && this.rollT <= 0;
+    const wantAds = it.ads && canUse && !w.def.melee && !this.gadget && this.rollT <= 0;
     this.ads = damp(this.ads, wantAds ? 1 : 0, AIM_SPEED, dt);
 
     // Reload
@@ -347,8 +358,10 @@ export class Player extends Actor {
     if (autoFireOn(this) && a && !a.isDrone && a.angle < a.radius + 0.02 && !w.def.melee && !w.def.projectile && w.mag > 0) this.autoFireT = 0.15;
     const autoTrig = this.autoFireT > 0 && w.cool <= 0;
     // Fire
-    if (canUse && !w.def.melee && this.switchT <= 0 && this.reloadT <= 0 && !this.gadget && !this.ui && this.rollT <= 0.08) {
-      const trig = (w.def.auto ? it.fire : it.firePressed) || autoTrig;
+    if (canUse && !w.def.melee && this.reloadT <= 0 && !this.gadget && !this.ui && this.rollT <= 0.08) {
+      // A trigger already held when the gun comes up counts, except for rockets: those need a fresh press.
+      const trig = (w.def.auto || (this.freshGun && !w.def.projectile) ? it.fire : it.firePressed) || autoTrig;
+      if (!it.fire) this.freshGun = false;
       if (trig && w.cool <= 0) {
         if (w.mag <= 0) {
           if (w.reserve > 0) this.startReload();
@@ -356,6 +369,8 @@ export class Player extends Actor {
         } else {
           w.mag--;
           w.cool = 60 / w.def.rpm;
+          this.freshGun = false;
+          this.switchT = 0;
           this.fire(w);
         }
       }
