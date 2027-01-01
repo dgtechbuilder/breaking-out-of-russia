@@ -100,7 +100,11 @@ works — ES modules just need to be served over HTTP, not opened as `file://`.)
   They are painted in code on one shared sheet (`src/core/propaganda.js`); `hang()` in
   `src/stages/common.js` puts one on a wall. Huts and ruined houses get theirs automatically.
 - **Barricades outside the barracks** — timber, tyres, barbed wire, tank traps and concrete blocks
-  give you cover from the first step. Bullets pass through wire.
+  give you cover from the first step.
+- **Bulletproof barriers** — every barrier stops bullets from both sides, even for a soldier pressed right up
+  against it. Only explosives break the ones that can break. Concrete T-walls, steel shields and double-height sand baskets
+  (`src/stages/barriers.js`, placed with `tallCover()`) hide you standing up in every stage; on the Ural there
+  are two steel corners in the bed. On the march, a guard whose shot hits a barrier walks round it.
 - **Cover everywhere** — shipping containers, jersey barriers, sand-basket walls, sheds and ruined
   houses break up every sightline. Barriers are 1.2 m tall: crouch to hide, stand to shoot over. In
   the convoy, sandbags on the Ural's tailgate do the same job.

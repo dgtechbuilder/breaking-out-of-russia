@@ -2,6 +2,7 @@
 // The world scrolls past the truck (the truck stays near the origin), which keeps physics simple.
 import * as THREE from 'three';
 import { M, sandbags, jerseySegment, carShell, pitchedRoof } from './common.js';
+import { steelPlate, tWallSlab } from './barriers.js';
 import { makePlant, grassPatch, wind } from '../core/nature.js';
 import { mat, box, cyl, hull, makeTruck, makeTree, mergeGroup, mergeInPlace } from '../core/models.js';
 import { Weapon } from '../game/weapons.js';
@@ -20,7 +21,7 @@ const LANE = ROAD / 2;
 const LANES = [-1.5 * LANE, -0.5 * LANE, 0.5 * LANE, 1.5 * LANE];
 const EDGE = 3.5; // how far the roadside moved out compared with the old two-lane road
 const RESTOCK = 5; // seconds between ammo crate resupplies
-const SLOTS = [[-0.7, 3.6], [0.7, 3.6], [-0.7, 1.5], [0.7, 1.5]];
+const SLOTS = [[-0.7, 3.6], [0.7, 3.6], [-0.3, 1.5], [0.3, 1.5]]; // the back pair look out between the steel plates
 
 export const convoy = {
   id: 'convoy',
@@ -161,17 +162,20 @@ export const convoy = {
     for (let i = 0; i < 6; i++) {
       const w2 = new THREE.Group();
       carShell(w2, pick([0x3a332e, 0x4a4038, 0x5a4636]));
-      w2.rotation.set(0, rand(-0.8, 0.8), verge(i) * rand(0.05, 0.25));
-      this.addScenery(mergeGroup(w2), verge(i) * (EDGE + rand(10.5, 15)), -i * 100 - 30, 600, true);
+      w2.rotation.set(0, rand(-0.3, 0.3), verge(i) * rand(0.05, 0.25));
+      this.addSolid(g, mergeGroup(w2), verge(i) * (EDGE + rand(10.5, 15)), -i * 100 - 30, 600, [1.0, -2.1, 2.1, 1.5]);
     }
     for (let i = 0; i < 10; i++) {
       const j = new THREE.Group();
-      for (let k = 0; k < 3; k++) {
+      if (i % 2) { // every other one is tall enough to hide a man standing up
+        for (let k = 0; k < 3; k++) tWallSlab(j, k * 1.5, 1.5);
+      } else for (let k = 0; k < 3; k++) {
         jerseySegment(1.46, M.concrete(), k * 1.5, j);
         box(1.46, 0.06, 0.31, mat(k % 2 ? 0xd8d4c8 : 0xb03a2a, { edge: 0.55, surf: 'metal' }), k * 1.5, 0.95, 0, j);
       }
-      j.rotation.y = Math.PI / 2 + rand(-0.2, 0.2);
-      this.addScenery(mergeGroup(j), verge(i + 1) * (EDGE + rand(9.2, 10.5)), -i * 61 - 10, 610, true);
+      j.rotation.y = Math.PI / 2 + rand(-0.08, 0.08);
+      // Long side along the road, running from its origin towards -z.
+      this.addSolid(g, mergeGroup(j), verge(i + 1) * (EDGE + rand(9.2, 10.5)), -i * 61 - 10, 610, [0.35, -3.75, 0.75, i % 2 ? 2.4 : 1.2]);
     }
     for (let i = 0; i < 4; i++) {
       const b = new THREE.Group();
@@ -203,8 +207,8 @@ export const convoy = {
       for (let k = 0; k < 4; k++) for (const s of [-1, 1]) box(0.34, 0.24, 0.3, tm, s * (0.65 + k * 0.17), 0.12, -1.05 + k * 0.3, tur).rotation.y = s * 0.5; // armour bricks
       const gun = cyl(0.085, 0.11, 4.2, soot, 10, 0, 0.02, -3.2, tur); gun.rotation.x = Math.PI / 2 - 0.12;
       const ev = cyl(0.15, 0.15, 0.6, soot, 10, 0, -0.06, -3.6, tur); ev.rotation.x = Math.PI / 2 - 0.12;
-      tk.rotation.set(0, rand(-0.6, 0.6), verge(i) * 0.08);
-      this.addScenery(mergeGroup(tk), verge(i) * (EDGE + rand(16, 24)), -i * 300 - 180, 600, true);
+      tk.rotation.set(0, rand(-0.25, 0.25), verge(i) * 0.08);
+      this.addSolid(g, mergeGroup(tk), verge(i) * (EDGE + rand(16, 24)), -i * 300 - 180, 600, [1.9, -3.4, 3.4, 1.9]);
     }
     for (let i = 0; i < 12; i++) {
       const post = new THREE.Group();
@@ -265,6 +269,18 @@ export const convoy = {
       tcol(-1.3, 1.82, 4.31, 1.3, 2.4, 4.64, { material: 'sand', vehicle: false });
       tcol(-1.34, 1.82, 2.6, -1.06, 2.4, 4.31, { material: 'sand', vehicle: false });
       tcol(1.06, 1.82, 2.6, 1.34, 2.4, 4.31, { material: 'sand', vehicle: false });
+    }
+
+    // Two steel corners halfway down the bed: step in behind one to be hidden from head to foot.
+    {
+      const steel = new THREE.Group();
+      for (const s of [-1, 1]) {
+        steelPlate(steel, s * 0.94, BED_Y, 2.44, 0.68, 2.05, 0, s < 0 ? 0x59615c : 0x6a5340);
+        steelPlate(steel, s * 1.28, BED_Y, 1.96, 0.94, 2.05, Math.PI / 2, 0x4f5a46);
+        tcol(s > 0 ? 0.6 : -1.28, BED_Y, 2.37, s > 0 ? 1.28 : -0.6, BED_Y + 2.05, 2.51, { material: 'metal', vehicle: false });
+        tcol(s > 0 ? 1.22 : -1.34, 1.82, 1.5, s > 0 ? 1.34 : -1.22, BED_Y + 2.05, 2.43, { material: 'metal', vehicle: false });
+      }
+      model.add(mergeGroup(steel));
     }
 
     // Interactables in the bed
@@ -352,7 +368,16 @@ export const convoy = {
     obj.position.set(x, obj.position.y, z);
     obj.traverse((o) => { if (o.isMesh) { o.castShadow = castShadow; o.receiveShadow = true; } });
     this.truckScene().add(obj);
-    this.scenery.push({ obj, span, wrapAt });
+    const s = { obj, span, wrapAt };
+    this.scenery.push(s);
+    return s;
+  },
+
+  /** Roadside scenery that stops bullets. box: [half width, z from, z to, height]. Nobody can drive or walk into it. */
+  addSolid(g, obj, x, z, span, [hw, z0, z1, h]) {
+    const s = this.addScenery(obj, x, z, span, true);
+    s.c = g.world.addCollider(x - hw, 0, z + z0, x + hw, h, z + z1, { blocksMove: false, nav: false });
+    s.z0 = z0; s.z1 = z1;
   },
 
   truckScene() { return this._scene; },
@@ -390,7 +415,7 @@ export const convoy = {
         m.castShadow = true;
         (wood ? woodMeshes : barrierMeshes).push(m);
         if (wood) woodMeshes.push(box(1.7, 0.12, 0.1, M.woodDark(), cx, 0.65, 0.12, group));
-        const c = w.addCollider(cx - (x1 - x0) / n / 2, 0, z0 - 0.5, cx + (x1 - x0) / n / 2, 1.3, z0 + 0.5, { hp: wood ? 60 : 380, group: wood ? gid + 'w' : gid, explosiveOnly: !wood, nav: false, material: wood ? 'wood' : 'concrete' });
+        const c = w.addCollider(cx - (x1 - x0) / n / 2, 0, z0 - 0.5, cx + (x1 - x0) / n / 2, 1.3, z0 + 0.5, { hp: wood ? 60 : 380, group: wood ? gid + 'w' : gid, explosiveOnly: true, nav: false, material: wood ? 'wood' : 'concrete' });
         c.blockRef = b;
         c.wood = wood;
         c.groupMeshes = wood ? woodMeshes : barrierMeshes;
@@ -399,6 +424,8 @@ export const convoy = {
       // stripes
       for (let x = x0 + (kind === 'full' ? 5.6 : 0.5); x < x1; x += 1.4) barrierMeshes.push(box(0.5, 0.08, 0.76, mat(0xf2f2f2, { surf: 'metal' }), x, 1.0, 0, group));
     }
+    // Clear the verge here, or a barrier could end up on top of a nest.
+    for (const s of this.scenery) if (s.c && Math.abs(s.obj.position.z - z0) < 10) s.c.blocksShot = s.obj.visible = false;
     // Shoulder nests
     const NEST = 10 + EDGE + 1.2;
     for (const side of [-1, 1]) {
@@ -409,6 +436,11 @@ export const convoy = {
       for (let i = 0; i < 5; i++) box(0.62, 0.22, 0.42, bags, -1.3 + i * 0.62, 0.55, 0, nest);
       nest.position.set(side * NEST, 0, 2);
       group.add(nest);
+      const tall = new THREE.Group(); // full-height slab on the road side of the nest
+      tWallSlab(tall, 0, 1.5);
+      tall.position.set(side * 11.8, 0, 2);
+      group.add(tall);
+      b.colliders.push(w.addCollider(side * 11.8 - 0.75, 0, z0 + 1.75, side * 11.8 + 0.75, 2.4, z0 + 2.25, { nav: false }));
       const c = w.addCollider(side * NEST - 1.9, 0, z0 + 1.75, side * NEST + 1.9, 0.75, z0 + 2.25, { nav: false, material: 'sand' });
       b.colliders.push(c);
       for (let k = 0; k < 2; k++) {
@@ -687,7 +719,11 @@ export const convoy = {
     wind.scroll.value = this.dist % 56000; // the ground texture slides past with the scenery
     for (const s of this.scenery) {
       s.obj.position.z += dz;
-      if (s.obj.position.z > s.wrapAt) s.obj.position.z -= s.span;
+      if (s.obj.position.z > s.wrapAt) {
+        s.obj.position.z -= s.span;
+        if (s.c) s.c.blocksShot = s.obj.visible = true;
+      }
+      if (s.c) { s.c.min.z = s.obj.position.z + s.z0; s.c.max.z = s.obj.position.z + s.z1; }
     }
     g.shiftWorld(dz);
     g.sky.wind.y = 2 + t.speed * 0.85;

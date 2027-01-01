@@ -304,6 +304,8 @@ export class Enemy extends Soldier {
     if (this.rocketT <= 0 && this.facing(t, 0.3)) {
       this.rocketT = rand(6, 10) / this.game.diff.enemyAcc;
       const muz = this.muzzlePos(new THREE.Vector3());
+      const body = this.pos.clone().setY(muz.y);
+      if (!this.game.world.clear(body, muz)) muz.copy(body); // never launched from the far side of a barrier
       const aim = t.chest(new THREE.Vector3());
       // Lead the target slightly and add error
       aim.addScaledVector(t.vel, 0.4);

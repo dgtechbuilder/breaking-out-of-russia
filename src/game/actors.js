@@ -284,9 +284,18 @@ export class Soldier extends Actor {
       aim.x += rand(-1.6, 1.6); aim.y += rand(-0.9, 1.2); aim.z += rand(-1.6, 1.6);
     }
     _dir.subVectors(aim, muz).normalize();
-    const res = g.world.raycast(muz, _dir, dist + (hit ? 0 : 30));
+    // The barrel reaches 0.75 m ahead of him. Against a thin barrier it would poke out of the far side,
+    // so a barrier between his body and the muzzle stops the shot as well.
+    let res = null, blocked = false;
+    if (!this.mount) {
+      const body = _v.set(this.pos.x, muz.y, this.pos.z), out = _v2.subVectors(muz, body), reach = out.length();
+      res = g.world.raycast(body, out.multiplyScalar(1 / reach), reach, true);
+      blocked = !!res;
+    }
+    res ||= g.world.raycast(muz, _dir, dist + (hit ? 0 : 30));
     let end;
-    if (hit && (!res || res.t >= dist - 0.4)) {
+    // Vehicle crews sit inside their vehicle's own box, so they get some slack. Nobody else does.
+    if (hit && !blocked && (!res || res.t >= dist - (t.mount ? 0.4 : 0.02))) {
       end = aim;
       let dmg = (def.aiDmg || 8) * this.damageMult;
       let head = false;

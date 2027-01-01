@@ -550,12 +550,18 @@ export class Game {
     return best <= len ? { t: best, vehicle } : null;
   }
 
+  /** reach metres ahead of o, or just short of a barrier in the way, so nothing is launched through one. */
+  launchPoint(o, d, reach) {
+    const h = this.world.raycast(o, d, reach + 0.1);
+    return o.clone().addScaledVector(d, h ? Math.max(0, h.t - 0.1) : reach);
+  }
+
   playerFire(p, w, origin, dir, spread) {
     const def = w.def;
     const muzzle = p.muzzleWorld(new THREE.Vector3());
     if (def.projectile === 'rocket') {
       const d = spreadDir(dir, spread, new THREE.Vector3());
-      const r = new Rocket(this, origin.clone().addScaledVector(d, 0.9), d, p, 62);
+      const r = new Rocket(this, this.launchPoint(origin, d, 0.9), d, p, 62);
       this.projectiles.push(r);
       this.noise(origin, 80, p);
       this.fx.smoke(origin.clone().addScaledVector(d, -1.2), [0.7, 0.7, 0.7], 1.5);
@@ -580,7 +586,7 @@ export class Game {
         else if (h.collider.hp != null && !h.collider.explosiveOnly) this.damageCollider(h.collider, w.dmg, p);
       }
     }
-    if (!w.suppressed || chance(0.3)) this.fx.tracer(muzzle, h.point, w.suppressed ? 0xbfd8ff : 0xffd27a);
+    if (h.t > 1 && (!w.suppressed || chance(0.3))) this.fx.tracer(muzzle, h.point, w.suppressed ? 0xbfd8ff : 0xffd27a);
     if (!w.suppressed) this.fx.flash(muzzle, 0xffb060, 2.5, 8, 0.05);
     audio.play(w.suppressed ? 'suppressed' : def.sound, null, 0.75);
     this.noise(origin, w.suppressed ? 9 : 70, p);
@@ -790,7 +796,7 @@ export class Game {
   fireFlare(p) {
     const o = p.eye(new THREE.Vector3());
     const d = p.camera.getWorldDirection(new THREE.Vector3());
-    this.projectiles.push(new Thrown(this, 'flare', o.addScaledVector(d, 0.6), d.multiplyScalar(48), p));
+    this.projectiles.push(new Thrown(this, 'flare', this.launchPoint(o, d, 0.6), d.multiplyScalar(48), p));
     audio.play('flare', null, 0.7);
   }
 

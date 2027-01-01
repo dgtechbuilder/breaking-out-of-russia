@@ -5,6 +5,7 @@
 // three shifts and that night you run (Stage 2, Camp Lockdown).
 import * as THREE from 'three';
 import { M, wall, sandbags, barrel, tree, wreckCar, crater, tankTrap, jersey, hesco, container, shed, fireBarrel, waveFlag, lamp } from './common.js';
+import { tallCover } from './barriers.js';
 import { wireFence, valleys } from './edges.js';
 import { mat, makeFlag, makeHumanoid, animateHumanoid, setHeldGun, PALETTE } from '../core/models.js';
 import { Weapon } from '../game/weapons.js';
@@ -146,6 +147,13 @@ export const duty = {
     wreckCar(w, -10, -40, 0.4); wreckCar(w, 11, -92, -1.2, 0x3a3530);
     jersey(w, -7.5, -60, 3, false); jersey(w, 7.5, -110, 3, false);
     hesco(w, 14, -30, 3); hesco(w, -15, -120, 3);
+    // Tall enough to stand behind: in the yard, along both verges (the column needs the middle), behind the firing line.
+    tallCover(w, [
+      ['t', -9, 10], ['s', -12, 22], ['h', 9.5, 26],
+      ['t', -7.5, -14, false], ['s', 7, -22], ['h', -7.5, -30], ['t', 7.5, -44, false], ['s', -7, -52], ['t', 7.5, -66, false], ['h', -8, -74],
+      ['s', 7, -82], ['t', -7.5, -90, false], ['h', 7.5, -100], ['s', -7, -106], ['t', 7.5, -122, false], ['t', -7.5, -128, false],
+      ['s', -4, -150], ['s', 4, -150], ['t', -10, -150], ['t', 10, -150.5], ['h', -18, -151], ['h', 18, -151],
+    ]);
     this.smokeSrc = [V(-10, -40, 1.6), V(11, -92, 1.6)];
 
     // ---------- The trench line ----------
@@ -380,16 +388,36 @@ export const duty = {
       h.yaw = Math.atan2(-(p.pos.x - h.pos.x), -(p.pos.z - h.pos.z));
       const from = h.pos.clone(); from.y += 1.35;
       const to = p.pos.clone().add(V(rand(-1.2, 1.2), rand(-1.2, 1.2), rand(0.1, 1.5)));
+      const way = to.clone().sub(from), wall = g.world.raycast(from, way.clone().normalize(), way.length(), true);
+      if (wall) to.copy(wall.point);
       g.fx.tracer(from, to, 0xffd27a);
       g.fx.flash(from, 0xffb060, 2.5, 8, 0.05);
       audio.play(h.gun === 'makarov' ? 'makarov' : 'ak', h.pos, 0.8);
     }
-    this.shootLeg(g, p, 'You ran from the column', m.hits > 1);
+    if (!this.shootLeg(g, p, 'You ran from the column', m.hits > 1)) m.hits--;
     return true;
   },
 
+  /** True when nothing solid stands between this guard and the player's leg. */
+  hasShot(g, h, p) { return g.world.clear(V(h.pos.x, h.pos.z, 1.35), V(p.pos.x, p.pos.z, p.pos.y + 0.45)); },
+
+  /** A barrier saves your leg, but the nearest guard then walks round it until he has a clear shot. */
+  hunt(g, p) {
+    const h = this.nearestGuard(p), from = V(h.pos.x, h.pos.z, 1.35), dir = V(p.pos.x, p.pos.z, p.pos.y + 0.45).sub(from), len = dir.length();
+    const hit = g.world.raycast(from, dir.normalize(), len);
+    if (hit) { g.fx.tracer(from, hit.point, 0xffd27a); g.impactFX(hit.point, hit.normal, hit.collider); }
+    audio.play(h.gun === 'makarov' ? 'makarov' : 'ak', h.pos, 0.9);
+    h.aim = 1.2;
+    h.yaw = Math.atan2(-dir.x, -dir.z);
+    h.hunt = { p, t: 12 };
+    g.popup('The barrier stopped it. A guard is coming round', p, 'warn');
+  },
+
   shootLeg(g, p, why, drop = false) {
-    const h = this.nearestGuard(p);
+    let h = this.nearestGuard(p);
+    if (!this.hasShot(g, h, p)) h = this.handlers.find((o) => this.hasShot(g, o, p));
+    if (!h) { this.hunt(g, p); return false; }
+    this.handlers.forEach((o) => { if (o.hunt?.p === p) o.hunt = null; });
     const from = h.pos.clone(); from.y += 1.35;
     const leg = p.pos.clone(); leg.y += 0.45;
     const dir = leg.clone().sub(from).normalize();
@@ -405,7 +433,7 @@ export const duty = {
       g.feed(`Guard ✕ ${p.name}${drop ? '' : ' (leg)'}`, '#ff5a3a');
       g.damageActor(p, 999, null, { dir, explosive: true });
       g.popup(drop ? `${p.name} was shot running away` : `${p.name} can't stand — "Pick him up and keep walking!"`, null, 'warn');
-      return;
+      return true;
     }
     p.legWounds++;
     p.hp = Math.max(10, p.hp - 18 * g.diff.playerDmg);
@@ -420,6 +448,7 @@ export const duty = {
         : 'THIRD WOUND — one more and you go down';
     g.popup(msg, p, 'warn');
     g.popup(why, p, 'info');
+    return true;
   },
 
   /** Shared pace / post discipline. bad = how bad things are (0 fine, 1 shouting, 2 shoot now). */
@@ -616,7 +645,20 @@ export const duty = {
 
   updateHandlers(g, dt) {
     for (const h of this.handlers) {
-      const tgt = h.target || h.pos;
+      let tgt = h.target || h.pos;
+      if (h.hunt) {
+        const { p } = h.hunt;
+        h.hunt.t -= dt;
+        if (h.hunt.t <= 0 || p.dead || p.downed) h.hunt = null;
+        else if (this.hasShot(g, h, p) && dist2D(h.pos, p.pos) < 9) tgt = h.pos;
+        else { // the nearest spot near the player with a clear view of him
+          let bd = Infinity;
+          for (let i = 0; i < 8; i++) {
+            const at = { pos: V(p.pos.x + Math.sin(i * Math.PI / 4) * 3.5, p.pos.z + Math.cos(i * Math.PI / 4) * 3.5) }, d = dist2D(at.pos, h.pos);
+            if (d < bd && this.hasShot(g, at, p)) { bd = d; tgt = at.pos; }
+          }
+        }
+      }
       const dx = tgt.x - h.pos.x, dz = tgt.z - h.pos.z, d = Math.hypot(dx, dz);
       const sp = Math.min(d * 5, this.pace * 1.6);
       if (d > 0.05) { h.pos.x += (dx / d) * sp * dt; h.pos.z += (dz / d) * sp * dt; }

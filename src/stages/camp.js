@@ -7,6 +7,7 @@ import { audio } from '../core/audio.js';
 import { settings } from '../core/input.js';
 import { rand, dist2D } from '../core/util.js';
 import { Waves } from '../game/waves.js';
+import { tallCover } from './barriers.js';
 import { TASKS, populate } from './campLife.js';
 
 // Met one after the other on the way north. The last wave comes in through the gate (openGate).
@@ -284,6 +285,13 @@ export const camp = {
     crate(w, 11, -6); crate(w, 11, -7.3); crate(w, 11, -6.6, 1.1, 1.2);
     crateStack(w, -29, -30);
     fireBarrel(w, -11, -27); fireBarrel(w, 19, -30); fireBarrel(w, 2, -57.5); fireBarrel(w, -27, -8.5);
+    // Tall enough to stand behind. The lane from the barracks door (x -4 to -2) and the patrol lines stay open.
+    tallCover(w, [
+      ['s', -6.6, -7.3], ['t', -19, -10], ['h', -25.5, -16], ['t', -9.8, -15.9], ['t', 19.5, -17], ['s', 1.6, -22],
+      ['t', -8.5, -29], ['h', 9.5, -31.5], ['t', 22, -33], ['t', -9.5, -35.8, false], ['s', 0, -38],
+      ['s', 9, -48.5], ['h', -12.5, -50], ['t', 0.5, -54.6], ['t', -17.5, -57], ['t', 22, -59.5],
+      ['t', -4, -69.5], ['t', 4, -73.5],
+    ]);
     // Sweeping searchlights (visual cones)
     searchlight(g, 24, 7.3, -26, -Math.PI / 2, 1.0, [towerSpot]);
     searchlight(g, 8.5, 3.6, -60.8, -0.3, 0.7);

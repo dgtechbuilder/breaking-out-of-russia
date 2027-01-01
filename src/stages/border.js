@@ -1,7 +1,8 @@
 // Stage 3 — The Border Dash: push down a cratered highway through waves, snipers and
 // fortified roadblocks to reach the Ukrainian line and surrender.
 import * as THREE from 'three';
-import { M, windowOn, wall, crate, sandbags, barrel, tree, wreckCar, crater, tankTrap, concreteBlock, building, jersey, hesco, container, ruinHouse, busWreck, fireBarrel, powerLine, waveFlag, undergrowth, copse, forest, hang } from './common.js';
+import { M, windowOn, wall, crate, sandbags, barrel, tree, wreckCar, crater, tankTrap, concreteBlock, building, jersey, hesco, container, ruinHouse, busWreck, fireBarrel, powerLine, waveFlag, undergrowth, copse, forest, hang, free } from './common.js';
+import { tallCover } from './barriers.js';
 import { mat, box, hull, scorch, makeTruck, makeFlag, makeHumanoid, animateHumanoid } from '../core/models.js';
 import { Weapon } from '../game/weapons.js';
 import { audio } from '../core/audio.js';
@@ -165,7 +166,8 @@ export const border = {
 
     // ---------- No-man's land & the Ukrainian line ----------
     for (let i = 0; i < 14; i++) crater(w, rand(-30, 30), rand(-330, -395), rand(2, 4.5));
-    for (let i = 0; i < 6; i++) tankTrap(w, rand(-25, 25), rand(-340, -390));
+    tallCover(w, [['t', -8, -338], ['s', 7, -346], ['h', 0, -362], ['t', 9, -380], ['s', -14, -374], ['t', 0, -376]]);
+    for (let i = 0; i < 6; i++) { const x = rand(-25, 25), z = rand(-340, -390); if (free(w, x - 1.5, z - 1.5, x + 1.5, z + 1.5)) tankTrap(w, x, z); }
     for (const [x0, x1] of [[-36, -3], [3, 36]]) sandbags(w, (x0 + x1) / 2, -415, x1 - x0, true, 1.3);
     wall(w, -36, -422, 36, -422, 1.4, 0.6, M.woodDark());
     const flagU = makeFlag([0x0057b7, 0xffd700]);
@@ -211,6 +213,14 @@ export const border = {
     // No-man's land: scraps of cover for the final sprint
     hesco(w, -14, -360, 3); hesco(w, 14, -372, 3); jersey(w, 0, -350, 3); jersey(w, -6, -388, 3);
     container(w, -22, -385, true, CC[4]);
+    // Tall enough to stand behind, all the way up. Kept off x = ±4, where the reinforcement trucks drive.
+    tallCover(w, [
+      ['t', 0, -24], ['s', -9, -37], ['h', 9.5, -48], ['s', 0, -64], ['t', -11, -78], ['h', 12.5, -76], ['t', 9.5, -106],
+      ['h', -15, -109], ['t', 0, -121], ['s', -9, -122], ['t', 12, -138], ['s', -12, -142],
+      ['t', 0, -166], ['h', 10, -170], ['t', -9, -178], ['s', 0, -193], ['t', -12, -198], ['h', 11, -222], ['t', 0, -233],
+      ['s', -10, -228], ['t', 9, -249], ['h', -9, -266], ['t', 0, -284], ['s', 10, -276], ['t', -9, -289],
+      ['t', 18, -302], ['s', -7.5, -302],
+    ]);
     // Power lines along both verges
     powerLine(w, 9.5, 10, -300); powerLine(w, -9.5, 10, -300);
     // Scattered trees and scrub on the verges, deep forest beyond the edge of the map
