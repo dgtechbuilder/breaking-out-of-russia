@@ -111,7 +111,7 @@ kbd { font-family: var(--cond); font-weight: 800; background: #f3efe8; color: #1
 .cross .l, .cross .r { height: 2px; width: 9px; top: -1px; }
 .cross .l { left: calc(-1 * var(--gap) - 9px); } .cross .r { left: var(--gap); }
 .cross .dot { width: 3px; height: 3px; left: -1.5px; top: -1.5px; border-radius: 50%; }
-.scope { display: none; position: absolute; inset: 0; background:
+.scope { display: none; position: fixed; z-index: 3; pointer-events: none; background: /* under the touch buttons */
   linear-gradient(#111, #111) 50% 0 / 2px calc(50% - 14px) no-repeat, linear-gradient(#111, #111) 50% 100% / 2px calc(50% - 14px) no-repeat,
   linear-gradient(#111, #111) 0 50% / calc(50% - 14px) 2px no-repeat, linear-gradient(#111, #111) 100% 50% / calc(50% - 14px) 2px no-repeat,
   radial-gradient(circle at center, #ff2a1a 0 2px, transparent 3px),

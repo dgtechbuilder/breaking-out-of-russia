@@ -32,7 +32,6 @@ export class HUD {
     el.className = 'hud';
     el.innerHTML = `
       <div class="vignette"></div><div class="downed-ov"></div><div class="blind-ov"></div>
-      <div class="scope"></div>
       <div class="markers"></div>
       <div class="minimap"><canvas width="220" height="220"></canvas><div class="mm-ring"></div></div>
       <div class="objective"><div class="obj-title"></div><div class="obj-sub"></div></div>
@@ -71,11 +70,13 @@ export class HUD {
       momFill: q('.mom-fill'), mom: q('.momentum'), callins: [...el.querySelectorAll('.callin')],
       hpv: q('.hpv'), hpbar: q('.vbar div'), arv: q('.arv'), arRow: q('.vrow.ar'), vtime: q('.vtime'), vwound: q('.vwound'), vlabel: q('.vlabel'),
       wname: q('.wname'), gun: q('.gunsvg path'), mag: q('.mag'), res: q('.res'), pips: q('.pips'),
-      mol: q('.g-mol b'), fl: q('.g-fl b'), gMol: q('.g-mol'), gFl: q('.g-fl'), sm: q('.g-sm b'), gSm: q('.g-sm'), scope: q('.scope'),
+      mol: q('.g-mol b'), fl: q('.g-fl b'), gMol: q('.g-mol'), gFl: q('.g-fl'), sm: q('.g-sm b'), gSm: q('.g-sm'), scope: document.createElement('div'),
       cross: q('.cross'), reticle: q('.reticle'), hit: q('.hitmark'), prompt: q('.prompt'), ptext: q('.ptext'), pbar: q('.pbar div'),
       popups: q('.popups'), vig: q('.vignette'), down: q('.downed-ov'), blind: q('.blind-ov'), markers: q('.markers'),
       dmg: q('.dmgdirs'), center: q('.center-msg'), pname: q('.pname'), feed: q('.feed'),
     };
+    this.q.scope.className = 'scope';
+    document.body.appendChild(this.q.scope); // outside the HUD, which sits above the touch buttons
     this.ctx = this.q.mm.getContext('2d');
     this.cache = {};
     this.markerEls = [];
@@ -100,7 +101,7 @@ export class HUD {
 
   layout(vp, totalH) {
     const s = this.el.style;
-    s.left = vp.x + 'px'; s.top = vp.y + 'px'; s.width = vp.w + 'px'; s.height = vp.h + 'px';
+    for (const o of [s, this.q.scope.style]) { o.left = vp.x + 'px'; o.top = vp.y + 'px'; o.width = vp.w + 'px'; o.height = vp.h + 'px'; }
     s.setProperty('--s', String(clamp(Math.min(vp.h / 900, vp.w / 1500), 0.45, 1.25)));
     this.el.classList.toggle('split', vp.h < totalH * 0.9 || vp.w < 1100);
   }
@@ -380,5 +381,5 @@ export class HUD {
     }
   }
 
-  destroy() { this.el.remove(); }
+  destroy() { this.el.remove(); this.q.scope.remove(); }
 }
