@@ -1,7 +1,7 @@
 // Stage 3 — The Border Dash: push down a cratered highway through waves, snipers and
 // fortified roadblocks to reach the Ukrainian line and surrender.
 import * as THREE from 'three';
-import { M, windowOn, wall, crate, sandbags, barrel, tree, wreckCar, crater, tankTrap, concreteBlock, building, jersey, hesco, container, ruinHouse, busWreck, fireBarrel, powerLine, waveFlag, undergrowth, copse, forest } from './common.js';
+import { M, windowOn, wall, crate, sandbags, barrel, tree, wreckCar, crater, tankTrap, concreteBlock, building, jersey, hesco, container, ruinHouse, busWreck, fireBarrel, powerLine, waveFlag, undergrowth, copse, forest, hang } from './common.js';
 import { mat, box, hull, scorch, makeTruck, makeFlag, makeHumanoid, animateHumanoid } from '../core/models.js';
 import { Weapon } from '../game/weapons.js';
 import { audio } from '../core/audio.js';
@@ -271,6 +271,9 @@ export const border = {
     // parapet on the open side
     w.addBox(x, 3.35, z + 3.9, 8, 0.9, 0.3, m);
     windowOn(w, x - 4, 1.7, z - 0.4, false, 0.4, { style: 'boards' }); windowOn(w, x + 2.6, 1.7, z + 4, true, 0.4, { style: 'boards', w: 0.9 });
+    const room = [x - 4, z - 4, x + 4, z + 4], o = { t: 0.4 }, flip = Math.abs(z) % 4 > 1;
+    hang(w, room, 'n', flip ? 'dawn' : 'order', x - 1.8, 1.7, 1.4, o); hang(w, room, 'w', 'fist', z + 2, 1.7, 1.5, o);
+    hang(w, room, 'e', flip ? 'armour' : 'sky', z - 2.4, 1.7, 1.5, o); hang(w, room, 's', 'motherland', x - 2.9, 1.6, 1.4, o);
     // Face back down the highway (+Z), angled toward the road.
     const e = g.spawnEnemy('sniper', V(x + rand(-2, 2), z + 2.8, 3.36), { yaw: Math.PI + (x < 0 ? 0.38 : -0.38), static: true });
     g.worldMarkers.push({ pos: V(x, z, 3.3), cls: 'warn', label: 'SNIPER NEST', y: 3, hideWhen: () => e.dead, enemy: e });

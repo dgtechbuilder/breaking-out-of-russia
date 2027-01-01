@@ -19,6 +19,7 @@ import { Momentum } from './momentum.js';
 import { HUD } from './hud.js';
 import { WorkbenchUI } from './workbench.js';
 import { Ambushes } from './ambush.js';
+import { dodgeShot, settleDodge } from './dodge.js';
 import { BankHacks } from './bank.js';
 import { DroneRaids } from './raids.js';
 import { Pacing } from './pacing.js';
@@ -27,7 +28,9 @@ import { Ordnance, rearm } from './ordnance.js';
 import { glyph } from '../core/glyphs.js';
 
 // Seconds a downed squad member has before they die (the clock slows while someone is reviving them).
-export const BLEED_PLAYER = 15, BLEED_ALLY = 20;
+export const BLEED_PLAYER = 20, BLEED_ALLY = 20;
+// A downed player gets back up alone by killing the enemies within this many metres, three at most.
+const FIGHT_RANGE = 25, FIGHT_MAX = 3;
 const { Feel } = window;
 
 export const DIFFICULTY = {
@@ -559,6 +562,7 @@ export class Game {
       return;
     }
     const d = spreadDir(dir, spread, new THREE.Vector3());
+    dodgeShot(this, origin, d, def.range * 2.5);
     const h = this.hitscan(origin, d, def.range * 2.5, p);
     const falloff = h.t > def.range ? 0.7 : 1;
     if (h.actor) {
@@ -664,6 +668,7 @@ export class Game {
     this.feed(`${who} ${info.head ? '⌖ ' : ''}✕ ${ENEMY_TYPES[e.type] ? e.type : 'guard'}`, src && src.color != null ? '#' + src.color.toString(16).padStart(6, '0') : null);
     if (!e.noDrop && !e.mount) this.dropLoot(e);
     this.stage.onKill?.(this, e, src);
+    this.fightBack(src);
     // Corpse cleanup
     const deadList = this.enemies.filter((x) => x.dead);
     if (deadList.length > 28) { const old = deadList[0]; old.removeModel(); this.enemies.splice(this.enemies.indexOf(old), 1); }
@@ -695,10 +700,24 @@ export class Game {
     t.vel.set(0, t.vel.y, 0);
     t.sliding = 0; t.crouch = false;
     t.setDowned?.(true);
+    if (t.isHuman) { t.fightKills = 0; t.fightNeed = clamp(this.foesNear(t).length, 1, FIGHT_MAX); }
     this.stats.downs++;
     if (t.isHuman) t.stats.downs++;
     this.popup(`${t.name} is down!`, null, 'warn');
     audio.play('down', null, 0.5);
+  }
+
+  /** Living enemies close enough to count as "around" a downed player. Hidden ambushers don't. */
+  foesNear(p) {
+    return this.enemies.filter((e) => !e.dead && !e.hidden && e.state !== 'lurk' && dist2D(e.pos, p.pos) < FIGHT_RANGE);
+  }
+
+  /** A kill made while down. Enough of them, or the last enemy around, puts the player back on their feet. */
+  fightBack(p) {
+    if (!p || !p.isHuman || !p.downed || p.dead) return;
+    p.fightKills++;
+    if (p.fightKills < p.fightNeed && this.foesNear(p).length) return;
+    this.revive(p, p);
   }
 
   revive(t, by) {
@@ -707,9 +726,10 @@ export class Game {
     t.hp = t.maxHp * 0.5;
     t.bleed = 0; t.reviveProgress = 0; t.regenT = 2;
     t.setDowned?.(false);
-    this.stats.revives++;
-    if (by && by.isHuman) { by.stats.revives++; this.momentum.add(10, by); }
-    this.popup(`${by ? by.name : 'Squad'} revived ${t.name}`, null, 'good');
+    const alone = by === t;
+    if (!alone) this.stats.revives++;
+    if (by && by.isHuman && !alone) { by.stats.revives++; this.momentum.add(10, by); }
+    this.popup(alone ? `${t.name} fought back up!` : `${by ? by.name : 'Squad'} revived ${t.name}`, null, 'good');
     audio.play('revive', null, 0.5);
   }
 
@@ -792,7 +812,7 @@ export class Game {
     this.fx.electric(pos, 0.6);
   }
 
-  explode(pos, { radius = 6, dmg = 200, owner = null, fort = 0, fx = 1, quiet = false } = {}) {
+  explode(pos, { radius = 6, dmg = 200, owner = null, fort = 0, fx = 1, quiet = false, drone = false } = {}) {
     this.fx.explosion(pos, fx);
     audio.play('explosion', pos, 1);
     const enemyOwned = !owner || owner.team !== 'squad';
@@ -803,7 +823,7 @@ export class Game {
     const from = pos.clone(); from.y += 0.4;
     const hitList = [...this.enemies, ...this.squad];
     for (const a of hitList) {
-      if (a.dead || a.hidden) continue;
+      if (a.dead || a.hidden || (drone && this.world.sheltered(a.pos))) continue; // a roof keeps drones off
       const c = a.chest(_v);
       const d = c.distanceTo(pos);
       if (d > radius) continue;
@@ -945,7 +965,7 @@ export class Game {
     }
     for (const a of this.allies) a.update(dt);
     for (const e of this.enemies) e.update(dt);
-    for (const d of this.drones) if (!d.lock || d.dead) d.update(dt); // locked drones are flown by raids
+    for (const d of this.drones) { if (!d.lock || d.dead) d.update(dt); settleDodge(d, dt); } // locked drones are flown by raids
     this.raids.update(dt);
     this.drones = this.drones.filter((d) => !d.removed);
     for (const v of this.vehicles) v.update(dt);
@@ -1047,7 +1067,7 @@ export class Game {
   updateSquadState(dt) {
     let allDown = true;
     for (const s of this.squad) {
-      if (!s.dead && !s.downed) allDown = false;
+      if (!s.dead && (!s.downed || s.canFight)) allDown = false; // a downed player is still fighting
       if (s.downed && !s.dead) {
         if (s.reviveFrame !== this.frameNo && !(s.reviveBy && s.reviveBy.isReviving)) s.reviveProgress = Math.max(0, s.reviveProgress - dt * 0.5);
         s.reviveBy = null;

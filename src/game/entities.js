@@ -40,7 +40,7 @@ export class Drone {
     this.game.fx.electric(this.pos, 1);
     this.game.fx.explosion(this.pos, 0.35);
     audio.play('explosion', this.pos, 0.35);
-    if (src && src.isHuman) { this.game.momentum.add(6, src); this.game.popup('Drone down', src, 'kill'); }
+    if (src && src.isHuman) { this.game.momentum.add(6, src); this.game.popup('Drone down', src, 'kill'); this.game.fightBack(src); }
   }
 
   update(dt) {
@@ -103,6 +103,8 @@ export class AttackDrone {
     this.aim = opts.aim || null; // ground point it heads for before picking a victim
     this.target = null;
     this.wob = rand(0, 6);
+    this.jink = opts.jink ?? 0; // m/s of sudden sideways and up-down swerving
+    this.jinkT = 0; this.jx = 0; this.jy = 0;
     this.spot = null;
     this.team = 'enemy';
     this.onEnd = opts.onEnd || null; // (drone, shotDown) => void
@@ -124,7 +126,7 @@ export class AttackDrone {
       this.game.fx.electric(this.pos, 1);
       this.game.fx.explosion(this.pos, 0.45);
       audio.play('explosion', this.pos, 0.4);
-      if (src && src.isHuman) { this.game.momentum.add(5, src); this.game.popup('FPV drone down', src, 'kill'); }
+      if (src && src.isHuman) { this.game.momentum.add(5, src); this.game.popup('FPV drone down', src, 'kill'); this.game.fightBack(src); }
     }
     this.onEnd?.(this, !detonated, src);
   }
@@ -133,7 +135,7 @@ export class AttackDrone {
     const g = this.game;
     let best = null, bd = Infinity;
     for (const s of g.squad) {
-      if (s.dead || s.downed || s.hidden) continue;
+      if (s.dead || s.downed || s.hidden || g.world.sheltered(s.pos)) continue;
       const d = dist2D(s.pos, this.pos) + rand(0, 8);
       if (d < bd) { bd = d; best = s; }
     }
@@ -153,9 +155,11 @@ export class AttackDrone {
     this.wob += dt;
     for (const r of this.model.userData.rotors) r.rotation.y += dt * 55;
     this.model.userData.eye.visible = Math.sin(performance.now() / 70) > 0;
-    if (!this.target || this.target.dead || this.target.downed) {
+    if (!this.target || this.target.dead || this.target.downed || g.world.sheltered(this.target.pos)) {
+      this.target = null;
       const h = this.aim ? dist2D(this.aim, this.pos) : Infinity;
       if (!this.aim || h < this.diveAt) this.target = this.pickTarget();
+      if (this.aim && !this.target && h < this.diveAt) this.waitT = (this.waitT || 0) + dt; // everyone is indoors or down
     }
     let tx, ty, tz, sp = this.speed;
     if (this.target) {
@@ -164,18 +168,33 @@ export class AttackDrone {
       sp = this.speed * 1.45; // committed: full throttle
     } else if (this.aim) {
       tx = this.aim.x + Math.sin(this.wob * 1.3) * 3; ty = this.cruise; tz = this.aim.z;
+      if (this.waitT > 6) { tx = this.aim.x; ty = -2; } // tired of waiting: blows itself up on the trench
     } else { this.destroy(null, true); this.removed = true; g.scene.remove(this.model); return; }
     _d.set(tx - this.pos.x, ty - this.pos.y, tz - this.pos.z);
     const L = _d.length();
     if (this.target && L < 1.3) { this.detonate(); return; }
     _d.multiplyScalar(1 / Math.max(L, 1e-3));
-    this.vel.lerp(_d.multiplyScalar(sp), Math.min(1, dt * 3));
+    _d.multiplyScalar(sp);
+    if (this.jink) {
+      this.jinkT -= dt;
+      if (this.jinkT <= 0) {
+        this.jinkT = rand(0.35, 0.95);
+        this.jx = (this.jx > 0 ? -1 : 1) * (chance(0.75) ? 1 : -0.6) * rand(0.5, 1) * this.jink; // mostly side to side, now and then a double
+        this.jy = rand(-0.45, 0.45) * this.jink;
+      }
+      // It flies straight for the last few metres, so there is always a moment to hit it.
+      const k = this.waitT > 6 ? 0 : this.target ? Math.min(1, Math.max(0, (L - 6) / 10)) : 1, h = Math.hypot(_d.x, _d.z) || 1, sx = -_d.z / h, sz = _d.x / h;
+      _d.x += sx * this.jx * k; _d.z += sz * this.jx * k;
+      _d.y += this.jy * k * (this.jy < 0 && this.pos.y < 6 ? 0 : 1);
+    }
+    this.vel.lerp(_d, Math.min(1, dt * (this.jink ? 5 : 3)));
     this.pos.addScaledVector(this.vel, dt);
     this.pos.x += Math.sin(this.wob * 7) * dt * 0.6; // twitchy, harder to track
     if (this.pos.y < 0.4 || g.world.raycast(this.pos, _v.set(0, -1, 0), 0.3)) { this.detonate(); return; }
     this.model.position.copy(this.pos);
     this.model.rotation.y = Math.atan2(-this.vel.x, -this.vel.z);
     this.model.rotation.x = -0.35;
+    if (this.jink) this.model.rotation.z += (-this.jx / this.jink * 0.7 - this.model.rotation.z) * Math.min(1, dt * 8); // banks into each swerve
   }
 
   detonate() {
@@ -185,7 +204,7 @@ export class AttackDrone {
     this.destroy(null, true);
     this.removed = true;
     g.scene.remove(this.model);
-    g.explode(at, { radius: 4.5, dmg: 140, owner: null, fx: 0.8 });
+    g.explode(at, { radius: 4.5, dmg: 140, owner: null, fx: 0.8, drone: true });
   }
 }
 

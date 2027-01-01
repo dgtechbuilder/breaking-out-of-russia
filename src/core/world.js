@@ -94,6 +94,7 @@ export class World {
     this.batch = null; // while building, static meshes collect here and get merged by flushBatch()
     this.colliders = [];
     this.groundY = 0;
+    this.flat = null; // {x0,z0,x1,z1}: outside it the land falls away, so shots don't land at groundY
     this.nav = null;
     this.navDirty = false;
     this.shadows = true;
@@ -140,8 +141,8 @@ export class World {
       const solid = low && foldable(o.material);
       if (solid && o.geometry.boundingSphere.radius * o.matrixWorld.getMaxScaleOnAxis() < 0.12) return; // bolts, hinges and nails: too small to see on a phone
       const cell = solid ? 40 : 64;
-      const fine = solid && o.geometry.boundingSphere.radius * o.matrixWorld.getMaxScaleOnAxis() < 0.45;
-      const key = `${fine ? 'fine' : solid ? 'solid' : o.material.uuid}|${o.castShadow && !low ? 1 : 0}|${Math.floor(c.x / cell)}|${Math.floor(c.z / cell)}`;
+      const fine = (low && o.material.userData.near) || solid && o.geometry.boundingSphere.radius * o.matrixWorld.getMaxScaleOnAxis() < 0.45;
+      const key = `${!solid ? o.material.uuid : fine ? 'fine' : 'solid'}|${o.castShadow && !low ? 1 : 0}|${Math.floor(c.x / cell)}|${Math.floor(c.z / cell)}`;
       let b = buckets.get(key);
       if (!b) buckets.set(key, b = { fine, solid, material: solid ? atlasMaterial() : o.material, cast: o.castShadow, list: [] });
       b.list.push([o.geometry, o.matrixWorld.clone(), solid ? o.material : undefined]);
@@ -198,7 +199,8 @@ export class World {
     }
     if (!ignoreGround && d.y < -1e-6) {
       const t = (this.groundY - o.y) / d.y;
-      if (t >= 0 && t < best) { best = t; hit = 'ground'; axis = 1; sign = 1; }
+      const f = this.flat, x = o.x + d.x * t, z = o.z + d.z * t;
+      if (t >= 0 && t < best && !(f && (x < f.x0 || x > f.x1 || z < f.z0 || z > f.z1))) { best = t; hit = 'ground'; axis = 1; sign = 1; }
     }
     if (!hit) return null;
     const normal = new THREE.Vector3();
@@ -220,6 +222,12 @@ export class World {
       if (rayAABB(a, _d, c.min, c.max, len - 0.05) < len - 0.05) return false;
     }
     return true;
+  }
+
+  /** Inside a building with a roof on it? Drones can't touch anyone who is. */
+  sheltered(p) {
+    // Each entry is the roof's outline, 0.3 m wider than the walls, plus its height.
+    return !!this.indoor && this.indoor.some((r) => p.x > r[0] + 0.3 && p.x < r[2] - 0.3 && p.z > r[1] + 0.3 && p.z < r[3] - 0.3 && p.y < r[4] - 1);
   }
 
   overlapsBox(x0, y0, z0, x1, y1, z1) {

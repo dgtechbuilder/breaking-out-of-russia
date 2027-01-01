@@ -38,8 +38,8 @@ works — ES modules just need to be served over HTTP, not opened as `file://`.)
   controls: floating joystick, drag-to-look (also from the FIRE button), auto-fire, lighter graphics
   and Recruit difficulty by default.
 - **Squad of four** — AI brothers follow you, flank, fight, scavenge weapons off the dead and
-  **revive downed squadmates**. Get downed yourself and you can still fight with your pistol
-  while you bleed out.
+  **revive downed squadmates**. Get downed yourself and you have 20 seconds to fight on with
+  your pistol: kill the enemies around you (three at most) and you get back up.
 - **Local co-op, 1–4 players** — split-screen. Player 1 uses keyboard + mouse; plug in up to three
   gamepads and press **A / Start** in *Squad & Co-op* to join. Each human replaces an AI squadmate.
 - **Looted loadouts** — start with nothing but an entrenching tool. Strip AK-74s, RPKs, Makarovs
@@ -58,7 +58,7 @@ works — ES modules just need to be served over HTTP, not opened as `file://`.)
 - **Drone raids** — explosive FPV drones hit every stage, camp included, and dive on anyone in the
   open: guards, brothers and you. Half of the drones you see lock on, and a lock kills you 3 seconds
   later unless you shoot the drone down (or fry it with the Jammer Pulse). A red circle on the
-  ground closes in under you for the last 3 to 4 seconds before a drone lands on you. Roofs hide you from sight.
+  ground closes in under you for the last 3 to 4 seconds before a drone lands on you. **Drones cannot hurt anyone inside a house**: going in under a roof also breaks a lock.
 - **Quiet spells and checkpoints** (`src/game/pacing.js`) — a fight of six kills or more is followed by
   24 seconds (12 on the road) when no wave, truck, raid or ambush starts. Each one saves a
   checkpoint: after a defeat, *Retry from the last fight* puts the squad, its gear and the cleared
@@ -81,9 +81,12 @@ works — ES modules just need to be served over HTTP, not opened as `file://`.)
   spot you in the dark, and they shoot worse (`src/game/lights.js`).
 - **Red barrels explode** when shot, and set each other off.
 - **Waves on the way out** — five waves close in as you push from the barracks through the gate
-  (`src/game/waves.js`). The camp wakes up slowly: only a few guards for the first two minutes of
-  the breakout, then bigger waves, trucks and ambushes the longer you stay (`RAMP` in
-  `src/stages/camp.js`).
+  (`src/game/waves.js`). The camp wakes up slowly: five soldiers sneak in to surprise
+  you, then five more every 20 seconds, up to 10 after you at once in the first two minutes and 20
+  after four (`SQUADS` and `RAMP` in `src/stages/camp.js`).
+- **Drones dodge** — shoot at one and it may dart aside, a few times at most (`src/game/dodge.js`).
+- **Guns** (`src/core/guns.js`) are drawn from side profiles of the real ones, with working iron
+  sights and a simpler version for soldiers to carry.
 - **Weathered surfaces** — cracked concrete, brick under flaking plaster, planks, rust and canvas are
   painted by the shaders in `src/core/surface.js` (pass `surf: 'brick'` etc. to `mat()`); `wall()`
   adds posts, copings and broken tops. On low graphics
@@ -93,6 +96,9 @@ works — ES modules just need to be served over HTTP, not opened as `file://`.)
   (`src/core/flat.js`), and each kind of tree has one shared model.
 - **Two enemy looks** — every enemy wears one of two shared looks (`ENEMY_LOOKS` in
   `src/game/enemy.js`); weapons and tactics still vary by type.
+- **Propaganda on the walls** — ten original Soviet-style posters and murals hang inside the buildings.
+  They are painted in code on one shared sheet (`src/core/propaganda.js`); `hang()` in
+  `src/stages/common.js` puts one on a wall. Huts and ruined houses get theirs automatically.
 - **Barricades outside the barracks** — timber, tyres, barbed wire, tank traps and concrete blocks
   give you cover from the first step. Bullets pass through wire.
 - **Cover everywhere** — shipping containers, jersey barriers, sand-basket walls, sheds and ruined
@@ -140,11 +146,14 @@ signed, with your name written in Cyrillic. After the first time, both prologue 
 1. **Frontline Duty** — the day before the breakout. Every four in-game hours (06:00, 10:00, 14:00)
    the handlers whistle the foreign conscripts into a column and march them up the road to the
    trenches to shoot down Ukrainian FPV drones (and, later, a scout drone that calls in mortars).
+   The column moves at your own running speed, slowed to match a wounded player. The drones swerve
+   as they fly and come from all four sides. A wire fence runs round the whole level, with valleys
+   beyond it.
    Rifles stay slung on the march. **Fall behind the sergeant and the guards at the back shoot you
    in the leg**: a lasting wound that never heals during the stage. One wound slows you, two take
    away sprint and roll, three slow you further, and the next shot drops you (your brothers drag
    you up while the column halts). Leaving your post in the trench or the camp gets the same
-   treatment. Survive three shifts, then sleep until night.
+   treatment. **Run away on the march back** and the officers open fire: first your leg, then you go down. Survive three shifts, then sleep until night.
 2. **Camp Lockdown** — night. Sneak out of the sleeping quarters with shovel takedowns, raid the
    armory, scavenge the motor pool and open (or blow) the main gate.
 3. **Convoy Hijack** — dusk. One player drives the stolen Ural (`E` at the front of the bed) while

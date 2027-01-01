@@ -237,12 +237,20 @@ export class HUD {
     Q.blind.style.opacity = p.blind > 0 ? String(Math.min(1, p.blind)) : '0';
     let cm = '';
     if (p.dead) cm = `<b>YOU BLED OUT</b><br>Rejoining your brothers in ${Math.max(0, Math.ceil(p.respawnT))}s`;
-    else if (p.downed) cm = `<b>YOU ARE DOWN</b><br>Hold on, brother — bleeding out in ${Math.ceil(p.bleed)}s${p.reviveProgress > 0 ? `<div class="rv"><div style="width:${(p.reviveProgress * 100).toFixed(0)}%"></div></div>` : ''}`;
+    else if (p.downed) cm = `<b>YOU ARE DOWN · ${Math.ceil(p.bleed)}</b><br>${this.fightText(p)}${p.reviveProgress > 0 ? `<div class="rv"><div style="width:${(p.reviveProgress * 100).toFixed(0)}%"></div></div>` : ''}`;
     this.set('cm', Q.center, 'html', cm);
+    Q.center.classList.toggle('low', p.downed && !p.dead); // clear of the crosshair
 
     this.updateMarkers();
     this.mmT -= dt;
     if (this.mmT <= 0) { this.mmT = 1 / 20; this.drawMinimap(); }
+  }
+
+  /** What a downed player can do about it. */
+  fightText(p) {
+    if (!p.canFight) return 'Hold on, your brothers are coming';
+    const n = p.fightNeed - p.fightKills;
+    return this.game.foesNear(p).length ? `Keep shooting! Kill ${n}${p.fightKills ? ' more' : ''} to get back up` : 'Kill any enemy to get back up';
   }
 
   updateMarkers() {

@@ -1,6 +1,6 @@
 // Stage 1 — Camp Lockdown: close-quarters breakout through barracks, armory and gate.
 import * as THREE from 'three';
-import { M, wall, building, crate, crateStack, sandbags, barrel, bunk, workbench, pointLight, parkedTruck, jersey, hesco, container, shed, lowWall, fireBarrel, waveFlag, redBarrel, free, undergrowth, copse, forest, lockers, messTable, windowOn, timberBarricade, wireRest, wireCoil, tyreWall, tippedTable, tankTrap, concreteBlock } from './common.js';
+import { M, wall, building, crate, crateStack, sandbags, barrel, bunk, workbench, pointLight, parkedTruck, jersey, hesco, container, shed, lowWall, fireBarrel, waveFlag, redBarrel, free, undergrowth, copse, forest, lockers, messTable, windowOn, timberBarricade, wireRest, wireCoil, tyreWall, tippedTable, tankTrap, concreteBlock, hang } from './common.js';
 import { mat, box, hull, mergeGroup, makeTruck, makeFlag } from '../core/models.js';
 import { Weapon } from '../game/weapons.js';
 import { audio } from '../core/audio.js';
@@ -17,18 +17,26 @@ const WAVES = [
   { z: -53, text: 'they are holding the gate', troops: ['rifleman', 'gunner', 'rifleman', 'rocketeer'], from: [{ x: 28, z: -62 }, { x: -24, z: -62.3 }, { x: 40, z: -47 }] },
 ];
 
-// The camp wakes up slowly. t: seconds since the breakout began. wave: most soldiers in a wave.
-// fight: most soldiers hunting you before others have to wait. truck: men in a truck, every: seconds
-// between trucks. reach: how far off (metres) a guard still comes running when he hears a fight.
-const RAMP = [
-  { t: 0, wave: 1, fight: 3, truck: 0, reach: 22 },
-  { t: 60, wave: 2, fight: 5, truck: 0, reach: 30 },
-  { t: 120, wave: 3, fight: 8, truck: 2, every: 50, reach: 45 },
-  { t: 180, wave: 4, fight: 11, truck: 4, every: 45, reach: Infinity },
-  { t: 240, wave: 6, fight: 15, truck: 5, every: 40, reach: Infinity },
-  { t: 330, wave: 7, fight: 20, truck: 6, every: 32, reach: Infinity },
+// Five soldiers slip into the camp to catch you off guard, then five more every 20 seconds. They wait
+// for the alarm, for someone to have a gun, or for SQUAD_LATEST seconds, whichever is first.
+const SQUAD_EVERY = 20, SQUAD_LATEST = 40;
+const SQUADS = [
+  ['rifleman', 'rifleman', 'rifleman', 'rifleman', 'rifleman'],
+  ['rifleman', 'gunner', 'rifleman', 'officer', 'rifleman'],
+  ['rifleman', 'rifleman', 'gunner', 'rifleman', 'breacher'],
 ];
-const FIRST_TRUCK = 120;
+const WAYS_IN = [[-28, -13], [29, -7], [28.5, -14], [29.5, -31], [-29, -27], [-29, -15], [-29, -49], [29.5, -33], [28, -62], [-24, -62.3], [40, -47], [-28, 6], [28, 6], [-14, 11.5], [14, 11.5], [0, -30], [-12, -28], [14, -26], [0, -50]].map(([x, z]) => ({ x, z }));
+
+// The camp wakes up slowly. t: seconds since the breakout began. wave: most soldiers in a wave.
+// fight: most soldiers hunting you before others have to wait. reach: how far off (metres) a guard
+// still comes running when he hears a fight.
+const RAMP = [
+  { t: 0, wave: 1, fight: 10, reach: 22 },
+  { t: 60, wave: 2, fight: 10, reach: 30 },
+  { t: 120, wave: 3, fight: 15, reach: 45 },
+  { t: 240, wave: 5, fight: 20, reach: Infinity },
+];
+const FIRST_AMBUSH = 120;
 
 // Guards who take up a post later, one at a time from LATE_FROM seconds on, never in view.
 const LATE_FROM = 75, LATE_EVERY = 14;
@@ -144,6 +152,13 @@ export const camp = {
     for (const x of [-6, 0, 6]) windowOn(w, x, 1.75, 9, true, 0.3);
     for (const x of [-6.6, 6.6]) windowOn(w, x, 1.75, -5, true, 0.3, { lit: true });
     ceilingLight(g, 0, 3.15, 2, pointLight(S, 0, 2.8, 2, 0xffcf8a, 6, 16));
+    // Propaganda in every gap between the windows and bunks
+    const bar = [-9, -5, 9, 9], nailed = { board: true };
+    hang(w, bar, 's', 'dawn', -3, 1.72, 1.95, nailed); hang(w, bar, 's', 'order', 3, 1.72, 1.95, nailed);
+    hang(w, bar, 'n', 'hush', -5.2, 1.75, 1.25, nailed); hang(w, bar, 'n', 'contract', 5.2, 1.75, 1.25, nailed);
+    hang(w, bar, 'n', 'motherland', -8.1, 1.75, 1.35, nailed); hang(w, bar, 'n', 'armour', 8.1, 1.75, 1.35, nailed);
+    hang(w, bar, 'w', 'you', -3.1, 1.75, 1.7, nailed); hang(w, bar, 'w', 'factory', 4.4, 2.2, 1.2, nailed);
+    hang(w, bar, 'e', 'fist', 0.2, 2.05, 1.5, nailed); hang(w, bar, 'e', 'sky', 4.4, 2.2, 1.2, nailed);
     // A Makarov hidden in a locker gap
     g.spawnPickup('weapon', V(-5.6, -3.6), new Weapon('makarov', { mag: 8, reserve: 16 }), { permanent: true });
 
@@ -177,6 +192,11 @@ export const camp = {
     building(w, -27, -45, -13, -32, 3.4, M.concrete(), M.roof(), [{ side: 'e', at: -38, w: 2.8 }, { side: 's', at: -24, w: 1.8 }], { floor: mat(0x68645c, { surf: 'concrete' }) });
     this.looseBoards(g, -24, -32);
     ceilingLight(g, -20, 3.35, -38.5, pointLight(S, -20, 3, -38.5, 0xffe0b0, 6, 16));
+    const arm = [-27, -45, -13, -32]; // art hangs clear of the concrete posts
+    hang(w, arm, 'w', 'order', -42.7, 2.62, 1.25); hang(w, arm, 'w', 'dawn', -38.6, 2.62, 1.35); hang(w, arm, 'w', 'hush', -34.4, 2.62, 1.3);
+    hang(w, arm, 'n', 'armour', -21.2, 1.9, 1.6); hang(w, arm, 'n', 'motherland', -19.8, 1.95, 1.6); hang(w, arm, 'n', 'sky', -18.4, 1.85, 1.6);
+    hang(w, arm, 's', 'fist', -19.1, 1.9, 1.5); hang(w, arm, 's', 'you', -14.6, 2.1, 1.4);
+    hang(w, arm, 'e', 'contract', -40.6, 1.8, 1.4);
     // Weapon racks along the west wall
     w.addBox(-26.3, 0, -38.5, 0.6, 1.9, 8, M.woodDark(), { material: 'wood' });
     const rack = [['ak74', -41.8], ['ak74', -40.6], ['ak74', -39.4], ['rpk', -38.2], ['ak74', -37], ['makarov', -35.8]];
@@ -214,6 +234,8 @@ export const camp = {
     sandbags(w, 4, -52, 4);
     crateStack(w, -16, -54); crate(w, 14, -56, 1.3);
     building(w, 6, -63.5, 11, -58, 3, M.concrete(), M.roof(), [{ side: 'w', at: -60.5, w: 1.6 }], { lintel: 2.2 });
+    const hut = [6, -63.5, 11, -58];
+    hang(w, hut, 'e', 'order', -60.75, 1.8, 1.4); hang(w, hut, 'n', 'hush', 8, 1.7, 1.4); hang(w, hut, 'n', 'you', 9.4, 1.7, 1.4); hang(w, hut, 's', 'contract', 8.5, 1.7, 1.4);
     const gateLight = [pointLight(S, 0, 6, -58, 0xffd8a0, 6, 22)];
     g.lights.post(-4.6, -62.9, 5, 1, gateLight); g.lights.post(4.6, -62.9, 5, -1, gateLight);
     // The gate itself — sliding steel. Destructible by explosives.
@@ -309,22 +331,62 @@ export const camp = {
       action: () => this.endTruce(g),
     });
     this.nextTask(g);
-    g.reinf.interval = 60;
-    g.reinf.spawn = (game) => {
-      const r = this.ramp();
-      game.reinf.interval = r.every || 60;
-      const troops = ['rifleman', 'rifleman', 'gunner', 'officer', 'rifleman', 'rifleman'].slice(0, Math.min(r.truck, this.room(game)));
-      if (!troops.length) { game.reinf.timer = 10; return false; } // enough of them already: look again shortly
-      game.spawnTransport([V(62, -47), V(22, -47)], troops);
-    };
+    this.squadT = 0; this.squadN = 0; this.squads = [];
   },
 
   ramp() { return RAMP.findLast((r) => this.fightT >= r.t); },
 
   /** How many more soldiers may join the ones already after you. */
   room(g) {
-    return this.ramp().fight - g.enemies.filter((e) => !e.dead && !e.static && e.state !== 'idle' && e.state !== 'lurk').length
-      - g.vehicles.reduce((n, v) => n + (v.troops?.length || 0), 0);
+    return this.ramp().fight - g.enemies.filter((e) => !e.dead && !e.static && e.state !== 'idle' && e.state !== 'lurk').length;
+  },
+
+  /** Out of sight, close enough to matter, and behind you if there is a choice. */
+  squadSpots(g) {
+    const hs = g.players.filter((p) => !p.dead), a = new THREE.Vector3(), b = new THREE.Vector3();
+    const rank = (s) => {
+      let r = 0;
+      for (const p of hs) {
+        const d = dist2D(p.pos, s), ahead = -Math.sin(p.yaw) * (s.x - p.pos.x) - Math.cos(p.yaw) * (s.z - p.pos.z);
+        r += (d < 14 ? 1000 : 0) + (g.world.clear(p.eye(a), b.set(s.x, 1.4, s.z)) ? 300 : 0) + d + (ahead / Math.max(d, 1)) * 14;
+      }
+      return r;
+    };
+    return WAYS_IN.filter((s) => g.world.walkable(s.x, s.z)).map((s) => ({ ...s, r: rank(s) + rand(0, 14) })).sort((p, q) => p.r - q.r).slice(0, 2);
+  },
+
+  updateSquads(g, dt) {
+    const hs = g.players.filter((p) => !p.dead);
+    if (!hs.length) return;
+    if (!this.squadN && !g.alarm && this.fightT < SQUAD_LATEST && !hs.some((p) => p.weapons.some((w) => w && !w.def.melee))) return;
+    if (!(g.jammed > 0)) this.squadT -= dt; // jammed radios hold them up
+    if (this.squadT <= 0 && this.room(g) >= 5) {
+      this.squadT = SQUAD_EVERY;
+      const types = SQUADS[Math.min(this.squadN, 1) + (this.squadN > 1 ? this.squadN % 2 : 0)];
+      const spots = this.squadSpots(g), men = types.map((type, i) => {
+        const s = spots[i % 5 < 3 ? 0 : spots.length - 1]; // three from one side, two from the other
+        let x = s.x, z = s.z;
+        for (let k = 0; k < 12; k++) { const tx = s.x + rand(-2, 2), tz = s.z + rand(-2, 2); if (g.world.walkable(tx, tz)) { x = tx; z = tz; break; } }
+        return g.spawnEnemy(type, { x, z }, { state: 'alert' });
+      });
+      this.squads.push({ men, t: 0, sprung: false });
+      this.squadN++;
+    }
+    // They creep towards you without a word. The first one to open up gives the rest away.
+    for (const q of this.squads) {
+      q.men = q.men.filter((e) => !e.dead);
+      if (q.sprung) continue;
+      const seer = q.men.find((e) => e.state === 'combat' && e.target?.isHuman);
+      if (seer) { q.sprung = true; if (dist2D(seer.pos, seer.target.pos) < 18) g.ambushes.scare(seer, seer.target); continue; }
+      q.t -= dt;
+      if (q.t > 0) continue;
+      q.t = 1;
+      for (const e of q.men) if (e.state === 'alert') {
+        const p = hs.reduce((m, h) => (dist2D(h.pos, e.pos) < dist2D(m.pos, e.pos) ? h : m));
+        e.lastKnown = p.pos.clone();
+      }
+    }
+    this.squads = this.squads.filter((q) => q.men.length);
   },
 
   /** A guard who hears the fight but stays at his post, so the whole camp does not come at once. */
@@ -334,7 +396,8 @@ export const camp = {
   },
 
   // Nobody jumps out at you in the first two minutes either.
-  ambushOk() { return this.fightT >= FIRST_TRUCK; },
+  rest: 12, // seconds of quiet after a big fight: the next squad is never far off
+  ambushOk() { return this.fightT >= FIRST_AMBUSH; },
 
   post(g, i) {
     const [type, x, z, o = {}, y = 0] = LATE[i];
@@ -435,13 +498,14 @@ export const camp = {
   // ------------------------------------------------------------------ checkpoints and progress
   /** Not between opening the gate and beating the men outside: that wave comes with the gate. */
   canSave(g) { return this.phase >= 1 && !(this.gateOpen && this.waves.remaining > 0); },
-  snapshot() { return { phase: this.phase, gateOpen: this.gateOpen, wave: this.waves.next, fightT: this.fightT, posted: this.posted }; },
+  snapshot() { return { phase: this.phase, gateOpen: this.gateOpen, wave: this.waves.next, fightT: this.fightT, posted: this.posted, squadN: this.squadN }; },
   resume(g, s) {
     this.walked = true;
     this.task = null;
     g.worldMarkers = g.worldMarkers.filter((m) => m.cls !== 'talk');
     this.waves.next = s.wave;
     this.fightT = s.fightT;
+    this.squadN = s.squadN || 0; this.squadT = SQUAD_EVERY;
     this.posted = s.posted;
     for (let i = 0; i < s.posted; i++) if (!g.killed.has('late' + i) && dist2D(g.checkpoint.pos, { x: LATE[i][1], z: LATE[i][2] }) > 12) this.post(g, i);
     if (g.broken.has('boards')) for (const m of this.boards.groupMeshes) m.removeFromParent();
@@ -450,7 +514,6 @@ export const camp = {
       this.gateMesh.visible = false;
       g.world.removeCollider(this.gate);
     }
-    if (g.alarm) this.onAlarm(g);
     // One step back, so update() sets the objective again.
     this.phase = Math.max(0, Math.min(s.phase, 3) - 1);
   },
@@ -464,11 +527,6 @@ export const camp = {
     if (g.truce && src && src.team === 'squad') this.endTruce(g, 'No going back now');
   },
 
-  onAlarm(g) {
-    g.reinf.active = true;
-    g.reinf.timer = Math.max(40, FIRST_TRUCK - this.fightT);
-  },
-
   openGate(g, blown, by) {
     if (this.gateOpen) return;
     this.gateOpen = true;
@@ -477,8 +535,7 @@ export const camp = {
     g.world.rebuildNav();
     audio.play('alarm', null, 0.5);
     g.popup(blown ? 'Gate blown open!' : 'Gate opening — GO!', null, 'good');
-    if (!g.alarm) { g.alarm = true; this.onAlarm(g); }
-    if (this.fightT >= FIRST_TRUCK) g.reinf.timer = Math.min(g.reinf.timer || 99, 8);
+    if (!g.alarm) g.alarm = true;
     if (by && by.isHuman) g.momentum.add(15, by);
     // Gate defenders rush in from outside.
     this.waves.launch(WAVES.length + 1, { text: 'the last of them, on the road outside', troops: ['rifleman', 'gunner', 'rifleman', 'officer', 'rifleman'], from: [{ x: -4, z: -78 }, { x: 4, z: -78 }] });
@@ -488,6 +545,7 @@ export const camp = {
     this.talk.update(dt);
     if (g.truce) { this.updateTruce(g, dt); return; }
     this.updatePosts(g, dt);
+    this.updateSquads(g, dt);
     this.waves.update();
     if ((g.alarm || this.phase >= 1) && g.allies.some((a) => a.holdPos)) {
       for (const a of g.allies) a.holdPos = false;
@@ -511,7 +569,7 @@ export const camp = {
     if (this.phase === 1 && this.gateOpen) this.phase = 2;
     if (this.phase === 2 && this.gateOpen) {
       this.phase = 3;
-      g.setObjective({ text: 'Escape the camp', sub: 'Get through the gate — the trucks are coming', pos: V(0, -74), markerLabel: 'ESCAPE' });
+      g.setObjective({ text: 'Escape the camp', sub: 'Get through the gate — more soldiers are coming', pos: V(0, -74), markerLabel: 'ESCAPE' });
     }
     if (this.phase === 3 && g.players.some((p) => !p.dead && p.pos.z < -72)) {
       this.phase = 4;

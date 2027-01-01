@@ -138,6 +138,7 @@ kbd { font-family: var(--cond); font-weight: 800; background: #f3efe8; color: #1
 .pop.kill { color: #fff; }
 
 .center-msg { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); text-align: center; font-size: 1.1em; font-weight: 700; }
+.center-msg.low { top: 68%; }
 .center-msg b { font-family: var(--marker); font-size: 2em; font-weight: 400; color: var(--red); }
 .center-msg .rv { width: 240px; height: 6px; background: rgba(255,255,255,.2); margin: 10px auto 0; }
 .center-msg .rv div { height: 100%; background: #6aff6a; }
@@ -291,6 +292,7 @@ body.touch .hud .ammo .gadgets { justify-content: center; }
 body.touch .hud .squad { transform: scale(.65); transform-origin: top right; right: 10px; top: 6px; }
 body.touch .hud .squad .sqbar { width: 110px; }
 body.touch .hud .momentum { top: auto; bottom: 84px; right: auto; left: 50%; transform: translateX(-50%); width: 160px; }
+body.touch .hud .momentum:has(~ .center-msg.low) { display: none; } /* the downed message goes here */
 body.touch .hud .mom-label { text-align: center; font-size: .6em; }
 body.touch .hud .objective { top: 56px; max-width: 46%; }
 body.touch .hud .obj-title { font-size: 1.1em; }

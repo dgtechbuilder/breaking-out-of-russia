@@ -5,6 +5,7 @@
 // three shifts and that night you run (Stage 2, Camp Lockdown).
 import * as THREE from 'three';
 import { M, wall, sandbags, barrel, tree, wreckCar, crater, tankTrap, jersey, hesco, container, shed, fireBarrel, waveFlag, lamp } from './common.js';
+import { wireFence, valleys } from './edges.js';
 import { mat, makeFlag, makeHumanoid, animateHumanoid, setHeldGun, PALETTE } from '../core/models.js';
 import { Weapon } from '../game/weapons.js';
 import { AttackDrone } from '../game/entities.js';
@@ -16,13 +17,19 @@ const V = (x, z, y = 0) => new THREE.Vector3(x, y, z);
 // Road from the camp gate (z = GATE_Z) north to the trench (z = TRENCH_Z).
 const GATE_Z = 3;
 const TRENCH_Z = -146; // where the sergeant halts, just behind the firing line
-const PACE = 3.0; // m/s. Walking is ~5.4; even with three leg wounds (~3.3) you can keep up.
+// The column moves at the players' own running speed (see columnPace), a touch under so a straggler can close up.
+const MATCH = 0.95, MATCH_LAME = 0.87; // two leg wounds: no sprint to catch up with, so leave more room
+const START_PACE = 3, RAMP_T = 4; // it steps off at a walk and is up to speed after this many seconds
 const SLOT0 = 2.6, SLOT_GAP = 2.0; // conscripts' places behind the sergeant
-const KEEP_UP = 12; // metres behind the sergeant before the guards start shouting
-const SHOOT_LAG = 17; // metres behind: they shoot almost at once
+const KEEP_UP = 16; // metres behind the sergeant before the guards start shouting
+const SHOOT_LAG = 23; // metres behind: they shoot almost at once
 const WARN_TIME = 3; // seconds of dawdling tolerated in the shouting zone
+const FLEE_AHEAD = 8, FLEE_SIDE = 12; // march back: metres past the sergeant, or off the middle of the road, that count as running away
+const FLEE_TIME = 1.4; // seconds between "Stoi!" and the first shot; halved once you are well clear
 const MAX_WOUNDS = 3; // the next shot after this drops you (revivable), it does not kill
 const TRENCH_BOX = { x0: -24, x1: 24, z0: -158, z1: -136 };
+// Everything inside is flat ground; past the fence that runs round it, the valleys start.
+const EDGE = 38, NORTH = -333, FLAT = { x0: -39.5, x1: 39.5, z0: -334.5, z1: 42 };
 const CAMP_BOX = { x0: -26, x1: 26, z0: -5, z1: 40 };
 
 // One shift every four hours. Each one sends more drones.
@@ -33,6 +40,7 @@ const SHIFTS = [
 ];
 
 const SHOUTS_SLOW = ['"Bystreye! Faster!"', '"Davai, davai — move!"', '"Keep up, foreigner!"', '"Walk, or we make you crawl!"'];
+const SHOUTS_FLEE = ['"Stoi! Stoi, or we shoot!"', '"Deserter! Stop!"', '"Back in line, or you die here!"'];
 const SHOUTS_POST = ['"Back to your post!"', '"Where do you think you are going?"', '"Stay inside the wire!"'];
 const TRENCH_SLOTS = [-6, -2, 2, 6];
 
@@ -85,6 +93,7 @@ export const duty = {
     this.marks = new Map(); // per-player pace state
     this.downedTotal = 0;
     this.woundsGiven = 0;
+    this.pace = 5.3;
 
     // ---------- Ground, road, bounds ----------
     w.addBox(0, -0.02, -80, 9, 0.04, 175, mat(0x6e6658, { rough: 1 }), { collide: false }); // frozen mud track
@@ -94,6 +103,13 @@ export const duty = {
     w.addCollider(40, 0, -335, 42, 6, 45);
     w.addCollider(-42, 0, 43, 42, 6, 45);
     w.addCollider(-42, 0, -337, 42, 6, -335);
+    // What you actually meet: a wire fence past the trees, tied into the camp walls, with valleys behind it.
+    wireFence(g, -EDGE, 2, -EDGE, NORTH, 1);
+    wireFence(g, EDGE, 2, EDGE, NORTH, -1);
+    wireFence(g, -EDGE, NORTH, EDGE, NORTH, 1);
+    wireFence(g, -EDGE, 2, -26, 2, -1);
+    wireFence(g, 26, 2, EDGE, 2, -1);
+    valleys(g, FLAT);
 
     // ---------- Camp yard (south) ----------
     const fenceM = M.concreteDark();
@@ -202,9 +218,11 @@ export const duty = {
     this.from = out ? GATE_Z : TRENCH_Z;
     this.to = out ? TRENCH_Z : GATE_Z;
     this.leaderS = 0;
+    this.marchT = 0;
     this.halted = false;
     this.marks.clear();
-    for (const p of g.players) this.grace(g, p, 2.5);
+    this.fleeing = new Map();
+    for (const p of g.players) this.grace(g, p, out ? 2.5 : 4);
     audio.play('whistle', null, 0.6);
     g.popup(out ? '"Column — march!"' : '"Shift over. Back to camp — march!"', null, 'warn');
     g.setObjective({
@@ -224,7 +242,7 @@ export const duty = {
     const sh = SHIFTS[this.shift];
     this.wave = { left: sh.fpv, recon: sh.recon, spawnT: 5, live: 0, down: 0, hits: 0 };
     audio.play('whistle', null, 0.5);
-    g.popup('Weapons free — drones inbound from the north', null, 'warn');
+    g.popup('Weapons free — drones inbound from every side', null, 'warn');
     g.setObjective({
       text: 'Shoot down the drones',
       sub: () => `Downed ${this.wave.down} · still coming ${this.wave.left + this.wave.recon + this.wave.live} · stay at your post`,
@@ -298,7 +316,14 @@ export const duty = {
       return slot;
     }
     const z = this.roadZ(this.leaderS) - this.dir * (SLOT0 + i * SLOT_GAP);
-    return { x: i % 2 ? 0.9 : -0.9, z, yaw: this.dir < 0 ? 0 : Math.PI };
+    return { x: i % 2 ? 0.9 : -0.9, z, yaw: this.dir < 0 ? 0 : Math.PI, pace: this.phase === 'formation' ? 0 : this.pace };
+  },
+
+  /** As fast as the slowest player on their feet can run. */
+  columnPace(alive) {
+    let v = Infinity;
+    for (const p of alive) v = Math.min(v, p.runSpeed * (p.legWounds >= 2 ? MATCH_LAME : MATCH));
+    return v < Infinity ? v : this.pace;
   },
 
   /** Metres the player is behind the sergeant along the road (negative = ahead). */
@@ -309,6 +334,7 @@ export const duty = {
     if (this.halted) return '"Stoi!" The column has stopped for a wounded man';
     const lag = this.lag(p);
     if (lag > KEEP_UP) return `TOO SLOW — ${Math.round(lag)} m behind the sergeant. Close up!`;
+    if (this.phase === 'marchBack' && (this.fleeing?.get(p)?.last || 0) > 0) return 'GET BACK IN LINE — they will shoot you';
     if (lag < -4) return 'Ahead of the sergeant — get back in line';
     return `Keep pace with the column · ${Math.max(0, Math.round(lag))} m behind the sergeant`;
   },
@@ -325,7 +351,44 @@ export const duty = {
     return best;
   },
 
-  shootLeg(g, p, why) {
+  /**
+   * Running for it on the way back: past the sergeant or off across the field. They shout once, then every
+   * officer fires: the first hit is your leg, the next puts you down. Turning back stops the shooting.
+   * Returns true while the player is out of bounds.
+   */
+  runaway(g, p, dt) {
+    const m = this.fleeing.get(p) || { t: 0, cool: 0, hits: 0, last: 0, shouted: false };
+    this.fleeing.set(p, m);
+    m.cool -= dt;
+    const nearCamp = this.leaderS > Math.abs(this.to - this.from) - 12;
+    const over = nearCamp ? 0 : Math.max(-this.lag(p) - FLEE_AHEAD, Math.abs(p.pos.x) - FLEE_SIDE);
+    const back = m.last - over > dt; // closing on the column by more than 1 m/s
+    m.last = over;
+    if (over <= 0 || (p._dutyGrace || 0) > g.time) { m.t = Math.max(0, m.t - dt); if (m.t === 0) m.shouted = false; return over > 0; }
+    if (!m.shouted) {
+      m.shouted = true;
+      g.popup(pick(SHOUTS_FLEE), p, 'warn');
+      audio.play('whistle', null, 0.4);
+    }
+    if (back) return true;
+    m.t += dt * (over > 10 ? 2 : 1);
+    if (m.t < FLEE_TIME || m.cool > 0) return true;
+    m.cool = 1.3;
+    m.hits++;
+    for (const h of this.handlers) {
+      h.aim = 1.4;
+      h.yaw = Math.atan2(-(p.pos.x - h.pos.x), -(p.pos.z - h.pos.z));
+      const from = h.pos.clone(); from.y += 1.35;
+      const to = p.pos.clone().add(V(rand(-1.2, 1.2), rand(-1.2, 1.2), rand(0.1, 1.5)));
+      g.fx.tracer(from, to, 0xffd27a);
+      g.fx.flash(from, 0xffb060, 2.5, 8, 0.05);
+      audio.play(h.gun === 'makarov' ? 'makarov' : 'ak', h.pos, 0.8);
+    }
+    this.shootLeg(g, p, 'You ran from the column', m.hits > 1);
+    return true;
+  },
+
+  shootLeg(g, p, why, drop = false) {
     const h = this.nearestGuard(p);
     const from = h.pos.clone(); from.y += 1.35;
     const leg = p.pos.clone(); leg.y += 0.45;
@@ -337,11 +400,11 @@ export const duty = {
     g.fx.blood(leg, dir);
     audio.play(h.gun === 'makarov' ? 'makarov' : 'ak', h.pos, 0.9);
     this.woundsGiven++;
-    if (p.legWounds >= MAX_WOUNDS) {
+    if (drop || p.legWounds >= MAX_WOUNDS) {
       // One more is too many to stand on. You go down; you do not die here.
-      g.feed(`Guard ✕ ${p.name} (leg)`, '#ff5a3a');
+      g.feed(`Guard ✕ ${p.name}${drop ? '' : ' (leg)'}`, '#ff5a3a');
       g.damageActor(p, 999, null, { dir, explosive: true });
-      g.popup(`${p.name} can't stand — "Pick him up and keep walking!"`, null, 'warn');
+      g.popup(drop ? `${p.name} was shot running away` : `${p.name} can't stand — "Pick him up and keep walking!"`, null, 'warn');
       return;
     }
     p.legWounds++;
@@ -379,11 +442,18 @@ export const duty = {
   },
 
   // ------------------------------------------------------------------ drones
+  /** A spot r metres out from the trench. Works through all four sides in random order, so none is ever safe. */
+  dronePos(r, y) {
+    if (!this.sides?.length) this.sides = [0, 1, 2, 3].sort(() => Math.random() - 0.5);
+    const a = this.sides.pop() * Math.PI / 2 + rand(-0.7, 0.7);
+    return V(Math.sin(a) * r, -150 - Math.cos(a) * r, y);
+  },
+
   spawnFPV(g) {
-    const pos = V(rand(-38, 38), rand(-300, -330), rand(18, 28));
+    const pos = this.dronePos(rand(150, 180), rand(24, 32));
     const aim = V(rand(-12, 12), -152);
     const d = new AttackDrone(g, pos, {
-      aim, diveAt: rand(22, 32), speed: rand(9, 11.5) + this.shift * 0.8,
+      aim, diveAt: rand(22, 32), speed: rand(11.5, 14) + this.shift, jink: 5 + this.shift,
       onEnd: (dr, shot, src) => this.onDroneEnd(g, dr, shot, src),
     });
     g.drones.push(d);
@@ -397,7 +467,7 @@ export const duty = {
   },
 
   spawnRecon(g) {
-    const d = g.spawnDrone(V(rand(-15, 15), -230, 22));
+    const d = g.spawnDrone(this.dronePos(85, 22));
     d.duty = true;
     this.markDrone(g, d, 'SCOUT');
     this.wave.live++;
@@ -406,7 +476,6 @@ export const duty = {
 
   onDroneEnd(g, d, shot, src) {
     if (!this.wave) return;
-    this.wave.live = Math.max(0, this.wave.live - 1);
     if (shot) {
       this.wave.down++;
       if (src && src.isHuman) {
@@ -421,8 +490,9 @@ export const duty = {
     // Recon drones are ordinary Drones: watch them for death.
     for (const d of g.drones) if (d.duty && d.dead && !d.counted) {
       d.counted = true;
-      wv.live = Math.max(0, wv.live - 1); wv.down++;
+      wv.down++;
     }
+    wv.live = g.drones.filter((d) => !d.dead).length; // counted afresh: a drone that lands on its mark is gone at once
     wv.spawnT -= dt;
     g.truckHpText = !wv.started ? `DRONES INBOUND ${Math.ceil(Math.max(0, wv.spawnT))}` : '';
     if (wv.spawnT <= 0 && wv.left + wv.recon > 0) {
@@ -486,11 +556,16 @@ export const duty = {
       this.campDiscipline(g, dt, alive);
     } else if (this.phase === 'marchOut' || this.phase === 'marchBack') {
       this.halted = anyDown;
-      if (!this.halted) this.leaderS += PACE * dt;
+      this.pace = this.columnPace(alive);
+      if (!this.halted) {
+        this.marchT += dt;
+        this.leaderS += Math.min(this.pace, START_PACE + (this.marchT / RAMP_T) * 3) * dt;
+      }
       const L = Math.abs(this.to - this.from);
       this.leaderS = Math.min(this.leaderS, L);
       this.placeColumn(this.leaderS);
       for (const p of alive) {
+        if (this.phase === 'marchBack' && !this.halted && this.runaway(g, p, dt)) continue;
         const lag = this.lag(p);
         const bad = this.halted ? 0 : lag > SHOOT_LAG ? 2 : lag > KEEP_UP ? 1 : 0;
         this.discipline(g, p, dt, bad, SHOUTS_SLOW);
@@ -498,7 +573,7 @@ export const duty = {
       // Shelling near the road (shifts 2 and 3).
       if (this.mortarQueue.length && this.leaderS > this.mortarQueue[0]) {
         this.mortarQueue.shift();
-        const z = this.roadZ(this.leaderS) + this.dir * rand(4, 14);
+        const z = this.roadZ(this.leaderS) + this.dir * rand(10, 20);
         g.enemyMortar(V(pick([-1, 1]) * rand(5, 9), z));
       }
       if (this.leaderS >= L) {
@@ -541,12 +616,12 @@ export const duty = {
 
   updateHandlers(g, dt) {
     for (const h of this.handlers) {
-      h.t += dt;
       const tgt = h.target || h.pos;
       const dx = tgt.x - h.pos.x, dz = tgt.z - h.pos.z, d = Math.hypot(dx, dz);
-      const sp = Math.min(d * 2.5, PACE * 1.6);
+      const sp = Math.min(d * 5, this.pace * 1.6);
       if (d > 0.05) { h.pos.x += (dx / d) * sp * dt; h.pos.z += (dz / d) * sp * dt; }
       h.move = clamp(sp / 4, 0, 1);
+      h.t += dt * (0.4 + h.move);
       h.aim = Math.max(0, h.aim - dt);
       if (h.aim <= 0) {
         if (d > 0.3) h.yaw = Math.atan2(-dx, -dz);
@@ -559,7 +634,7 @@ export const duty = {
       }
       h.model.position.copy(h.pos);
       h.model.rotation.y = h.yaw;
-      animateHumanoid(h.model, { move: h.move, t: h.t * (0.4 + h.move), aiming: true, aimPitch: h.aim > 0 ? -0.35 : -0.6 });
+      animateHumanoid(h.model, { move: h.move, t: h.t, aiming: true, aimPitch: h.aim > 0 ? -0.35 : -0.6 });
     }
   },
 };
