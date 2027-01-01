@@ -9,7 +9,7 @@ import { audio } from '../core/audio.js';
 import { angleDiff, clamp, damp } from '../core/util.js';
 import { steerToward } from './aimassist.js';
 
-const RANGE = 95;
+const RANGE = 95, SCOPE_RANGE = 200;
 const CONE = { touch: 0.42, pad: 0.36, kbm: 0.24 }; // how far off the crosshair a new enemy may be, radians
 const SWITCH_CONE = 1.0;  // a flick reaches further than that
 const LOST = 0.5;         // seconds behind cover before the lock lets go
@@ -44,6 +44,7 @@ export class AimLock {
     this.on = false;       // the LOCK button / T
     this.cur = null;       // { t: enemy, drone or vehicle part, v: its vehicle, drone }
     this.point = new THREE.Vector3();
+    this.zoom = 1;
     this.visible = false;
     this.aimBroke = false; // flicked away: aiming has to be pressed again to lock
     this.lostT = 0; this.wait = 0; this.flickX = 0; this.flickY = 0; this.settle = 0;
@@ -69,6 +70,9 @@ export class AimLock {
     const aiming = it.ads && !this.aimBroke && !p.weapon.def.melee && inputKind(p) !== 'kbm';
     if (!this.on && !aiming) { this.drop(); return false; }
 
+    // Behind a scope only what the scope shows counts, but much further out. Set from the moment aiming
+    // starts, or the lock would grab someone beside the scope while it is still coming up.
+    this.zoom = it.ads && p.weapon.def.scope ? p.weapon.def.adsZoom : 1;
     _o.copy(p.camera.position);
     if (this.cur && gone(this.cur)) { this.level = !!this.cur.drone; this.drop(); this.wait = NEXT; }
     if (this.cur) {
@@ -84,7 +88,7 @@ export class AimLock {
       this.settle -= dt;
       if (this.settle > 0) this.flickX = this.flickY = 0;
       if (Math.hypot(this.flickX, this.flickY) > FLICK) {
-        const next = this.find(SWITCH_CONE, false, this.flickX, this.flickY);
+        const next = this.find(SWITCH_CONE / this.zoom, false, this.flickX, this.flickY);
         if (next) { this.take(next); this.settle = SETTLE; }
         else { this.clear(); this.aimBroke = true; return false; }
       }
@@ -95,7 +99,7 @@ export class AimLock {
       this.wait -= dt;
       if (this.wait <= 0 || it.adsPressed) {
         // Pressing the button may pick a guard who hasn't noticed you; after that only fighters count.
-        const c = this.find(CONE[inputKind(p)] ?? CONE.pad, !it.lock && !it.adsPressed);
+        const c = this.find((CONE[inputKind(p)] ?? CONE.pad) / this.zoom, !it.lock && !it.adsPressed);
         if (c) this.take(c); else this.wait = 0.1;
       }
     }
@@ -123,7 +127,7 @@ export class AimLock {
       if (this.cur && c.t === this.cur.t) return;
       _pt.set(pos.x, y, pos.z).sub(_o);
       const dist = _pt.length();
-      if (dist < 0.5 || dist > RANGE) return;
+      if (dist < 0.5 || dist > (this.zoom > 1 ? SCOPE_RANGE : RANGE)) return;
       const ang = Math.acos(clamp(_pt.dot(_f) / dist, -1, 1));
       if (ang > cone) return;
       if (fl) {
