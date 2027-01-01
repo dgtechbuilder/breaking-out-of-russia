@@ -2,7 +2,7 @@
 // (solo, unarmed). You walk up to people and things to make the choices from flashbacks.js;
 // some choices are a place you walk to, others are lines you pick in a conversation.
 import * as THREE from 'three';
-import { M, wall, building, crate, barrel, bunk, pointLight, tree, container, lamp } from '../stages/common.js';
+import { M, wall, building, crate, barrel, bunk, pointLight, tree, container, lamp, hang } from '../stages/common.js';
 import { mat, box, cyl, makeHumanoid, animateHumanoid, makeTruck, setHeldGun } from '../core/models.js';
 import { yawTo, dist2D, damp } from '../core/util.js';
 import { audio } from '../core/audio.js';
@@ -504,6 +504,8 @@ const moscow = {
     for (let x = -10; x <= 10; x += 5) pointLight(S, x, 5.4, -13, 0xe8f0ff, 4, 16);
     w.addBox(-8, 0, -10, 3, 0.7, 8, M.metal(), { material: 'metal' }); // baggage belt
     for (const x of [6, 9]) for (const z of [-6, -12]) w.addBox(x, 0, z, 2.4, 0.45, 0.6, mat(0x2a3550), { material: 'metal' });
+    const hall = [-14, -26, 14, 0];
+    hang(w, hall, 'w', 'contract', -13, 2.6, 2.8, { tilt: 0 }); hang(w, hall, 'e', 'motherland', -10, 2.6, 2.8, { tilt: 0 }); hang(w, hall, 'e', 'armour', -16, 2.6, 2.8, { tilt: 0 });
     sign(g, ['ARRIVALS · ПРИЛЁТ'], 0, 4.4, -25.8, 6, 1, 0, { bg: '#0d3a7a', fg: '#fff' });
     sign(g, ['МОСКВА · SHEREMETYEVO'], 0, 4.4, -0.2, 6, 0.8, Math.PI, { bg: '#0d3a7a', fg: '#fff' });
     sign(g, ['EXIT · ВЫХОД', '→'], 4, 3.4, -25.8, 2, 0.7, 0, { bg: '#1a8a3a', fg: '#fff', w: 256, h: 96 });
@@ -532,6 +534,8 @@ const moscow = {
     for (let i = 0; i < 6; i++) w.addBox(39.6 + (i % 3) * 2.2, 0, -10.6 + Math.floor(i / 3) * 0, 1.2, 0.25, 2, M.mattress(), { collide: false });
     for (let i = 0; i < 6; i++) w.addBox(39.6 + i * 2.4, 0, -3.2, 1.2, 0.25, 2, M.mattress(), { collide: false });
     pointLight(S, 46, 2.5, -6, 0xffe0a0, 3.5, 12);
+    const dorm = [38, -12, 54, 0];
+    hang(w, dorm, 'n', 'contract', 47.2, 1.6, 1.5); hang(w, dorm, 'n', 'you', 49, 1.55, 1.5); hang(w, dorm, 'w', 'dawn', -6, 1.7, 1.4); hang(w, dorm, 'e', 'factory', -7, 1.6, 1.5); hang(w, dorm, 's', 'hush', 51, 1.6, 1.4);
     LOOKS.dorm.forEach((l, i) => npc(g, 40 + i * 2.6, i % 2 ? -10.4 : -3.4, l, i % 2 ? 0 : Math.PI, { sit: true }));
     this.fleece = npc(g, 50, -7, LOOKS.fleece, Math.PI / 2);
     // The government office
@@ -541,6 +545,8 @@ const moscow = {
     sign(g, ['КОНТРАКТ', 'Министерство обороны'], 85, 0.82, -5.6, 0.6, 0.3, 0, { bg: '#f4f4f0', fg: '#222', w: 256, h: 128 }).rotation.x = -Math.PI / 2;
     sign(g, ['★'], 85, 2.2, -11.8, 1.1, 1.4, 0, { bg: '#6a4a2a', fg: '#e8c860', w: 128, h: 160, border: '#c8a040' });
     sign(g, ['ПУНКТ ОТБОРА', 'НА КОНТРАКТ'], 88.6, 2.2, -11.8, 2.2, 0.7, 0, { bg: '#1d3b6e', fg: '#fff' });
+    const office = [78, -12, 92, 0];
+    hang(w, office, 'n', 'motherland', 81.6, 1.8, 1.7, { tilt: 0 }); hang(w, office, 'w', 'order', -6, 1.9, 1.5, { tilt: 0 }); hang(w, office, 'e', 'dawn', -6, 1.9, 1.5, { tilt: 0 }); hang(w, office, 's', 'contract', 82, 1.7, 1.5, { tilt: 0 });
     pointLight(S, 85, 2.9, -6, 0xfff0d0, 4.5, 12);
     this.official = npc(g, 85, -7.4, LOOKS.official, Math.PI);
     npc(g, 80, -2, LOOKS.instructor, -Math.PI / 2);
@@ -592,6 +598,8 @@ const front = {
     const canvas = mat(0x5a6448, { rough: 1, edge: 0.55 });
     building(w, 10, -6, 17, 1, 2.6, canvas, canvas, [{ side: 'w', at: -2.5, w: 2 }]);
     crate(w, 15.4, -2.5, 0.9);
+    const tent = [10, -6, 17, 1];
+    hang(w, tent, 'e', 'dawn', -2.5, 1.65, 1.2); hang(w, tent, 'n', 'fist', 12.6, 1.5, 1.3); hang(w, tent, 's', 'sky', 13.4, 1.5, 1.3);
     phoneProp(g, 15.4, 0.9, -2.5);
     this.sergeant = npc(g, 15.6, -4.6, LOOKS.sergeant, Math.PI / 2);
     pointLight(S, 13.5, 2.3, -2.5, 0xffd890, 3, 9);

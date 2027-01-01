@@ -5,6 +5,7 @@ import { makePlant } from '../core/nature.js';
 import { FLORA } from '../core/flat.js';
 import { rand } from '../core/util.js';
 import { settings } from '../core/input.js';
+import { artMesh, artWidth, POSTERS } from '../core/propaganda.js';
 
 export const M = {
   concrete: () => mat(0x8f8f88, { rough: 0.95, edge: 0.4, surf: 'concrete' }),
@@ -191,6 +192,23 @@ export function building(world, x0, z0, x1, z1, h, material, roofMat, doors = []
   }
   // Floor
   world.addBox((x0 + x1) / 2, 0, (z0 + z1) / 2, x1 - x0, 0.02, z1 - z0, opts.floor || mat(0x5a5048, { rough: 1, surf: 'block' }), { collide: false });
+}
+
+/**
+ * Propaganda on the inside of a wall. room: [x0, z0, x1, z1] as given to building(); at: where along
+ * the wall; y: middle of the picture; h: how tall. board nails it to a plywood sheet, which timber
+ * walls need because their posts stand proud. Visual only: no collider, bullets hit the wall behind.
+ */
+export function hang(world, [x0, z0, x1, z1], side, kind, at, y, h, { board = false, t = 0.3, tilt = null } = {}) {
+  const g = new THREE.Group(), r = wobble(x0, z0, at, y), w = artWidth(kind, h), off = board ? 0.1 : 0.012;
+  if (board) box(w + 0.1, h + 0.1, 0.08, M.plank(), 0, 0, 0.045, g).castShadow = false;
+  const m = artMesh(kind, h);
+  m.position.z = off; m.rotation.z = tilt ?? (r() - 0.5) * (w > h ? 0.015 : 0.05);
+  g.add(m);
+  const alongX = side === 'n' || side === 's', k = t / 2;
+  g.position.set(alongX ? at : side === 'w' ? x0 + k : x1 - k, y, alongX ? (side === 'n' ? z0 + k : z1 - k) : at);
+  g.rotation.y = { n: 0, s: Math.PI, w: Math.PI / 2, e: -Math.PI / 2 }[side];
+  world.addStatic(g);
 }
 
 /** Slatted crate: planked panels inside a frame, with a diagonal brace on each side. */
@@ -651,6 +669,9 @@ export function shed(world, x0, z0, x1, z1, side = 'e', material = M.wood(), h =
   // Door centred on a 1 m nav cell so the AI can path through it too.
   const at = Math.floor(side === 'n' || side === 's' ? (x0 + x1) / 2 : (z0 + z1) / 2) + 0.5;
   building(world, x0, z0, x1, z1, h, material, M.roof(), [{ side, at, w: 2.1 }], { lintel: 2.1, floor: M.plank() });
+  // Two posters, one on each side wall. Which two depends on where the hut stands.
+  const pickArt = Math.floor(wobble(x0, z0, x1)() * POSTERS.length), plankWall = ['siding', 'grain'].includes(material.userData.surf), sides = side === 'n' || side === 's' ? ['w', 'e'] : ['n', 's'];
+  sides.forEach((q, i) => hang(world, [x0, z0, x1, z1], q, POSTERS[(pickArt + i * 3) % POSTERS.length], side === 'n' || side === 's' ? (z0 + z1) / 2 : (x0 + x1) / 2, Math.min(1.6, h - 0.95), Math.min(1.35, h - 1.1), { board: plankWall }));
   // Window slit opposite the door for a peek-shot.
   const sx = side === 'e' ? x0 : side === 'w' ? x1 : (x0 + x1) / 2, sz = side === 'n' ? z1 : side === 's' ? z0 : (z0 + z1) / 2;
   world.addBox(sx, 1.5, sz, side === 'e' || side === 'w' ? 0.34 : 1.2, 0.32, side === 'e' || side === 'w' ? 1.2 : 0.34, mat(0x1a1c1e), { collide: false });
@@ -681,6 +702,8 @@ export function ruinHouse(world, x, z, w = 7, d = 6, material = M.brick()) {
   }
   g.position.set(x, 0, z);
   world.addStatic(g);
+  // The soldiers who held the place pasted one up on the tallest wall.
+  hang(world, [x0, z0, x1, z1], 'n', POSTERS[Math.floor(wobble(x, z, w)() * POSTERS.length)], x + w * 0.085, 1.55, 1.3, { t: 0.35 });
 }
 
 /** Low wall / garden fence. */

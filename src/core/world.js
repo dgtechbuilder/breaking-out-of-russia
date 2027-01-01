@@ -140,8 +140,8 @@ export class World {
       const solid = low && foldable(o.material);
       if (solid && o.geometry.boundingSphere.radius * o.matrixWorld.getMaxScaleOnAxis() < 0.12) return; // bolts, hinges and nails: too small to see on a phone
       const cell = solid ? 40 : 64;
-      const fine = solid && o.geometry.boundingSphere.radius * o.matrixWorld.getMaxScaleOnAxis() < 0.45;
-      const key = `${fine ? 'fine' : solid ? 'solid' : o.material.uuid}|${o.castShadow && !low ? 1 : 0}|${Math.floor(c.x / cell)}|${Math.floor(c.z / cell)}`;
+      const fine = (low && o.material.userData.near) || solid && o.geometry.boundingSphere.radius * o.matrixWorld.getMaxScaleOnAxis() < 0.45;
+      const key = `${!solid ? o.material.uuid : fine ? 'fine' : 'solid'}|${o.castShadow && !low ? 1 : 0}|${Math.floor(c.x / cell)}|${Math.floor(c.z / cell)}`;
       let b = buckets.get(key);
       if (!b) buckets.set(key, b = { fine, solid, material: solid ? atlasMaterial() : o.material, cast: o.castShadow, list: [] });
       b.list.push([o.geometry, o.matrixWorld.clone(), solid ? o.material : undefined]);

@@ -1,6 +1,6 @@
 // Stage 1 — Camp Lockdown: close-quarters breakout through barracks, armory and gate.
 import * as THREE from 'three';
-import { M, wall, building, crate, crateStack, sandbags, barrel, bunk, workbench, pointLight, parkedTruck, jersey, hesco, container, shed, lowWall, fireBarrel, waveFlag, redBarrel, free, undergrowth, copse, forest, lockers, messTable, windowOn, timberBarricade, wireRest, wireCoil, tyreWall, tippedTable, tankTrap, concreteBlock } from './common.js';
+import { M, wall, building, crate, crateStack, sandbags, barrel, bunk, workbench, pointLight, parkedTruck, jersey, hesco, container, shed, lowWall, fireBarrel, waveFlag, redBarrel, free, undergrowth, copse, forest, lockers, messTable, windowOn, timberBarricade, wireRest, wireCoil, tyreWall, tippedTable, tankTrap, concreteBlock, hang } from './common.js';
 import { mat, box, hull, mergeGroup, makeTruck, makeFlag } from '../core/models.js';
 import { Weapon } from '../game/weapons.js';
 import { audio } from '../core/audio.js';
@@ -144,6 +144,13 @@ export const camp = {
     for (const x of [-6, 0, 6]) windowOn(w, x, 1.75, 9, true, 0.3);
     for (const x of [-6.6, 6.6]) windowOn(w, x, 1.75, -5, true, 0.3, { lit: true });
     ceilingLight(g, 0, 3.15, 2, pointLight(S, 0, 2.8, 2, 0xffcf8a, 6, 16));
+    // Propaganda in every gap between the windows and bunks
+    const bar = [-9, -5, 9, 9], nailed = { board: true };
+    hang(w, bar, 's', 'dawn', -3, 1.72, 1.95, nailed); hang(w, bar, 's', 'order', 3, 1.72, 1.95, nailed);
+    hang(w, bar, 'n', 'hush', -5.2, 1.75, 1.25, nailed); hang(w, bar, 'n', 'contract', 5.2, 1.75, 1.25, nailed);
+    hang(w, bar, 'n', 'motherland', -8.1, 1.75, 1.35, nailed); hang(w, bar, 'n', 'armour', 8.1, 1.75, 1.35, nailed);
+    hang(w, bar, 'w', 'you', -3.1, 1.75, 1.7, nailed); hang(w, bar, 'w', 'factory', 4.4, 2.2, 1.2, nailed);
+    hang(w, bar, 'e', 'fist', 0.2, 2.05, 1.5, nailed); hang(w, bar, 'e', 'sky', 4.4, 2.2, 1.2, nailed);
     // A Makarov hidden in a locker gap
     g.spawnPickup('weapon', V(-5.6, -3.6), new Weapon('makarov', { mag: 8, reserve: 16 }), { permanent: true });
 
@@ -177,6 +184,11 @@ export const camp = {
     building(w, -27, -45, -13, -32, 3.4, M.concrete(), M.roof(), [{ side: 'e', at: -38, w: 2.8 }, { side: 's', at: -24, w: 1.8 }], { floor: mat(0x68645c, { surf: 'concrete' }) });
     this.looseBoards(g, -24, -32);
     ceilingLight(g, -20, 3.35, -38.5, pointLight(S, -20, 3, -38.5, 0xffe0b0, 6, 16));
+    const arm = [-27, -45, -13, -32]; // art hangs clear of the concrete posts
+    hang(w, arm, 'w', 'order', -42.7, 2.62, 1.25); hang(w, arm, 'w', 'dawn', -38.6, 2.62, 1.35); hang(w, arm, 'w', 'hush', -34.4, 2.62, 1.3);
+    hang(w, arm, 'n', 'armour', -21.2, 1.9, 1.6); hang(w, arm, 'n', 'motherland', -19.8, 1.95, 1.6); hang(w, arm, 'n', 'sky', -18.4, 1.85, 1.6);
+    hang(w, arm, 's', 'fist', -19.1, 1.9, 1.5); hang(w, arm, 's', 'you', -14.6, 2.1, 1.4);
+    hang(w, arm, 'e', 'contract', -40.6, 1.8, 1.4);
     // Weapon racks along the west wall
     w.addBox(-26.3, 0, -38.5, 0.6, 1.9, 8, M.woodDark(), { material: 'wood' });
     const rack = [['ak74', -41.8], ['ak74', -40.6], ['ak74', -39.4], ['rpk', -38.2], ['ak74', -37], ['makarov', -35.8]];
@@ -214,6 +226,8 @@ export const camp = {
     sandbags(w, 4, -52, 4);
     crateStack(w, -16, -54); crate(w, 14, -56, 1.3);
     building(w, 6, -63.5, 11, -58, 3, M.concrete(), M.roof(), [{ side: 'w', at: -60.5, w: 1.6 }], { lintel: 2.2 });
+    const hut = [6, -63.5, 11, -58];
+    hang(w, hut, 'e', 'order', -60.75, 1.8, 1.4); hang(w, hut, 'n', 'hush', 8, 1.7, 1.4); hang(w, hut, 'n', 'you', 9.4, 1.7, 1.4); hang(w, hut, 's', 'contract', 8.5, 1.7, 1.4);
     const gateLight = [pointLight(S, 0, 6, -58, 0xffd8a0, 6, 22)];
     g.lights.post(-4.6, -62.9, 5, 1, gateLight); g.lights.post(4.6, -62.9, 5, -1, gateLight);
     // The gate itself — sliding steel. Destructible by explosives.
