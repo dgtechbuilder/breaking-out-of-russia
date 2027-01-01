@@ -218,6 +218,7 @@ export class Soldier extends Actor {
   /** A point on the target visible from `from` (chest first, then head), or null. */
   visiblePoint(t, from) {
     const c = t.chest(new THREE.Vector3());
+    if (this.game.snipers.smoked(from, c)) return null;
     if (this.game.world.clear(from, c)) return c;
     if (!t.downed) {
       c.y = t.pos.y + t.standH - 0.15;
@@ -228,7 +229,8 @@ export class Soldier extends Actor {
 
   canSee(t, fromEye = true) {
     const a = fromEye ? this.eye(_v) : this.muzzlePos(_v);
-    return this.game.world.clear(a, t.chest(_v2));
+    t.chest(_v2);
+    return this.game.world.clear(a, _v2) && !this.game.snipers.smoked(a, _v2);
   }
 
   /** Burst-fire controller. Call every frame while engaging. */

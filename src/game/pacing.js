@@ -61,7 +61,7 @@ export class Pacing {
       alarm: g.alarm, momentum: g.momentum.value, best: this.best,
       stash: { ...g.stash }, stats: { ...g.stats },
       killed: [...g.killed], taken: [...g.taken], broken: [...g.broken],
-      players: g.players.map((p) => ({ weapons: p.weapons.map((w) => w && w.snapshot()), cur: p.cur, molotovs: p.molotovs, flares: p.flares, stats: { ...p.stats } })),
+      players: g.players.map((p) => ({ weapons: p.weapons.map((w) => w && w.snapshot()), cur: p.cur, molotovs: p.molotovs, flares: p.flares, smokes: p.smokes, stats: { ...p.stats } })),
       allies: g.allies.map((a) => a.weaponType),
       stage: g.stage.snapshot?.(g) || {},
     };
@@ -99,7 +99,7 @@ export class Pacing {
       const s = cp.players[i] || cp.players[0];
       p.weapons = s.weapons.map((w) => w && new Weapon(w.type, w));
       p.cur = s.cur;
-      p.molotovs = s.molotovs; p.flares = s.flares;
+      p.molotovs = s.molotovs; p.flares = s.flares; p.smokes = s.smokes || 0;
       if (cp.players[i]) Object.assign(p.stats, s.stats);
       p.rebuildViewmodel();
     });

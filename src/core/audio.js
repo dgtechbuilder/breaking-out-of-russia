@@ -164,6 +164,7 @@ const SOUNDS = {
   hurt: { fn: (a, d) => { a.tone(d, { dur: 0.2, freq: 120, to: 60, vol: 0.6 }); a.noiseBurst(d, { dur: 0.12, type: 'lowpass', freq: 500, vol: 0.5 }); }, range: 1000 },
   glass: { fn: (a, d) => { for (let i = 0; i < 5; i++) a.noiseBurst(d, { t: i * 0.03, dur: 0.08, type: 'highpass', freq: 4000 + i * 600, vol: 0.4 }); a.noiseBurst(d, { t: 0.05, dur: 0.9, type: 'lowpass', freq: 500, sweepTo: 2000, vol: 0.8, attack: 0.05 }); }, range: 60 },
   droneDive: { fn: (a, d) => { a.tone(d, { dur: 1.1, freq: 420, to: 1500, vol: 0.3, type: 'sawtooth', attack: 0.05 }); a.noiseBurst(d, { dur: 1.1, freq: 900, sweepTo: 2600, q: 2, vol: 0.25, attack: 0.1 }); }, range: 90 },
+  smoke: { fn: (a, d) => { a.noiseBurst(d, { dur: 0.08, type: 'lowpass', freq: 700, vol: 0.7 }); a.noiseBurst(d, { t: 0.06, dur: 2.4, type: 'highpass', freq: 2600, vol: 0.28, attack: 0.15 }); }, range: 50 },
   flare: { fn: (a, d) => { a.noiseBurst(d, { dur: 0.15, type: 'lowpass', freq: 900, vol: 0.8 }); a.noiseBurst(d, { t: 0.1, dur: 1.2, type: 'highpass', freq: 3000, vol: 0.25, attack: 0.1 }); }, range: 80 },
   revive: { fn: (a, d) => { a.tone(d, { dur: 0.25, freq: 523, vol: 0.3 }); a.tone(d, { t: 0.12, dur: 0.35, freq: 784, vol: 0.3 }); }, range: 1000 },
   down: { fn: (a, d) => { a.tone(d, { dur: 0.6, freq: 300, to: 90, vol: 0.4, type: 'triangle' }); }, range: 1000 },

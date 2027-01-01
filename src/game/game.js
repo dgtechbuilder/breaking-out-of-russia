@@ -26,6 +26,7 @@ import { DroneRaids } from './raids.js';
 import { Pacing } from './pacing.js';
 import { Lights } from './lights.js';
 import { Ordnance, rearm } from './ordnance.js';
+import { Snipers, SMOKE_MAX } from './snipers.js';
 import { glyph } from '../core/glyphs.js';
 
 // Seconds a downed squad member has before they die (the clock slows while someone is reviving them).
@@ -65,6 +66,7 @@ export class Game {
     this.bank = new BankHacks(this, hudRoot);
     this.ambushes = new Ambushes(this);
     this.ordnance = new Ordnance(this);
+    this.snipers = new Snipers(this);
 
     this.players = []; this.allies = []; this.squad = [];
     this.enemies = []; this.drones = []; this.vehicles = [];
@@ -366,7 +368,7 @@ export class Game {
     for (const k of this.pickups) {
       if (k.kind !== 'weapon' || k.dead) continue;
       const d = dist2D(k.pos, p.pos);
-      if (d > 2.0 || d >= bd) continue;
+      if (d > 2.0 || d >= bd || Math.abs(k.pos.y - p.pos.y) > 1.5) continue; // not through a floor
       const w = k.data;
       const have = p.weapons[w.def.slot];
       if (have && have.type === w.type) continue;
@@ -422,7 +424,7 @@ export class Game {
       mesh.scale.setScalar(1.15);
     } else {
       mesh = new THREE.Group();
-      const colors = { part: 0x3ac8ff, fuel: 0xd23a2a, flarekit: 0xff7a1a, ammo: 0x7a8a3a, molotov: 0x6b8f4a };
+      const colors = { part: 0x3ac8ff, fuel: 0xd23a2a, flarekit: 0xff7a1a, ammo: 0x7a8a3a, molotov: 0x6b8f4a, smoke: 0xc8ccd0 };
       const c = colors[kind] || 0xffffff;
       const b = new THREE.Mesh(new THREE.BoxGeometry(kind === 'fuel' ? 0.35 : 0.4, kind === 'fuel' ? 0.45 : 0.25, 0.28), mat(c, { emissive: c, ei: 0.35 }));
       b.castShadow = true;
@@ -496,6 +498,9 @@ export class Game {
     } else if (k.kind === 'flarekit') {
       if (p.flares < 4) { p.flares = Math.min(4, p.flares + 2); msg = '+2 rigged flare rounds'; }
       else { st.flarekit++; msg = 'Flare kit → squad stash'; }
+    } else if (k.kind === 'smoke') {
+      if (p.smokes >= SMOKE_MAX) return; // leave it for later
+      p.smokes = Math.min(SMOKE_MAX, p.smokes + 2); msg = '+2 smoke grenades';
     } else if (k.kind === 'ammo') {
       for (const w of p.weapons) if (w && !w.def.melee) w.addAmmo(Math.ceil(w.def.reserveMax * 0.5));
       msg = 'Ammo crate: reserves refilled';
@@ -579,9 +584,10 @@ export class Game {
     const d = spreadDir(dir, spread, new THREE.Vector3());
     dodgeShot(this, origin, d, def.range * 2.5);
     const h = this.hitscan(origin, d, def.range * 2.5, p);
+    if (h.actor?.type !== 'sniper') this.snipers.nearMiss(origin, d, h.t, w, p);
     const falloff = h.t > def.range ? 0.7 : 1;
     if (h.actor) {
-      const dmg = w.dmg * falloff * (h.head ? def.headMult || 2 : 1);
+      const dmg = this.snipers.counter(h.actor, w.dmg * falloff * (h.head ? def.headMult || 2 : 1), p);
       p.stats.hits++;
       this.damageActor(h.actor, dmg, p, { head: h.head, dir: d, weapon: w.type });
     } else if (h.drone) {
@@ -956,6 +962,7 @@ export class Game {
     for (const k of this.pickups) { if (k.dead) continue; sh(k); k.mesh.position.z += dz; k.ring.position.z += dz; }
     for (const f of this.fires) sh(f);
     for (const f of this.flares) sh(f);
+    this.snipers.shift(dz);
     for (const s of this.strikes) if (s.ground) { s.pos.z += dz; if (s.ring) s.ring.mesh.position.z += dz; }
     for (const v of this.vehicles) if (v.wreck) v.pos.z += dz;
     if (this.markerSmoke) this.markerSmoke.pos.z += dz;
@@ -980,6 +987,7 @@ export class Game {
     }
     for (const a of this.allies) a.update(dt);
     for (const e of this.enemies) e.update(dt);
+    this.snipers.update(dt);
     for (const d of this.drones) { if (!d.lock || d.dead) d.update(dt); settleDodge(d, dt); } // locked drones are flown by raids
     this.raids.update(dt);
     this.drones = this.drones.filter((d) => !d.removed);

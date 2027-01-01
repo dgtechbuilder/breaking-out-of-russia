@@ -74,6 +74,8 @@ export class Player extends Actor {
     this.cur = 0;
     this.molotovs = 1;
     this.flares = 0;
+    this.smokes = 0;
+    this.climb = null; // on a ladder (see snipers.js)
 
     this.ads = 0; this.recoilP = 0; this.recoilY = 0; this.bloom = 0;
     this.kick = 0; this.swayX = 0; this.swayY = 0; this.bobT = 0; this.sprintAmt = 0;
@@ -105,6 +107,10 @@ export class Player extends Actor {
   get limp() { return LIMP[Math.min(this.legWounds, LIMP.length - 1)]; }
 
   get weapon() { return this.weapons[this.cur]; }
+  /** Through a scope, aim assist works on what is near the crosshair on screen, not on a man well outside it. */
+  get assistScale() { return this.scoped ? 1 / this.weapon.def.adsZoom : 1; }
+  /** Eye to a telescopic sight: the HUD draws the scope and the gun is out of view. */
+  get scoped() { return !!this.weapon.def.scope && this.ads > 0.7 && !this.gadget && !this.dead; }
 
   rebuildViewmodel() {
     if (this.vm) this.vmHolder.remove(this.vm);
@@ -188,20 +194,20 @@ export class Player extends Actor {
       this.ui.handle(it);
       it.moveX = it.moveZ = 0; it.fire = it.firePressed = it.ads = false; it.jump = false;
       it.lookX = it.lookY = 0; it.interactPressed = false; it.interact = false;
-      it.reload = false; it.molotov = it.flare = it.melee = false; it.callin = -1; it.slot = -1; it.cycle = 0; it.roll = false; it.crouchPressed = false;
+      it.reload = false; it.molotov = it.flare = it.smoke = it.melee = false; it.callin = -1; it.slot = -1; it.cycle = 0; it.roll = false; it.crouchPressed = false;
     }
 
     if (g.stage.unarmed) {
       // Flashbacks: no weapons, just walking and talking.
       it.fire = it.firePressed = it.ads = it.adsPressed = false;
-      it.reload = it.molotov = it.flare = it.melee = it.roll = false;
+      it.reload = it.molotov = it.flare = it.smoke = it.melee = it.roll = false;
       it.callin = -1; it.slot = -1; it.cycle = 0;
     }
     this.slung = !!g.stage.weaponsDown?.(g, this);
     if (this.slung) {
       // Weapons slung (e.g. marching under guard): walk, look and interact only.
       it.fire = it.firePressed = it.ads = it.adsPressed = false;
-      it.reload = it.molotov = it.flare = it.melee = false;
+      it.reload = it.molotov = it.flare = it.smoke = it.melee = false;
       it.callin = -1;
     }
     if (this.legWounds >= 2) it.roll = false;
@@ -216,7 +222,7 @@ export class Player extends Actor {
     const zoom = Math.pow(lerp(1, w.adsZoom || 1, this.ads), 0.6); // gentler slow-down when aiming/scoped
     const S = this.downed ? assistStrength(this) * 0.5 : assistStrength(this);
     const a = this.assist;
-    const onTarget = a && a.angle < a.radius + 0.06 + 0.04 * this.ads;
+    const onTarget = a && a.angle < a.radius + (0.06 + 0.04 * this.ads) * this.assistScale;
     const lookRate = Math.hypot(it.lookX, it.lookY) / Math.max(dt, 1e-3); // rad/s the player is asking for
     if (lookRate > 1.0) this.assistHold = 0.4; // turning on purpose: pause tracking briefly
     else this.assistHold = Math.max(0, (this.assistHold || 0) - dt);
@@ -310,7 +316,7 @@ export class Player extends Actor {
       const b = this.mountedBounds;
       this.pos.x = clamp(this.pos.x, b.x0, b.x1); this.pos.z = clamp(this.pos.z, b.z0, b.z1);
     }
-    moveActor(g.world, this, dt);
+    if (!g.snipers.climbing(this, dt)) moveActor(g.world, this, dt);
     if (this.onGround && Math.hypot(this.vel.x, this.vel.z) > 1) this.bobT += dt * Math.hypot(this.vel.x, this.vel.z) * 1.15;
 
     // ---------------- Interact ----------------
@@ -360,7 +366,7 @@ export class Player extends Actor {
 
     // Auto-fire (easy mode): shoot when the crosshair rests on an enemy.
     this.autoFireT = Math.max(0, this.autoFireT - dt);
-    if (autoFireOn(this) && a && !a.isDrone && a.angle < a.radius + 0.02 && !w.def.melee && !w.def.projectile && w.mag > 0 && (!w.def.pellets || a.dist < w.def.range)) this.autoFireT = 0.15;
+    if (autoFireOn(this) && a && !a.isDrone && a.angle < a.radius + 0.02 * this.assistScale && !w.def.melee && !w.def.projectile && w.mag > 0 && (!w.def.pellets || a.dist < w.def.range)) this.autoFireT = 0.15;
     const autoTrig = this.autoFireT > 0 && w.cool <= 0;
     // Fire
     if (w.def.shells && this.reloadT > 0 && w.mag > 0 && (it.firePressed || autoTrig)) this.reloadT = 0; // stop loading and shoot
@@ -402,6 +408,12 @@ export class Player extends Actor {
       this.rebuildViewmodel();
       g.fireFlare(this);
     }
+    if (it.smoke && this.smokes > 0 && !this.downed && !this.gadget) {
+      this.smokes--;
+      this.gadget = { type: 'smoke', t: 0.45 };
+      this.rebuildViewmodel();
+      g.snipers.throwSmoke(this);
+    }
     if (this.queuedCallin != null) { if (it.callin < 0) it.callin = this.queuedCallin; this.queuedCallin = null; }
     if (it.callin >= 0 && !this.downed) g.momentum.activate(it.callin, this);
     if (it.pause) g.requestPause();
@@ -410,7 +422,7 @@ export class Player extends Actor {
     this.updateBody(dt);
     // Find the assist target for the next frame (uses the updated camera).
     const S2 = assistStrength(this);
-    this.assist = (S2 > 0 || autoFireOn(this)) ? findAssistTarget(g, this, 0.05 + 0.07 * S2) : null;
+    this.assist = (S2 > 0 || autoFireOn(this)) ? findAssistTarget(g, this, (0.05 + 0.07 * S2) * this.assistScale) : null;
   }
 
   rumble(s, w, ms) { this.input?.rumble?.(s, w, ms); }
@@ -436,7 +448,7 @@ export class Player extends Actor {
     // Bullet magnetism: shots that would just miss bend onto the target.
     const S = assistStrength(this);
     const a = this.assist;
-    if (S > 0 && a && !a.target.dead && a.angle < a.radius + 0.02 + 0.035 * S) {
+    if (S > 0 && a && !a.target.dead && a.angle < a.radius + (0.02 + 0.035 * S) * this.assistScale) {
       const to = a.point.clone().sub(origin).normalize();
       dir.lerp(to, 0.6 + 0.35 * S).normalize();
       spread *= 1 - 0.55 * S;
@@ -526,7 +538,7 @@ export class Player extends Actor {
     // Viewmodel pose
     const vm = this.vm;
     if (!vm) return;
-    this.vmHolder.visible = true;
+    this.vmHolder.visible = !this.scoped;
     const it = this.intent;
     this.swayX = damp(this.swayX, clamp(-it.lookX * 1.5, -0.06, 0.06), 10, dt);
     this.swayY = damp(this.swayY, clamp(it.lookY * 1.5, -0.06, 0.06), 10, dt);
@@ -535,7 +547,7 @@ export class Player extends Actor {
     // Sights must line up exactly with the view centre, so account for the viewmodel's scale.
     const sh2 = sightHeight(type, (this.gadget ? {} : w.att)) * vm.scale.y;
     const ads = this.gadget ? 0 : this.ads;
-    const hip = type === 'makarov' || type === 'flaregun' ? [0.17, -0.17, -0.38] : type === 'rpg' ? [0.2, -0.13, -0.3] : type === 'shovel' ? [0.25, -0.25, -0.35] : type === 'molotov' ? [0.2, -0.2, -0.35] : [0.2, -0.215, -0.42];
+    const hip = type === 'makarov' || type === 'flaregun' ? [0.17, -0.17, -0.38] : type === 'rpg' ? [0.2, -0.13, -0.3] : type === 'shovel' ? [0.25, -0.25, -0.35] : type === 'molotov' || type === 'smoke' ? [0.2, -0.2, -0.35] : [0.2, -0.215, -0.42];
     const adsP = [0, -sh2, type === 'makarov' ? -0.32 : type === 'rpg' ? -0.2 : type === 'mp133' ? -0.36 : -0.24];
     let x = lerp(hip[0], adsP[0], ads), y = lerp(hip[1], adsP[1], ads), z = lerp(hip[2], adsP[2], ads);
     let rx = 0, ry = 0, rz = 0;
@@ -575,7 +587,7 @@ export class Player extends Actor {
     }
     if (this.gadget) {
       const k = this.gadget.t;
-      if (this.gadget.type === 'molotov') { z -= Math.max(0, 0.45 - k) * 0.9; y += Math.max(0, 0.45 - k) * 0.5; rx -= 0.6; }
+      if (this.gadget.type === 'molotov' || this.gadget.type === 'smoke') { z -= Math.max(0, 0.45 - k) * 0.9; y += Math.max(0, 0.45 - k) * 0.5; rx -= 0.6; }
       else { x = 0.12; y = -0.12; z = -0.34; rx += Math.max(0, 0.55 - k) * 1.2; }
     }
     if (this.downed) { y -= 0.06; rz += 0.3; }

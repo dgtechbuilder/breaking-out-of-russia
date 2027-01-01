@@ -51,6 +51,8 @@ works — ES modules just need to be served over HTTP, not opened as `file://`.)
   the camp armory and the duty trench; enemy shotgunners drop the Saiga.
 - **Improvised gear** — Molotovs brewed from motor-pool fuel (`Q`), rigged flare guns that blind
   enemies and **snipers** (`F`).
+- **Ways to beat a sniper** (`src/game/snipers.js`) — smoke grenades (`G`) hide you, a hit while his
+  scope flashes kills outright, close shots pin him down, and a ladder leads to his nest and his SVD.
 - **Enemies with real firepower** — soldiers throw frag grenades and firebombs to flush you out of
   cover, grenadiers lob rounds from an under-barrel launcher, and shotgunners rush you. A shout and
   a red GRENADE marker give you about two seconds to sprint or roll clear.
@@ -217,6 +219,7 @@ Recruit, Veteran and Hardened.
 | Weapons | 1 2 3 / wheel | Y, D-down for RPG |
 | Melee / takedown | V | R3 |
 | Molotov / Flare | Q / F | LB / RB |
+| Smoke grenade | G | View / Share |
 | Call-ins | Z / X / B | D-left / D-up / D-right |
 | Pause | Esc / P | Start |
 

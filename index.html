@@ -111,6 +111,11 @@ kbd { font-family: var(--cond); font-weight: 800; background: #f3efe8; color: #1
 .cross .l, .cross .r { height: 2px; width: 9px; top: -1px; }
 .cross .l { left: calc(-1 * var(--gap) - 9px); } .cross .r { left: var(--gap); }
 .cross .dot { width: 3px; height: 3px; left: -1.5px; top: -1.5px; border-radius: 50%; }
+.scope { display: none; position: fixed; z-index: 3; pointer-events: none; background: /* under the touch buttons */
+  linear-gradient(#111, #111) 50% 0 / 2px calc(50% - 14px) no-repeat, linear-gradient(#111, #111) 50% 100% / 2px calc(50% - 14px) no-repeat,
+  linear-gradient(#111, #111) 0 50% / calc(50% - 14px) 2px no-repeat, linear-gradient(#111, #111) 100% 50% / calc(50% - 14px) 2px no-repeat,
+  radial-gradient(circle at center, #ff2a1a 0 2px, transparent 3px),
+  radial-gradient(circle closest-side at center, transparent 90%, rgba(0,0,0,.7) 94%, #050505 97%); }
 .reticle { position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: #ff1a1a; box-shadow: 0 0 7px 3px rgba(255,40,40,.8); display: none; }
 .hitmark { position: absolute; left: 50%; top: 50%; opacity: 0; }
 .hitmark i { position: absolute; width: 12px; height: 2px; background: #fff; box-shadow: 0 0 2px #000; }
@@ -279,6 +284,7 @@ input[type=range] { width: 220px; accent-color: var(--red); }
 #touchui [data-btn=use] { right: 190px; bottom: 160px; }
 #touchui [data-btn=molotov] { position: fixed; right: calc(118px + env(safe-area-inset-right, 0px)); top: 96px; width: 46px; height: 46px; }
 #touchui [data-btn=flare] { position: fixed; right: calc(64px + env(safe-area-inset-right, 0px)); top: 96px; width: 46px; height: 46px; }
+#touchui [data-btn=smoke] { position: fixed; right: calc(172px + env(safe-area-inset-right, 0px)); top: 96px; width: 46px; height: 46px; }
 #touchui [data-btn=pause] { position: fixed; right: calc(12px + env(safe-area-inset-right, 0px)); top: 96px; }
 /* HUD rearranged around the thumbs on touch screens */
 body.touch .hud .minimap { width: calc(120px * var(--s)); height: calc(120px * var(--s)); left: 12px; top: 10px; }
@@ -334,7 +340,7 @@ body.touch .hud > .talk { bottom: auto; top: 41%; width: min(480px, 45%); paddin
 .hud.story::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 55%, rgba(40,22,8,.55) 100%); mix-blend-mode: multiply; }
 body.story-mode .bank { display: none; }
 body.story-mode canvas#view { filter: sepia(.45) saturate(.85) contrast(1.05); }
-body.story-mode #touchui [data-btn=fire], body.story-mode #touchui [data-btn=ads], body.story-mode #touchui [data-btn=reload], body.story-mode #touchui [data-btn=swap], body.story-mode #touchui [data-btn=melee], body.story-mode #touchui [data-btn=molotov], body.story-mode #touchui [data-btn=flare], body.story-mode #touchui [data-btn=roll] { display: none !important; }
+body.story-mode #touchui [data-btn=fire], body.story-mode #touchui [data-btn=ads], body.story-mode #touchui [data-btn=reload], body.story-mode #touchui [data-btn=swap], body.story-mode #touchui [data-btn=melee], body.story-mode #touchui [data-btn=molotov], body.story-mode #touchui [data-btn=flare], body.story-mode #touchui [data-btn=smoke], body.story-mode #touchui [data-btn=roll] { display: none !important; }
 .story-hud { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
 .st-ledger { position: absolute; right: 12px; top: 12px; display: flex; flex-direction: column; gap: 2px; align-items: flex-end; background: rgba(20,14,8,.72); border: 1px solid rgba(217,183,122,.4); padding: 5px 14px; font-weight: 700; letter-spacing: .06em; font-size: .7em; text-transform: uppercase; color: #efe4d0; white-space: nowrap; }
 .st-ledger b, .sc-ledger b { font-family: var(--marker); font-weight: 400; font-size: 1.35em; color: #fff; margin-left: 4px; }
@@ -445,10 +451,12 @@ body.touch .sc-help { display: none; }
     <div><span>Switch weapon</span><span>1 2 3 / wheel</span><span>Y · △ (D-down: RPG)</span><span>SWAP</span></div>
     <div><span>Melee / takedown</span><span>V</span><span>R3</span><span>MELEE</span></div>
     <div><span>Molotov / flare</span><span>Q / F</span><span>LB · L1 / RB · R1</span><span>MOLOTOV / FLARE</span></div>
+    <div><span>Smoke grenade</span><span>G</span><span>View · Share</span><span>SMOKE</span></div>
     <div><span>Call-ins</span><span>Z / X / B</span><span>D-pad left / up / right</span><span>Tap the call-in icons</span></div>
     <div><span>Pause</span><span>Esc / P</span><span>Start · Options</span><span>II</span></div>
   </div>
   <p class="note">Run and gun: hold sprint and shoot to move at top speed, forward or sideways, even while aiming.</p>
+  <p class="note">Snipers: his scope flashes before he fires, and one hit while it flashes drops him. Shots close to his head make him duck. Smoke blocks his view. Or find the ladder to his nest and take his rifle.</p>
   <p class="note">Menus work with a controller too: D-pad or stick to move, A to select, B to go back. Rolling makes you briefly immune to gunfire (not explosions). Aim assist and auto-fire can be changed in Settings.</p>
   <p class="note">Squad Momentum fills from kills — chain kills within a couple of seconds for big bonuses. Revives and objectives add momentum too. Scavenged optics, drum magazines and suppressors go into the squad stash; snap them on at any field workbench.</p>
   <div class="btns"><button class="b" data-go="back">Back</button></div>

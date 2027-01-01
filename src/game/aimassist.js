@@ -34,7 +34,7 @@ export function findAssistTarget(game, p, cone) {
   const consider = (t, pt, halfWidth, isDrone, collider = null) => {
     _d.subVectors(pt, _o);
     const dist = _d.length();
-    if (dist < 0.5 || dist > 95) return;
+    if (dist < 0.5 || dist > (p.scoped ? 200 : 95)) return;
     _d.multiplyScalar(1 / dist);
     const ang = Math.acos(clamp(_d.dot(_f), -1, 1));
     const radius = Math.atan(halfWidth / dist);
