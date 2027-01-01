@@ -37,6 +37,9 @@ works — ES modules just need to be served over HTTP, not opened as `file://`.)
   button icons, rumble and full menu navigation), and **phones/tablets** with on-screen touch
   controls: floating joystick, drag-to-look (also from the FIRE button), auto-fire, lighter graphics
   and Recruit difficulty by default.
+- **Phones** — the touch HUD has its own sizes in `index.html` (`body.touch …`): nothing to read below 11 px, buttons
+  at least 42 px, clear of the notch. Molotov and flare buttons show only while you carry some. The game pauses when you
+  switch apps and waits while the phone is upright. *Add to Home Screen* gives full screen on iPhones (`manifest.webmanifest`).
 - **Squad of four** — AI brothers follow you, flank, fight, scavenge weapons off the dead and
   **revive downed squadmates**. Get downed yourself and you have 20 seconds to fight on with
   your pistol: kill the enemies around you (three at most) and you get back up.

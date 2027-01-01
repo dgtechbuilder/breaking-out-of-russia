@@ -67,9 +67,13 @@ export class Actor {
 const _c = new THREE.Vector3();
 const _mn = { x: 0, y: 0, z: 0 }, _mx = { x: 0, y: 0, z: 0 };
 
+const _near = []; // the few boxes within reach of this step, so each axis doesn't search the whole level
 /** Integrate velocity and resolve collisions against world boxes. */
 export function moveActor(world, a, dt) {
   const r = a.radius, h = a.standH;
+  const reach = r + 1.5 + (Math.abs(a.vel.x) + Math.abs(a.vel.z)) * dt, { x, z } = a.pos;
+  _near.length = 0;
+  for (const c of world.colliders) if (c.blocksMove && x + reach > c.min.x && x - reach < c.max.x && z + reach > c.min.z && z - reach < c.max.z) _near.push(c);
   a.vel.y -= GRAVITY * dt;
   const wasGround = a.onGround;
   // X axis
@@ -83,8 +87,7 @@ export function moveActor(world, a, dt) {
   const dy = a.vel.y * dt;
   a.pos.y += dy;
   a.onGround = false;
-  for (const c of world.colliders) {
-    if (!c.blocksMove) continue;
+  for (const c of _near) {
     if (a.pos.x + r > c.min.x && a.pos.x - r < c.max.x && a.pos.z + r > c.min.z && a.pos.z - r < c.max.z &&
         a.pos.y + h > c.min.y && a.pos.y < c.max.y) {
       if (dy <= 0) { a.pos.y = c.max.y; a.vel.y = 0; a.onGround = true; }
@@ -95,8 +98,7 @@ export function moveActor(world, a, dt) {
 }
 
 function resolveAxis(world, a, axis, delta, r, h, wasGround) {
-  for (const c of world.colliders) {
-    if (!c.blocksMove) continue;
+  for (const c of _near) {
     if (!(a.pos.x + r > c.min.x && a.pos.x - r < c.max.x && a.pos.z + r > c.min.z && a.pos.z - r < c.max.z &&
           a.pos.y + h > c.min.y && a.pos.y < c.max.y)) continue;
     const rise = c.max.y - a.pos.y;

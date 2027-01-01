@@ -176,7 +176,7 @@ export class HUD {
       Q.gKeys[1].textContent = glyph(p, 'flare');
       this.el.classList.toggle('kind-touch', inputKind(p) === 'touch');
     }
-    if (p.input?.touch) p.input.touch.setPrompt(p.prompt && !p.dead);
+    if (p.input?.touch) { p.input.touch.setPrompt(p.prompt && !p.dead); p.input.touch.setGadgets(p.molotovs, p.flares); }
 
     // Momentum + call-ins
     const m = g.momentum;

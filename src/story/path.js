@@ -23,6 +23,7 @@ const CSS = `
 .pt-card .pt-art { position: absolute; right: -6px; bottom: -8px; font-size: 120px; line-height: 1; opacity: .22; transform: rotate(-10deg); pointer-events: none; }
 .pt-note { margin-top: 18px; opacity: .7; font-size: 15px; }
 @media (max-height: 560px) { .pt-lineup { height: 40vh; } #s-path h2 { font-size: 30px; margin-bottom: 4px; } .pt-card h3 { font-size: 28px; } .pt-card p { font-size: 14px; } }
+@media (max-height: 500px) and (orientation: landscape) { #s-path .inner { padding-top: 12px; } .pt-lineup { height: 26vh; } .pt-cards { grid-template-columns: 1fr 1fr; gap: 12px; } .pt-card { padding: 12px 16px; border-radius: 16px; } .pt-card h3 { font-size: 22px; margin: 2px 0 4px; } .pt-card p { line-height: 1.25; margin: 0; } .pt-card .pt-go { padding: 6px 12px; } .pt-card .pt-art { font-size: 70px; } }
 `;
 
 let mounted = false;
