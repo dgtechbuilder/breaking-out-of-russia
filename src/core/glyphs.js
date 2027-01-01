@@ -6,6 +6,7 @@ const MAP = {
   callin2: { kbm: 'B', xbox: '▶', ps: '▶', switch: '▶', touch: 'TAP' },
   molotov: { kbm: 'Q', xbox: 'LB', ps: 'L1', switch: 'L', touch: '' },
   flare: { kbm: 'F', xbox: 'RB', ps: 'R1', switch: 'R', touch: '' },
+  smoke: { kbm: 'G', xbox: 'VIEW', ps: 'SHARE', switch: '−', touch: '' },
   roll: { kbm: 'Alt', xbox: 'B', ps: '○', switch: 'A', touch: 'ROLL' },
   melee: { kbm: 'V', xbox: 'R3', ps: 'R3', switch: 'R3', touch: '' },
 };

@@ -839,18 +839,20 @@ export function wireCoil(g, len, y, r = 0.3, step = 0.2) {
   }
 }
 
-/** Knife rest: crossed stakes on a pole, wrapped in wire. Blocks the way but bullets pass through. */
+/** Knife rest: crossed stakes on a pole, wrapped in wire, with steel plates hung on it to stop bullets. */
 export function wireRest(world, x, z, len = 3.4, alongX = true) {
   if (!claim(world, 'wire', x, z, alongX ? len / 2 : 0.45, alongX ? 0.45 : len / 2)) return null;
   const g = new THREE.Group(), m = M.woodDark();
   box(len, 0.1, 0.1, m, 0, 0.62, 0, g);
   for (const a of [-len / 2 + 0.2, 0, len / 2 - 0.2]) for (const s of [-1, 1]) box(0.09, 1.5, 0.09, m, a + s * 0.05, 0.6, 0, g).rotation.x = s * 0.65;
+  const plates = Math.max(2, Math.round(len / 1.1)), pw = len / plates;
+  for (let i = 0; i < plates; i++) hull(pw - 0.02, 1.02, 0.07, { s: 0.04 }, i % 2 ? M.rust() : M.metal(), -len / 2 + (i + 0.5) * pw, 0.55, (i % 2 ? 1 : -1) * 0.06, g).rotation.z = (i % 2 ? 1 : -1) * 0.03;
   wireCoil(g, len, 0.78, 0.36, settings.lowQuality ? 0.36 : 0.17);
   wireCoil(g, len, 0.3, 0.26, settings.lowQuality ? 0.4 : 0.22);
   g.position.set(x, 0, z);
   if (!alongX) g.rotation.y = Math.PI / 2;
   world.addStatic(g);
-  return world.addCollider(x - (alongX ? len / 2 : 0.4), 0, z - (alongX ? 0.4 : len / 2), x + (alongX ? len / 2 : 0.4), 1.1, z + (alongX ? 0.4 : len / 2), { material: 'wood', blocksShot: false });
+  return world.addCollider(x - (alongX ? len / 2 : 0.4), 0, z - (alongX ? 0.4 : len / 2), x + (alongX ? len / 2 : 0.4), 1.1, z + (alongX ? 0.4 : len / 2), { material: 'metal' });
 }
 
 /** Wall of old truck tyres, n stacks wide, 1.2 m tall. */

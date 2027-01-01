@@ -27,30 +27,39 @@ function blob(parent, p, rx, ry, rz, material) {
 const HANDS = {
   ak74: { r: [0, -0.1, 0.13], l: [0, -0.035, -0.31] },
   rpk: { r: [0, -0.1, 0.13], l: [0, -0.035, -0.31] },
+  mp133: { r: [0, -0.055, 0.12], l: [0, -0.04, -0.31] },
+  saiga: { r: [0, -0.1, 0.13], l: [0, -0.035, -0.31] },
   makarov: { r: [0, -0.075, 0.05], l: [-0.02, -0.085, 0.07] },
   rpg: { r: [0, -0.1, 0.02], l: [0, -0.1, -0.13] },
   shovel: { r: [0, -0.01, 0.12], l: [0, -0.01, -0.12] },
   flaregun: { r: [0, -0.075, 0.05], l: null },
   molotov: { r: [0, -0.03, 0.02], l: null },
+  smoke: { r: [0, -0.02, 0.03], l: null },
 };
 
 // Sight height above the bore for ADS alignment.
 export function sightHeight(type, att) {
-  if (type === 'ak74' || type === 'rpk') return att.optic ? 0.115 : 0.083;
+  if (type === 'ak74' || type === 'rpk' || type === 'saiga') return att.optic ? 0.115 : 0.083;
   if (type === 'makarov') return att.optic ? 0.055 : 0.037;
+  if (type === 'mp133') return att.optic ? 0.085 : 0.054;
+  if (type === 'svd') return 0.105;
   if (type === 'rpg') return att.optic ? 0.085 : 0.07;
   return 0.05;
 }
 
 export function makeViewmodel(type, att, sleeve, skin) {
   const root = new THREE.Group();
-  const gun = makeGun(type, att || {});
+  const pumps = type === 'mp133';
+  const gun = makeGun(type, { ...att, bare: pumps });
   root.add(gun);
+  const slide = new THREE.Group(); // pump-action: the fore-end and the hand on it move together
+  root.add(slide);
+  if (pumps) slide.add(makeGun('mp133fore'));
   const hands = HANDS[type] || HANDS.ak74;
   const sleeveM = mat(sleeve, { rough: 0.9 });
   const skinM = mat(skin, { rough: 0.7 });
   const cuffM = mat(0x222222);
-  const mk = (h, elbowOff, shoulderOff) => {
+  const mk = (h, elbowOff, shoulderOff, root) => {
     const hand = new THREE.Vector3(...h);
     const wrist = hand.clone().add(new THREE.Vector3(elbowOff[0] * 0.25, elbowOff[1] * 0.25, elbowOff[2] * 0.25));
     const elbow = hand.clone().add(new THREE.Vector3(...elbowOff));
@@ -72,8 +81,8 @@ export function makeViewmodel(type, att, sleeve, skin) {
     blob(root, elbow, 0.057, 0.057, 0.057, sleeveM);
     limb(root, elbow, shoulder, 0.112, 0.14, sleeveM);
   };
-  mk(hands.r, [0.06, -0.22, 0.17], [0.08, -0.22, 0.18]);
-  if (hands.l) mk(hands.l, [-0.12, -0.22, 0.22], [-0.04, -0.22, 0.22]);
+  mk(hands.r, [0.06, -0.22, 0.17], [0.08, -0.22, 0.18], root);
+  if (hands.l) mk(hands.l, [-0.12, -0.22, 0.22], [-0.04, -0.22, 0.22], slide);
   root.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
   // Muzzle flash
   const fm = new THREE.MeshBasicMaterial({ color: 0xffc070, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
@@ -85,6 +94,6 @@ export function makeViewmodel(type, att, sleeve, skin) {
   flash.position.copy(gun.muzzle.position);
   flash.visible = false;
   root.add(flash);
-  root.userData = { gun, flash, type };
+  root.userData = { gun, flash, type, slide: pumps ? slide : null };
   return root;
 }

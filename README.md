@@ -30,6 +30,9 @@ works — ES modules just need to be served over HTTP, not opened as `file://`.)
 - **Easy aiming on the move** — small accuracy penalty for moving, plus aim assist (slow-down over
   targets, tracking while you strafe, bullet magnetism, aim-snap on controller/touch). Auto by
   device: light on mouse, strong on controller and touch; adjustable in Settings.
+- **Aim lock** (`src/game/aimlock.js`) — the view locks onto an enemy, drone or truck engine and stays on
+  it, then moves to the next one. Tap LOCK (or AIM) on touch, hold `LT` on a controller, press `T` on a
+  keyboard. Flick to change enemy or let go. It needs a clear line to the target, so cover breaks it.
 - **Fluid movement** — sprint, slide (`C` while sprinting), slide-jump, crouch, and a **dodge roll**
   (`Alt` or double-tap a direction; `B`/`○` on a controller) that makes you briefly immune to gunfire.
   Shooting while you sprint makes you faster still, forward or sideways, even while aiming.
@@ -37,6 +40,9 @@ works — ES modules just need to be served over HTTP, not opened as `file://`.)
   button icons, rumble and full menu navigation), and **phones/tablets** with on-screen touch
   controls: floating joystick, drag-to-look (also from the FIRE button), auto-fire, lighter graphics
   and Recruit difficulty by default.
+- **Phones** — the touch HUD has its own sizes in `index.html` (`body.touch …`): nothing to read below 11 px, buttons
+  at least 42 px, clear of the notch. Molotov, flare and smoke buttons show only while you carry some. The game pauses when you
+  switch apps and waits while the phone is upright. *Add to Home Screen* gives full screen on iPhones (`manifest.webmanifest`).
 - **Squad of four** — AI brothers follow you, flank, fight, scavenge weapons off the dead and
   **revive downed squadmates**. Get downed yourself and you have 20 seconds to fight on with
   your pistol: kill the enemies around you (three at most) and you get back up.
@@ -45,8 +51,14 @@ works — ES modules just need to be served over HTTP, not opened as `file://`.)
 - **Looted loadouts** — start with nothing but an entrenching tool. Strip AK-74s, RPKs, Makarovs
   and RPG-7s from fallen guards. Scavenged **optics, drum magazines and suppressors** go into the
   squad stash; snap them on at **field workbenches**.
+- **Shotguns** (`src/game/buckshot.js`) — the MP-133 pump-action and the Saiga-12 sit in the sidearm
+  slot (`2`). Eight pellets a shot: lethal within about 10 m, weak past 20. The MP-133 loads shell by
+  shell and you can fire mid-reload. You start with it in the convoy and at the border, and find it in
+  the camp armory and the duty trench; enemy shotgunners drop the Saiga.
 - **Improvised gear** — Molotovs brewed from motor-pool fuel (`Q`), rigged flare guns that blind
   enemies and **snipers** (`F`).
+- **Ways to beat a sniper** (`src/game/snipers.js`) — smoke grenades (`G`) hide you, a hit while his
+  scope flashes kills outright, close shots pin him down, and a ladder leads to his nest and his SVD.
 - **Enemies with real firepower** — soldiers throw frag grenades and firebombs to flush you out of
   cover, grenadiers lob rounds from an under-barrel launcher, and shotgunners rush you. A shout and
   a red GRENADE marker give you about two seconds to sprint or roll clear.
@@ -100,7 +112,11 @@ works — ES modules just need to be served over HTTP, not opened as `file://`.)
   They are painted in code on one shared sheet (`src/core/propaganda.js`); `hang()` in
   `src/stages/common.js` puts one on a wall. Huts and ruined houses get theirs automatically.
 - **Barricades outside the barracks** — timber, tyres, barbed wire, tank traps and concrete blocks
-  give you cover from the first step. Bullets pass through wire.
+  give you cover from the first step.
+- **Bulletproof barriers** — every barrier stops bullets from both sides, even for a soldier pressed right up
+  against it. Only explosives break the ones that can break. Concrete T-walls, steel shields and double-height sand baskets
+  (`src/stages/barriers.js`, placed with `tallCover()`) hide you standing up in every stage; on the Ural there
+  are two steel corners in the bed. On the march, a guard whose shot hits a barrier walks round it.
 - **Cover everywhere** — shipping containers, jersey barriers, sand-basket walls, sheds and ruined
   houses break up every sightline. Barriers are 1.2 m tall: crouch to hide, stand to shoot over. In
   the convoy, sandbags on the Ural's tailgate do the same job.
@@ -200,6 +216,7 @@ Recruit, Veteran and Hardened.
 | --- | --- | --- |
 | Move / Look | WASD / Mouse | Left / Right stick |
 | Fire / Aim | LMB / RMB | RT / LT |
+| Aim lock | T (toggle) | hold LT |
 | Sprint | Shift | L3 (toggle) |
 | Roll | Alt / double-tap W A S D | B · ○ while moving |
 | Slide / Crouch | C (tap while sprinting / hold) | B · ○ while sprinting / hold |
@@ -209,11 +226,12 @@ Recruit, Veteran and Hardened.
 | Weapons | 1 2 3 / wheel | Y, D-down for RPG |
 | Melee / takedown | V | R3 |
 | Molotov / Flare | Q / F | LB / RB |
+| Smoke grenade | G | View / Share |
 | Call-ins | Z / X / B | D-left / D-up / D-right |
 | Pause | Esc / P | Start |
 
 On touch screens: left thumb moves (push to the top edge to sprint), drag the right side to look,
-and use the FIRE / AIM / JUMP / CROUCH / ROLL / RELOAD / SWAP / MELEE / USE buttons; tap the call-in
+and use the FIRE / AIM / LOCK / JUMP / CROUCH / ROLL / RELOAD / SWAP / MELEE / USE buttons; tap the call-in
 icons under the minimap. Turn the phone sideways.
 
 ## Code layout

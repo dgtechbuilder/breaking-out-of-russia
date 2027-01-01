@@ -587,7 +587,7 @@ export function disposeHumanoid(model) { model.userData.parts?.mesh.skeleton.dis
 const GRIPS = {
   ak74: [[0, -0.08, 0.14], [0, -0.03, -0.24]], rpk: [[0, -0.08, 0.14], [0, -0.03, -0.24]], pkm: [[0, -0.08, 0.16], [0, -0.05, -0.2]],
   svd: [[0, -0.07, 0.16], [0, -0.04, -0.22]], makarov: [[0, -0.06, 0.05], [-0.03, -0.075, 0.04]], rpg: [[0, -0.08, 0.02], [0, -0.09, -0.13]],
-  shovel: [[0, 0, 0.12], [0, 0, -0.16]],
+  shovel: [[0, 0, 0.12], [0, 0, -0.16]], mp133: [[0, -0.045, 0.12], [0, -0.035, -0.31]],
 };
 const PIVOTS = { makarov: [0.03, 0.53, -0.47], rpg: [0.16, 0.6, -0.12] };
 const STANCE = 0.5; // how far the chest turns side-on behind a rifle

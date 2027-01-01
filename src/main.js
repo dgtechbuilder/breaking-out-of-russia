@@ -26,10 +26,10 @@ settings.load();
 const canvas = document.getElementById('view');
 const hudRoot = document.getElementById('hudroot');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-let easing = 0; // 0 full detail; 1 and 2 trade sharpness and grass for speed on devices that need it
+let easing = 0; // 0 full detail; 1 to 3 (3 on low graphics only) trade sharpness and grass for speed on devices that need it
 function applyQuality() {
   const low = settings.lowQuality;
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, low ? 1.25 : 1.75) * [1, 0.85, 0.72][easing]);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, low ? 1.25 : 1.75) * [1, 0.85, 0.72, 0.58][easing]);
   renderer.setSize(window.innerWidth, window.innerHeight, false);
   renderer.shadowMap.enabled = !low;
 }
@@ -138,6 +138,7 @@ function renderSettings() {
   bind('touchSens', 'touchSensitivity', (x) => x.toFixed(2));
   const seg = (id, key, opts, cur = settings[key]) => segment($('#' + id), opts, cur, (v) => { settings[key] = v === 'true' ? true : v === 'false' ? false : v; settings.save(); if (key === 'quality' || key === 'playMode') applyMode(); });
   seg('aaSeg', 'aimAssist', [['auto', 'Auto'], ['off', 'Off'], ['light', 'Light'], ['strong', 'Strong']]);
+  seg('alSeg', 'aimLock', [[true, 'On'], [false, 'Off']]);
   seg('afSeg', 'autoFire', [['auto', 'Touch only'], ['on', 'On'], ['off', 'Off']]);
   segment($('#feelSeg'), [[2, 'Full'], [1, 'Gentle'], [0, 'Off']], Feel.level, (v) => Feel.set(+v));
   seg('rumbleSeg', 'rumble', [[true, 'On'], [false, 'Off']]);
@@ -273,7 +274,7 @@ function renderModePick() {
   });
   const touchDev = isTouchDevice();
   $('#modeNote').textContent = mode === 'mobile'
-    ? (touchDev ? 'On-screen touch controls, auto-fire and strong aim assist. Turn your phone sideways.' : 'No touch screen detected — the on-screen buttons also work with a mouse: drag the left side to move, the right side to look.')
+    ? (touchDev ? 'On-screen touch controls, auto-fire and strong aim assist. Turn your phone sideways.' + (needsHomeScreen() ? ' For full screen, tap Share, then Add to Home Screen.' : '') : 'No touch screen detected — the on-screen buttons also work with a mouse: drag the left side to move, the right side to look.')
     : (touchDev ? 'PC mode needs a keyboard and mouse or a controller.' : 'Keyboard & mouse or a controller, full graphics. Controllers also work in Mobile mode.');
 }
 
@@ -297,10 +298,24 @@ function briefing(id) {
   $('#briefText').innerHTML = lines.map((l, i) => `<p style="animation-delay:${i * 0.35}s">${l}</p>`).join('');
   renderModePick();
   show('brief');
-  setTimeout(() => $('#briefGo').focus(), 50);
+  $('#s-brief').scrollTop = 0;
+  setTimeout(() => $('#briefGo').focus({ preventScroll: true }), 50);
 }
 
-$('#briefGo').addEventListener('click', () => { audio.init(); startStage(state.stageId); });
+$('#briefGo').addEventListener('click', () => {
+  audio.init();
+  goFullscreen(); // has to happen inside the tap itself
+  // Building a stage takes a phone a few seconds: say so before it starts.
+  $('#building').style.display = 'grid';
+  requestAnimationFrame(() => setTimeout(() => { try { startStage(state.stageId); } finally { $('#building').style.display = 'none'; } }, 30));
+});
+
+/** Phones: fill the screen in landscape where the browser allows it (iPhones only do from the Home Screen). */
+function goFullscreen() {
+  if (!touch.enabled || !isTouchDevice() || document.fullscreenElement) return;
+  document.documentElement.requestFullscreen?.().then(() => screen.orientation?.lock?.('landscape')).catch(() => {});
+}
+const needsHomeScreen = () => isTouchDevice() && !document.documentElement.requestFullscreen && !navigator.standalone && /iPhone|iPod/.test(navigator.userAgent);
 
 /** `from` is a checkpoint and the clock when the last try ended (see pacing.js). */
 function startStage(id, from = null) {
@@ -319,12 +334,10 @@ function launch(stage, inputs, onEnd, from = null) {
     onEnd,
     onPause: () => pause(),
   });
-  state.game.input0Relock = () => { if (state.screen === 'play') kbm.requestLock(); };
+  state.game.input0Relock = () => { if (state.screen === 'play' && !touch.enabled) kbm.requestLock(); };
   show('play');
   if (touch.enabled) {
-    // Phones: go full screen in landscape where the browser allows it.
-    if (isTouchDevice())
-    document.documentElement.requestFullscreen?.().then(() => screen.orientation?.lock?.('landscape')).catch(() => {});
+    goFullscreen();
   } else {
     kbm.requestLock();
     $('#clickToPlay').style.display = kbm.locked ? 'none' : 'block';
@@ -434,30 +447,40 @@ canvas.addEventListener('click', () => {
   audio.init();
   if (state.screen === 'play' && !kbm.locked && !touch.enabled) kbm.requestLock();
 });
-window.addEventListener('touchstart', () => audio.init(), { passive: true });
+for (const ev of ['touchstart', 'touchend']) window.addEventListener(ev, () => audio.init(), { passive: true }); // iPhones only allow sound from touchend
+// Safari ignores user-scalable=no, and a pinch mid-fight would zoom the page.
+document.addEventListener('gesturestart', (e) => e.preventDefault());
+// A call, a notification or another app: stop the fight and the sound until the player is back.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { pause(); audio.ctx?.suspend?.(); } else if (audio.ctx) audio.ctx.resume().catch(() => {});
+});
+canvas.addEventListener('webglcontextlost', () => pause());
 document.addEventListener('pointerlockchange', () => {
   const locked = document.pointerLockElement === canvas;
   $('#clickToPlay').style.display = state.screen === 'play' && !locked && !kbm.dragLook && !touch.enabled ? 'block' : 'none';
   if (!locked && state.screen === 'play' && state.game && !state.game.over && state.game.time > 0.4 && !state.game.players.some((p) => p.ui)) pause();
 });
 
-window.addEventListener('resize', () => {
+function refit() {
   applyQuality();
   state.game?.layoutViewports();
-});
+}
+window.addEventListener('resize', refit);
+window.addEventListener('orientationchange', () => setTimeout(refit, 350)); // iPhones report the old size at first
 
 window.addEventListener('keydown', (e) => {
   if (e.code === 'Escape' && state.screen === 'pause') { e.preventDefault(); resume(); }
 });
 
-// If the game runs below about 34 fps for a few seconds, ease the load one step at a time.
-let slowT = 0, frameAvg = 1 / 60;
+// If the game runs below about 40 fps for a few seconds, ease the load one step at a time. Phones on
+// battery saver never go above 30, which shows in the menus too; there only a real slowdown counts.
+let slowT = 0, frameAvg = 1 / 60, menuAvg = 1 / 60;
 function easeLoad(dt, g) {
   if (state.screen !== 'play' || g.time < 4 || dt > 0.25) return;
   frameAvg += (dt - frameAvg) * 0.05;
-  slowT = frameAvg > 1 / 34 ? slowT + dt : 0;
-  if (slowT > 3 && easing < 2) { easing++; slowT = 0; frameAvg = 1 / 60; applyQuality(); g.layoutViewports(); }
-  g.grassRange = (settings.lowQuality ? [30, 24, 18] : [46, 30, 20])[easing];
+  slowT = frameAvg > (menuAvg > 1 / 40 ? 1 / 26 : 1 / 40) ? slowT + dt : 0;
+  if (slowT > 3 && easing < (settings.lowQuality ? 3 : 2)) { easing++; slowT = 0; frameAvg = 1 / 60; applyQuality(); g.layoutViewports(); }
+  g.grassRange = (settings.lowQuality ? [30, 24, 18, 14] : [46, 30, 20, 20])[easing];
 }
 
 // ------------------------------------------------------------------ loop
@@ -468,6 +491,8 @@ function loop(now) {
   last = now;
   pollPads();
   const g = state.game;
+  // Held upright, the "turn your phone" note covers the screen, so the fight waits.
+  if (g && state.screen === 'play' && touch.enabled && window.innerHeight > window.innerWidth) return;
   if (g) {
     if (state.screen === 'play' || state.screen === 'pause' || state.screen === 'result' || state.screen === 'settings' || state.screen === 'controls') {
       if (state.screen !== 'play' && !g.paused && !g.over) g.paused = true;
@@ -475,6 +500,7 @@ function loop(now) {
       g.frame(dt);
     }
   } else {
+    if (real < 0.1) menuAvg += (real - menuAvg) * 0.05;
     renderer.setScissorTest(false);
     renderer.setClearColor(0x07080a, 1);
     renderer.clear();

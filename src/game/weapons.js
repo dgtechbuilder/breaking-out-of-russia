@@ -28,11 +28,28 @@ export const WEAPONS = {
     reload: 1.1, spreadHip: 0.02, spreadAds: 0.004, recoil: 0.09, range: 160, adsZoom: 1.5, moveMult: 0.9,
     attachments: ['optic'], sound: 'rocket', projectile: 'rocket', icon: 'rpg',
   },
+  // Shotguns ride in the sidearm slot, next to the rifle. dmg is per pellet; pattern is how wide they fan out (radians).
+  mp133: {
+    name: 'MP-133 Shotgun', slot: 1, auto: false, rpm: 80, dmg: 21, pellets: 8, pattern: 0.045, mag: 6, reserveStart: 24, reserveMax: 48,
+    shells: true, reload: 0.3, spreadHip: 0.012, spreadAds: 0.003, recoil: 0.055, range: 22, adsZoom: 1.15, moveMult: 0.98,
+    attachments: ['optic'], sound: 'pump', headMult: 1.5, icon: 'shotgun',
+  },
+  saiga: {
+    name: 'Saiga-12 Shotgun', slot: 1, auto: false, rpm: 150, dmg: 14, pellets: 8, pattern: 0.055, mag: 8, drumMag: 20, reserveStart: 24, reserveMax: 64,
+    reload: 1.0, spreadHip: 0.016, spreadAds: 0.004, recoil: 0.042, range: 17, adsZoom: 1.15, moveMult: 0.96,
+    attachments: ['optic', 'drum'], sound: 'shotgun', headMult: 1.5, icon: 'shotgun',
+    aiBurst: [1, 2], aiPause: [0.6, 1.0], aiDmg: 34,
+  },
+  // Taken off a dead sniper. aiDmg and friends are for the enemy carrying it.
+  svd: {
+    name: 'SVD Dragunov', slot: 0, auto: false, rpm: 75, dmg: 125, mag: 10, reserveStart: 10, reserveMax: 40,
+    reload: 1.2, spreadHip: 0.06, spreadAds: 0.0006, recoil: 0.045, range: 220, adsZoom: 4, moveMult: 0.9, scope: true,
+    attachments: [], sound: 'sniper', headMult: 2.5, icon: 'sniper',
+    aiBurst: [1, 1], aiPause: [2.8, 3.6], aiDmg: 48,
+  },
   // Enemy-only
   pkm: { name: 'PKM', aiBurst: [6, 12], aiPause: [0.7, 1.4], aiDmg: 9, rpm: 650, sound: 'mg', range: 120 },
   ak74gl: { name: 'AK-74 + GP-25', aiBurst: [2, 5], aiPause: [0.7, 1.3], aiDmg: 8, rpm: 660, sound: 'ak', range: 90 },
-  saiga: { name: 'Saiga-12', aiBurst: [1, 2], aiPause: [0.6, 1.0], aiDmg: 34, rpm: 150, sound: 'shotgun', range: 17, pellets: true },
-  svd: { name: 'SVD', aiBurst: [1, 1], aiPause: [2.8, 3.6], aiDmg: 48, rpm: 60, sound: 'sniper', range: 220 },
 };
 
 export const PART_NAMES = { optic: 'Scavenged Optic', drum: 'Drum Magazine', suppressor: 'Suppressor' };

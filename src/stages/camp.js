@@ -7,6 +7,7 @@ import { audio } from '../core/audio.js';
 import { settings } from '../core/input.js';
 import { rand, dist2D } from '../core/util.js';
 import { Waves } from '../game/waves.js';
+import { tallCover } from './barriers.js';
 import { TASKS, populate } from './campLife.js';
 
 // Met one after the other on the way north. The last wave comes in through the gate (openGate).
@@ -171,6 +172,8 @@ export const camp = {
     const yardLight = [pointLight(S, 0, 6, -18, 0xffd8a0, 7, 26)];
     g.lights.post(-10, -10, 5, 1, yardLight); g.lights.post(10, -22, 5, -1, yardLight); g.lights.post(-6, -30, 5, 1, yardLight);
     const towerSpot = makeTower(g, 24, -26);
+    g.snipers.ladder(V(24, -23), V(25.2, -24.8, 5.21));
+    g.spawnPickup('smoke', V(17, -28.5), null, { permanent: true });
     const flag = makeFlag([0xffffff, 0x1c3faa, 0xd52b1e]);
     flag.position.set(-1, 0, -30); S.add(flag);
     waveFlag(w, flag);
@@ -199,10 +202,11 @@ export const camp = {
     hang(w, arm, 'e', 'contract', -40.6, 1.8, 1.4);
     // Weapon racks along the west wall
     w.addBox(-26.3, 0, -38.5, 0.6, 1.9, 8, M.woodDark(), { material: 'wood' });
-    const rack = [['ak74', -41.8], ['ak74', -40.6], ['ak74', -39.4], ['rpk', -38.2], ['ak74', -37], ['makarov', -35.8]];
+    const rack = [['ak74', -41.8], ['ak74', -40.6], ['ak74', -39.4], ['rpk', -38.2], ['ak74', -37], ['makarov', -35.8], ['mp133', -34.6]];
     for (const [t, z] of rack) g.spawnPickup('weapon', V(-25.2, z), new Weapon(t), { permanent: true });
     g.spawnPickup('weapon', V(-17, -44), new Weapon('rpg', { reserve: 2 }), { permanent: true });
     g.spawnPickup('ammo', V(-15, -44), null, { permanent: true });
+    g.spawnPickup('smoke', V(-22.4, -44), null, { permanent: true });
     g.spawnPickup('part', V(-21, -44), 'optic', { permanent: true });
     g.spawnPickup('part', V(-19.6, -44), 'suppressor', { permanent: true });
     crate(w, -14.5, -33.2, 1.1, 0, M.ammoCrate()); crate(w, -16, -33.2, 1.1, 0, M.ammoCrate());
@@ -284,6 +288,13 @@ export const camp = {
     crate(w, 11, -6); crate(w, 11, -7.3); crate(w, 11, -6.6, 1.1, 1.2);
     crateStack(w, -29, -30);
     fireBarrel(w, -11, -27); fireBarrel(w, 19, -30); fireBarrel(w, 2, -57.5); fireBarrel(w, -27, -8.5);
+    // Tall enough to stand behind. The lane from the barracks door (x -4 to -2) and the patrol lines stay open.
+    tallCover(w, [
+      ['s', -6.6, -7.3], ['t', -19, -10], ['h', -25.5, -16], ['t', -9.8, -15.9], ['t', 19.5, -17], ['s', 1.6, -22],
+      ['t', -8.5, -29], ['h', 9.5, -31.5], ['t', 22, -33], ['t', -9.5, -35.8, false], ['s', 0, -38],
+      ['s', 9, -48.5], ['h', -12.5, -50], ['t', 0.5, -54.6], ['t', -17.5, -57], ['t', 22, -59.5],
+      ['t', -4, -69.5], ['t', 4, -73.5],
+    ]);
     // Sweeping searchlights (visual cones)
     searchlight(g, 24, 7.3, -26, -Math.PI / 2, 1.0, [towerSpot]);
     searchlight(g, 8.5, 3.6, -60.8, -0.3, 0.7);

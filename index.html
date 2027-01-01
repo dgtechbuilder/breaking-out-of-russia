@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Breakout">
+<meta name="theme-color" content="#07080a">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icons/icon-180.png">
+<link rel="icon" href="./icons/icon-192.png">
 <title>Breakout from Russia</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -16,9 +22,14 @@
   --marker: 'Permanent Marker', 'Comic Sans MS', cursive;
   --cond: 'Barlow Condensed', 'Arial Narrow', 'Roboto Condensed', sans-serif;
 }
+/* Notch and rounded corners */
+:root { --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px); --sb: env(safe-area-inset-bottom, 0px); }
 * { box-sizing: border-box; }
+html { touch-action: manipulation; overscroll-behavior: none; -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+body { -webkit-user-select: none; -webkit-touch-callout: none; }
+input { -webkit-user-select: text; user-select: text; }
 html, body { margin: 0; height: 100%; background: #07080a; color: var(--text); font-family: var(--cond); overflow: hidden; user-select: none; }
-canvas#view { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+canvas#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; } /* not 100vh: behind Safari's bars that is taller than the screen, which moves the aim point */
 #hudroot { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
 kbd { font-family: var(--cond); font-weight: 800; background: #f3efe8; color: #111; padding: 0 .45em; border-radius: 3px; margin: 0 .25em; font-size: .95em; }
 
@@ -111,6 +122,11 @@ kbd { font-family: var(--cond); font-weight: 800; background: #f3efe8; color: #1
 .cross .l, .cross .r { height: 2px; width: 9px; top: -1px; }
 .cross .l { left: calc(-1 * var(--gap) - 9px); } .cross .r { left: var(--gap); }
 .cross .dot { width: 3px; height: 3px; left: -1.5px; top: -1.5px; border-radius: 50%; }
+.scope { display: none; position: fixed; z-index: 3; pointer-events: none; background: /* under the touch buttons */
+  linear-gradient(#111, #111) 50% 0 / 2px calc(50% - 14px) no-repeat, linear-gradient(#111, #111) 50% 100% / 2px calc(50% - 14px) no-repeat,
+  linear-gradient(#111, #111) 0 50% / calc(50% - 14px) 2px no-repeat, linear-gradient(#111, #111) 100% 50% / calc(50% - 14px) 2px no-repeat,
+  radial-gradient(circle at center, #ff2a1a 0 2px, transparent 3px),
+  radial-gradient(circle closest-side at center, transparent 90%, rgba(0,0,0,.7) 94%, #050505 97%); }
 .reticle { position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: #ff1a1a; box-shadow: 0 0 7px 3px rgba(255,40,40,.8); display: none; }
 .hitmark { position: absolute; left: 50%; top: 50%; opacity: 0; }
 .hitmark i { position: absolute; width: 12px; height: 2px; background: #fff; box-shadow: 0 0 2px #000; }
@@ -209,6 +225,7 @@ kbd { font-family: var(--cond); font-weight: 800; background: #f3efe8; color: #1
 .screen.show { display: block; }
 .screen.overlay { background: rgba(6,7,9,.78); backdrop-filter: blur(3px); }
 .inner { max-width: 1100px; margin: 0 auto; padding: 48px 28px 60px; }
+.screen { padding-left: var(--sl); padding-right: var(--sr); }
 .logo { font-family: var(--marker); font-size: clamp(44px, 8vw, 96px); line-height: .95; color: #fff; text-shadow: 4px 4px 0 var(--red2), 0 0 40px rgba(255,60,40,.35); transform: rotate(-2deg); margin: 10px 0 18px; }
 .logo span { color: var(--red); }
 .tag { font-size: clamp(16px, 2vw, 21px); max-width: 760px; line-height: 1.45; opacity: .92; }
@@ -250,64 +267,110 @@ input[type=range] { width: 220px; accent-color: var(--red); }
 .stat span { opacity: .75; font-weight: 700; letter-spacing: .08em; font-size: 14px; }
 .note { font-size: 14px; opacity: .6; margin-top: 30px; max-width: 760px; line-height: 1.45; }
 #clickToPlay { position: fixed; left: 50%; bottom: 14%; transform: translateX(-50%); background: rgba(0,0,0,.7); padding: 10px 22px; font-weight: 800; letter-spacing: .12em; display: none; z-index: 5; pointer-events: none; }
+#building { position: fixed; inset: 0; display: none; place-items: center; font-family: var(--marker); font-size: 28px; z-index: 20; background: #07080a; }
 #loading { position: fixed; inset: 0; display: grid; place-items: center; font-family: var(--marker); font-size: 28px; z-index: 20; background: #07080a; }
 
 /* ---------------- Touch controls ---------------- */
 #touchui { position: fixed; inset: 0; z-index: 4; display: none; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 #touchui .stick { position: absolute; width: 124px; height: 124px; margin: -62px 0 0 -62px; border-radius: 50%; border: 2px solid rgba(255,255,255,.35); background: rgba(0,0,0,.18); display: none; pointer-events: none; }
 #touchui .knob { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; border-radius: 50%; background: rgba(255,255,255,.55); box-shadow: 0 0 12px rgba(0,0,0,.5); }
-#touchui .tb { position: absolute; width: 62px; height: 62px; border-radius: 50%; border: 2px solid rgba(255,255,255,.45); background: rgba(12,14,18,.42); color: #fff; font-family: var(--cond); font-weight: 800; font-size: 12px; letter-spacing: .06em; padding: 0; touch-action: none; }
+#touchui .tb { position: absolute; width: 66px; height: 66px; border-radius: 50%; border: 2px solid rgba(255,255,255,.45); background: rgba(12,14,18,.42); color: #fff; font-family: var(--cond); font-weight: 800; font-size: calc(12px / var(--ts, 1)); letter-spacing: .02em; padding: 0; touch-action: none; }
 #touchui .tb.down, #touchui .tb.on { background: rgba(255,200,58,.45); border-color: var(--gold); }
-#touchui .tb.big { width: 96px; height: 96px; font-size: 17px; background: rgba(196,35,26,.55); border-color: var(--red); }
+#touchui .tb.big { width: 100px; height: 100px; font-size: 20px; background: rgba(196,35,26,.55); border-color: var(--red); }
 #touchui .tb.big.down { background: rgba(255,59,42,.8); }
-#touchui .tb.small { width: 50px; height: 50px; font-size: 10px; }
-#touchui .tb.gadget { border-radius: 12px; }
-#touchui .tb.use { width: 74px; height: 74px; display: none; background: rgba(58,200,255,.45); border-color: #3ac8ff; font-size: 15px; }
+#touchui .tb.small { width: 58px; height: 58px; font-size: calc(11px / var(--ts, 1)); }
+#touchui .tb.use { width: 78px; height: 78px; display: none; background: rgba(58,200,255,.45); border-color: #3ac8ff; font-size: 19px; }
 #touchui .tb.use.show { display: block; }
-#touchui .tb.pause { width: 44px; height: 44px; font-size: 14px; border-radius: 10px; }
-#touchui .rc { position: absolute; right: env(safe-area-inset-right, 0px); bottom: 0; width: 300px; height: 270px; transform: scale(var(--ts, 1)); transform-origin: bottom right; pointer-events: none; }
+#touchui .tb.gadget { position: fixed; right: calc(10px + var(--sr)); width: 46px; height: 46px; font-size: 11px; letter-spacing: 0; border-radius: 12px; display: none; }
+#touchui .tb.gadget.show { display: block; }
+#touchui .tb.gadget i { position: absolute; right: -5px; top: -6px; min-width: 18px; height: 18px; line-height: 18px; border-radius: 9px; background: var(--gold); color: #111; font-style: normal; font-size: 13px; letter-spacing: 0; }
+#touchui .tb.pause { position: fixed; right: calc(10px + var(--sr)); top: 6px; width: 46px; height: 46px; font-size: 15px; border-radius: 12px; }
+#touchui .rc { position: absolute; right: var(--sr); bottom: calc(var(--sb) * .5); width: 300px; height: 270px; transform: scale(var(--ts, 1)); transform-origin: bottom right; pointer-events: none; }
 #touchui .lc { position: absolute; left: 0; top: 0; pointer-events: none; }
 #touchui .rc .tb, #touchui .lc .tb { pointer-events: auto; }
-#touchui [data-btn=fire] { right: 96px; bottom: 20px; }
-#touchui [data-btn=jump] { right: 12px; bottom: 24px; }
-#touchui [data-btn=crouch] { right: 12px; bottom: 98px; }
-#touchui [data-btn=ads] { right: 112px; bottom: 128px; }
-#touchui [data-btn=roll] { right: 200px; bottom: 20px; }
-#touchui [data-btn=swap] { right: 196px; bottom: 96px; }
-#touchui [data-btn=reload] { right: 18px; bottom: 172px; }
-#touchui [data-btn=melee] { right: 72px; bottom: 196px; }
-#touchui [data-btn=use] { right: 190px; bottom: 160px; }
-#touchui [data-btn=molotov] { position: fixed; right: calc(118px + env(safe-area-inset-right, 0px)); top: 96px; width: 46px; height: 46px; }
-#touchui [data-btn=flare] { position: fixed; right: calc(64px + env(safe-area-inset-right, 0px)); top: 96px; width: 46px; height: 46px; }
-#touchui [data-btn=pause] { position: fixed; right: calc(12px + env(safe-area-inset-right, 0px)); top: 96px; }
-/* HUD rearranged around the thumbs on touch screens */
-body.touch .hud .minimap { width: calc(120px * var(--s)); height: calc(120px * var(--s)); left: 12px; top: 10px; }
-body.touch .hud .feed { display: none; }
-body.touch .hud .vitals { left: calc(140px * var(--s) + 6px); top: 10px; bottom: auto; transform: scale(.7); transform-origin: top left; }
-body.touch .bank { top: 8px; bottom: auto; flex-direction: column; transform: translateX(-50%) scale(.75); transform-origin: top center; }
-body.touch .drone-lock { top: 118px !important; }
-body.touch .bank-pops { position: absolute; top: 0; left: calc(100% + 8px); align-items: flex-start; white-space: nowrap; }
-body.touch .hud .ammo { right: auto; left: 50%; bottom: 8px; transform: translateX(-50%) scale(.75); transform-origin: bottom center; text-align: center; }
-body.touch .hud .ammo .gadgets { justify-content: center; }
-body.touch .hud .squad { transform: scale(.65); transform-origin: top right; right: 10px; top: 6px; }
-body.touch .hud .squad .sqbar { width: 110px; }
-body.touch .hud .momentum { top: auto; bottom: 84px; right: auto; left: 50%; transform: translateX(-50%); width: 160px; }
+#touchui [data-btn=fire] { right: 92px; bottom: 18px; }
+#touchui [data-btn=jump] { right: 10px; bottom: 20px; }
+#touchui [data-btn=crouch] { right: 10px; bottom: 94px; }
+#touchui [data-btn=reload] { right: 10px; bottom: 168px; }
+#touchui [data-btn=ads] { right: 102px; bottom: 128px; }
+#touchui [data-btn=melee] { right: 76px; bottom: 204px; }
+#touchui [data-btn=roll] { right: 200px; bottom: 16px; }
+#touchui [data-btn=swap] { right: 202px; bottom: 88px; }
+#touchui [data-btn=lock] { right: 268px; bottom: 62px; }
+#touchui .tb.held { background: rgba(255,59,42,.65); border-color: #fff; }
+#touchui [data-btn=use] { right: 180px; bottom: 158px; }
+#touchui [data-btn=molotov] { top: 58px; }
+#touchui [data-btn=flare] { top: 109px; }
+#touchui .tb[data-btn=smoke] { top: 78px; right: calc(64px + var(--sr)); }
+/* HUD rearranged around the thumbs on touch screens. Sizes are in px: nothing to read goes below 11. */
+body.touch .hud { font-size: max(13px, calc(18px * var(--s))); }
+body.touch .hud .pname, body.touch .hud .feed, body.touch .hud .gadgets { display: none; }
+body.touch .hud .downed-ov { backdrop-filter: none; } /* greying the whole screen is too slow on phones */
+body.touch .hud .minimap { width: 66px; height: 66px; left: calc(10px + var(--sl)); top: 8px; }
+body.touch .hud .vitals { left: calc(92px + var(--sl)); top: 6px; bottom: auto; font-size: 11px; }
+body.touch .hud .vlabel { font-size: 11px; letter-spacing: .06em; margin-bottom: 2px; white-space: nowrap; }
+body.touch .hud .vrow { padding: 1px 10px; margin-bottom: 3px; gap: 5px; width: 82px; }
+body.touch .hud .vrow b { font-size: 19px; }
+body.touch .hud .vrow.ar b { font-size: 14px; }
+body.touch .hud .vrow .vbar { left: 10px; right: 10px; }
+body.touch .hud .vrow small { display: none; }
+body.touch .hud .vtime { font-size: 11px; }
+body.touch .hud .vwound { font-size: 11px; letter-spacing: .04em; white-space: nowrap; }
+body.touch .hud .squad { right: calc(66px + var(--sr)); top: 5px; }
+body.touch .hud .sq { font-size: 11px; line-height: 12px; margin-bottom: 2px; }
+body.touch .hud .sq span { font-size: 11px; }
+body.touch .hud .sq em { font-size: 11px; margin-left: 4px; letter-spacing: 0; }
+body.touch .hud .sqbar { width: 54px; height: 3px; margin-top: 0; }
+body.touch .bank { left: 0; right: 0; top: 5px; bottom: auto; transform: none; flex-direction: column; }
+body.touch .bank-bal { padding: 1px 8px 1px 4px; }
+body.touch .bank .bb-icon { width: 16px; height: 16px; font-size: 11px; }
+body.touch .bank .bb-label { font-size: 11px; letter-spacing: .06em; }
+body.touch .bank .bb-val { font-size: 15px; }
+body.touch .bank-pops { position: fixed; left: calc(12px + var(--sl)); bottom: calc(10px + var(--sb)); align-items: flex-start; white-space: nowrap; }
+body.touch .bank-pop { font-size: 12px; }
+body.touch .bank-pop .bp-amt { font-size: 14px; }
+body.touch .hud .objective { top: 31px; width: max-content; max-width: 46%; }
+body.touch .hud .obj-title { font-size: 14px; line-height: 1.15; }
+body.touch .hud .obj-sub { font-size: 11px; line-height: 1.15; margin-top: 1px; text-wrap: balance; }
+body.touch .hud .reinf { font-size: 11px; letter-spacing: .06em; top: 76px; white-space: nowrap; }
+body.touch .hud .prompt { top: 61%; padding: 4px 12px; font-size: 13px; width: max-content; max-width: 38%; }
+body.touch .hud:has(.talk.show) .prompt { top: 94px; }
+body.touch .hud .popups { top: 92px; }
+body.touch .hud .pop.chain { font-size: 24px; }
+body.touch .hud .pop.objective { font-size: 17px; }
+body.touch .hud .drone-lock { top: 76px !important; font-size: 13px; }
+body.touch .hud .drone-lock b { font-size: 30px; }
+body.touch .hud .ammo { right: auto; left: 50%; bottom: calc(6px + var(--sb) * .6); transform: translateX(-50%); text-align: center; }
+body.touch .hud .ammo .wname { font-size: 11px; letter-spacing: .06em; white-space: nowrap; }
+body.touch .hud .ammo .arow { gap: 8px; }
+body.touch .hud .ammo .gunsvg { width: 56px; height: 18px; }
+body.touch .hud .arow b { font-size: 26px; }
+body.touch .hud .arow small { font-size: 14px; }
+body.touch .hud .momentum { top: auto; bottom: calc(58px + var(--sb) * .6); right: auto; left: 50%; transform: translateX(-50%); width: 130px; }
 body.touch .hud .momentum:has(~ .center-msg.low) { display: none; } /* the downed message goes here */
-body.touch .hud .mom-label { text-align: center; font-size: .6em; }
-body.touch .hud .objective { top: 56px; max-width: 46%; }
-body.touch .hud .obj-title { font-size: 1.1em; }
-body.touch .hud .obj-sub, body.touch .hud .reinf { font-size: .7em; }
-body.touch .hud .reinf { top: 104px; }
-body.touch .hud .callins { left: 12px; right: auto; top: 140px; flex-direction: row; gap: 8px; pointer-events: auto; transform: none; }
+body.touch .hud .mom-label { text-align: center; font-size: 11px; letter-spacing: .08em; }
+body.touch .hud .mom-bar { height: 7px; margin-top: 1px; }
+body.touch .hud .callins { left: calc(12px + var(--sl)); right: auto; top: 100px; flex-direction: row; gap: 8px; pointer-events: auto; transform: none; }
 body.touch .hud .callin { width: 46px; height: 46px; }
-body.touch .hud .callin .ci-name { display: none; }
-body.touch .hud .callin .ci-key { display: none; }
-body.touch .hud .prompt { top: 30%; }
-body.touch .hud .gadgets em { display: none; }
+body.touch .hud .callin .ci-cost { font-size: 11px; }
+body.touch .hud .callin .ci-name, body.touch .hud .callin .ci-key { display: none; }
+body.touch .hud .wm .wm-l { font-size: 11px; letter-spacing: .03em; }
+body.touch .hud .wm .wm-i { scale: .75; transform-origin: bottom center; }
 body.touch .hud > .talk { bottom: auto; top: 41%; width: min(480px, 45%); padding: 8px 14px 10px; }
+body.touch .hud > .talk p { font-size: 14px; line-height: 1.25; }
+body.touch .workbench { max-height: 96%; overflow-y: auto; padding: 8px 14px; width: min(80%, 640px); font-size: 14px; }
+body.touch .workbench h3 { font-size: 18px; margin: 0 0 2px; }
+body.touch .workbench .wb-stash { margin-bottom: 4px; }
+body.touch .workbench li { padding: 9px 10px; }
+body.touch .wb-help { display: none; }
+@media (max-width: 640px) { body.touch .bank .bb-label { display: none; } body.touch .hud .objective .obj-title { font-size: 13px; } body.touch .hud > .talk { left: 43%; width: 42%; } }
 #rotate { position: fixed; inset: 0; z-index: 30; display: none; place-items: center; text-align: center; padding: 24px; background: #07080a; font-family: var(--marker); font-size: 26px; }
 @media (orientation: portrait) { body.touch.playing #rotate { display: grid; } }
 .cross.on-target i { background: var(--red); }
+.lockbox { position: absolute; left: 0; top: 0; aspect-ratio: 1; display: none; }
+.lockbox i { position: absolute; width: 28%; height: 28%; box-sizing: border-box; border: 0 solid var(--red); filter: drop-shadow(0 0 2px rgba(0,0,0,.9)); }
+.lockbox i:nth-child(1) { left: 0; top: 0; border-width: 3px 0 0 3px; } .lockbox i:nth-child(2) { right: 0; top: 0; border-width: 3px 3px 0 0; }
+.lockbox i:nth-child(3) { left: 0; bottom: 0; border-width: 0 0 3px 3px; } .lockbox i:nth-child(4) { right: 0; bottom: 0; border-width: 0 3px 3px 0; }
 .padfocus { outline: 3px solid var(--gold) !important; outline-offset: 3px; }
 .card.padfocus { background: rgba(255,60,40,.14); }
 .hint { opacity: .6; font-size: 14px; }
@@ -328,13 +391,34 @@ body.touch .hud > .talk { bottom: auto; top: 41%; width: min(480px, 45%); paddin
 .ctable > div span:first-child { font-weight: 700; }
 @media (max-width: 700px) { .inner { padding: 28px 16px; } .row label { min-width: 0; } }
 @media (max-height: 500px) { .inner { padding-top: 18px; } .logo { font-size: 44px; margin: 4px 0 8px; } .tag { font-size: 15px; } button.b { font-size: 16px; padding: 9px 18px; } }
+/* Menus under a thumb: taller targets, no mouse or keyboard rows */
+@media (pointer: coarse) {
+  .seg button { padding: 12px 14px; }
+  .row { margin: 10px 0; }
+  input[type=range] { height: 36px; width: 190px; }
+  button.b { min-height: 46px; }
+  button.b.small { min-height: 40px; }
+}
+body.touch .kbm-only { display: none; }
+body.touch .ctable > div { grid-template-columns: 1fr 1.3fr 1.6fr; min-width: 0; }
+body.touch .ctable > div span:nth-child(2) { display: none; }
+@media (max-height: 500px) and (orientation: landscape) {
+  .logo { font-size: 38px; } .logo br { display: none; }
+  .tag { font-size: 15px; line-height: 1.35; margin: 8px 0; max-width: none; } h2 { font-size: 30px; margin-bottom: 8px; }
+  .btns { margin-top: 12px; gap: 8px; } .inner { padding-bottom: 20px; }
+  .brief p { font-size: 16px; line-height: 1.35; margin: 6px 0; } .modehead { margin-top: 10px; }
+  .mode { padding: 6px 12px; } .mode svg { width: 32px; height: 32px; } .mode b { font-size: 20px; } .mode span { font-size: 13px; line-height: 1.15; }
+  .modenote { margin-top: 6px; }
+}
+/* Deploy stays in reach however long the briefing is */
+#s-brief .btns { position: sticky; bottom: 0; padding: 10px 0 calc(10px + var(--sb)); background: linear-gradient(transparent, #090a0d 30%); z-index: 1; }
 
 /* ---------------- Story flashbacks (playable) ---------------- */
 .hud.story .vitals, .hud.story .ammo, .hud.story .momentum, .hud.story .callins, .hud.story .squad, .hud.story .cross, .hud.story .reinf, .hud.story .feed, .hud.story .reticle, .hud.story .hitmark { display: none !important; }
 .hud.story::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 55%, rgba(40,22,8,.55) 100%); mix-blend-mode: multiply; }
 body.story-mode .bank { display: none; }
 body.story-mode canvas#view { filter: sepia(.45) saturate(.85) contrast(1.05); }
-body.story-mode #touchui [data-btn=fire], body.story-mode #touchui [data-btn=ads], body.story-mode #touchui [data-btn=reload], body.story-mode #touchui [data-btn=swap], body.story-mode #touchui [data-btn=melee], body.story-mode #touchui [data-btn=molotov], body.story-mode #touchui [data-btn=flare], body.story-mode #touchui [data-btn=roll] { display: none !important; }
+body.story-mode #touchui [data-btn=fire], body.story-mode #touchui [data-btn=ads], body.story-mode #touchui [data-btn=lock], body.story-mode #touchui [data-btn=reload], body.story-mode #touchui [data-btn=swap], body.story-mode #touchui [data-btn=melee], body.story-mode #touchui [data-btn=molotov], body.story-mode #touchui [data-btn=flare], body.story-mode #touchui [data-btn=smoke], body.story-mode #touchui [data-btn=roll] { display: none !important; }
 .story-hud { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
 .st-ledger { position: absolute; right: 12px; top: 12px; display: flex; flex-direction: column; gap: 2px; align-items: flex-end; background: rgba(20,14,8,.72); border: 1px solid rgba(217,183,122,.4); padding: 5px 14px; font-weight: 700; letter-spacing: .06em; font-size: .7em; text-transform: uppercase; color: #efe4d0; white-space: nowrap; }
 .st-ledger b, .sc-ledger b { font-family: var(--marker); font-weight: 400; font-size: 1.35em; color: #fff; margin-left: 4px; }
@@ -379,11 +463,12 @@ body.touch .sc-help { display: none; }
 <div id="hudroot"></div>
 <div id="clickToPlay">CLICK TO USE THE MOUSE · CONTROLLER READY</div>
 <div id="rotate">Turn your phone sideways to play</div>
+<div id="building">Loading the stage…</div>
 <div id="loading">Loading…</div>
 
 <section class="screen" id="s-title"><div class="inner">
   <div class="sub">A co-op arcade shooter</div>
-  <div class="logo">Breakout<br>from <span>Russia</span></div>
+  <div class="logo">Breakout <br>from <span>Russia</span></div>
   <p class="tag">Lured to Kazakhstan with the promise of a factory job, you wake up in a Russian staging camp in occupied Ukraine. With a squad of fellow African conscripts, you fight your way through the camp, a convoy route and a cratered border highway — toward the Ukrainian line, to surrender.</p>
   <div class="btns">
     <button class="b primary" data-go="campaign">Start Campaign</button>
@@ -411,10 +496,11 @@ body.touch .sc-help { display: none; }
 
 <section class="screen" id="s-settings"><div class="inner">
   <h2>Settings</h2>
-  <div class="row"><label>Mouse sensitivity</label><input type="range" id="sens" min="0.2" max="3" step="0.05"><span id="sensV"></span></div>
+  <div class="row kbm-only"><label>Mouse sensitivity</label><input type="range" id="sens" min="0.2" max="3" step="0.05"><span id="sensV"></span></div>
   <div class="row"><label>Controller sensitivity</label><input type="range" id="padSens" min="0.3" max="2.5" step="0.05"><span id="padSensV"></span></div>
   <div class="row"><label>Touch sensitivity</label><input type="range" id="touchSens" min="0.3" max="2.5" step="0.05"><span id="touchSensV"></span></div>
   <div class="row"><label>Aim assist</label><div class="seg" id="aaSeg"></div><small class="hint">Auto: light on mouse, strong on controller and touch</small></div>
+  <div class="row"><label>Aim lock</label><div class="seg" id="alSeg"></div><small class="hint">Stays on an enemy you can see. LOCK on touch, T on a keyboard; on touch and controller, aiming locks too</small></div>
   <div class="row"><label>Auto-fire</label><div class="seg" id="afSeg"></div><small class="hint">Shoots when your crosshair is on an enemy</small></div>
   <div class="row"><label>Screen effects</label><div class="seg" id="feelSeg"></div><small class="hint">Camera shake, bumps on the road and flashes in the sky</small></div>
   <div class="row"><label>Controller rumble</label><div class="seg" id="rumbleSeg"></div></div>
@@ -435,6 +521,7 @@ body.touch .sc-help { display: none; }
     <div><span>Move</span><span>W A S D</span><span>Left stick</span><span>Left thumb joystick</span></div>
     <div><span>Look</span><span>Mouse</span><span>Right stick</span><span>Drag the right side, or slide your thumb from any button</span></div>
     <div><span>Fire / Aim</span><span>LMB / RMB</span><span>RT · R2 / LT · L2</span><span>FIRE / AIM</span></div>
+    <div><span>Aim lock</span><span>T</span><span>Hold LT · L2. Flick the stick to change enemy</span><span>LOCK or AIM. Swipe quickly to change enemy</span></div>
     <div><span>Sprint</span><span>Shift</span><span>L3 (toggle)</span><span>Push joystick to the top edge</span></div>
     <div><span>Roll</span><span>Alt, or double-tap a direction</span><span>B · ○ while moving</span><span>ROLL</span></div>
     <div><span>Slide</span><span>C while sprinting</span><span>B · ○ while sprinting</span><span>CROUCH while sprinting</span></div>
@@ -445,10 +532,12 @@ body.touch .sc-help { display: none; }
     <div><span>Switch weapon</span><span>1 2 3 / wheel</span><span>Y · △ (D-down: RPG)</span><span>SWAP</span></div>
     <div><span>Melee / takedown</span><span>V</span><span>R3</span><span>MELEE</span></div>
     <div><span>Molotov / flare</span><span>Q / F</span><span>LB · L1 / RB · R1</span><span>MOLOTOV / FLARE</span></div>
+    <div><span>Smoke grenade</span><span>G</span><span>View · Share</span><span>SMOKE</span></div>
     <div><span>Call-ins</span><span>Z / X / B</span><span>D-pad left / up / right</span><span>Tap the call-in icons</span></div>
     <div><span>Pause</span><span>Esc / P</span><span>Start · Options</span><span>II</span></div>
   </div>
   <p class="note">Run and gun: hold sprint and shoot to move at top speed, forward or sideways, even while aiming.</p>
+  <p class="note">Snipers: his scope flashes before he fires, and one hit while it flashes drops him. Shots close to his head make him duck. Smoke blocks his view. Or find the ladder to his nest and take his rifle.</p>
   <p class="note">Menus work with a controller too: D-pad or stick to move, A to select, B to go back. Rolling makes you briefly immune to gunfire (not explosions). Aim assist and auto-fire can be changed in Settings.</p>
   <p class="note">Squad Momentum fills from kills — chain kills within a couple of seconds for big bonuses. Revives and objectives add momentum too. Scavenged optics, drum magazines and suppressors go into the squad stash; snap them on at any field workbench.</p>
   <div class="btns"><button class="b" data-go="back">Back</button></div>

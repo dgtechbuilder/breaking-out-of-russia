@@ -6,6 +6,7 @@ import { settings } from './input.js';
 const BTNS = [
   { id: 'fire', label: 'FIRE', cls: 'big' },
   { id: 'ads', label: 'AIM' },
+  { id: 'lock', label: 'LOCK' },
   { id: 'jump', label: 'JUMP' },
   { id: 'crouch', label: 'CROUCH' },
   { id: 'roll', label: 'ROLL' },
@@ -14,6 +15,7 @@ const BTNS = [
   { id: 'melee', label: 'MELEE', cls: 'small' },
   { id: 'molotov', label: 'MOLOTOV', cls: 'small gadget' },
   { id: 'flare', label: 'FLARE', cls: 'small gadget' },
+  { id: 'smoke', label: 'SMOKE', cls: 'small gadget' },
   { id: 'use', label: 'USE', cls: 'use' },
   { id: 'pause', label: 'II', cls: 'pause' },
 ];
@@ -35,12 +37,12 @@ export class TouchInput {
 
     const el = document.createElement('div');
     el.id = 'touchui';
-    const RIGHT = ['fire', 'ads', 'jump', 'crouch', 'roll', 'reload', 'swap', 'melee', 'use'];
-    const btn = (b) => `<button class="tb ${b.cls || ''}" data-btn="${b.id}" type="button">${b.label}</button>`;
+    const RIGHT = ['fire', 'ads', 'lock', 'jump', 'crouch', 'roll', 'reload', 'swap', 'melee', 'use'];
+    const btn = (b) => `<button class="tb ${b.cls || ''}" data-btn="${b.id}" type="button">${b.label}${b.cls?.includes('gadget') ? '<i></i>' : ''}</button>`;
     el.innerHTML = `<div class="stick"><div class="knob"></div></div>
       <div class="rc">${BTNS.filter((b) => RIGHT.includes(b.id)).map(btn).join('')}</div>
       <div class="lc">${BTNS.filter((b) => !RIGHT.includes(b.id)).map(btn).join('')}</div>`;
-    const fit = () => el.style.setProperty('--ts', String(Math.max(0.62, Math.min(1, window.innerHeight / 440))));
+    const fit = () => el.style.setProperty('--ts', String(Math.max(0.72, Math.min(1, window.innerHeight / 440))));
     window.addEventListener('resize', fit); fit();
     document.body.appendChild(el);
     this.el = el;
@@ -70,12 +72,22 @@ export class TouchInput {
   }
 
   reset() {
-    this.move = null; this.looks.clear(); this.btnTouches.clear(); this.held.clear();
+    this.move = null; this.looks.clear(); this.btnTouches.clear(); this.held.clear(); this.pressed.clear();
+    this.lookDX = this.lookDY = 0; this.adsOn = this.crouchOn = false;
+    for (const b of Object.values(this.btnEls)) b.classList.remove('down');
     this.mx = this.mz = 0; this.sprint = false;
     this.stick.style.display = 'none';
   }
 
   setPrompt(show) { this.btnEls.use.classList.toggle('show', !!show); }
+  setLock(on, held) { const c = this.btnEls.lock.classList; c.toggle('on', on); c.toggle('held', held); }
+  /** Molotov, flare and smoke buttons only appear while you carry some, with how many. */
+  setGadgets(molotovs, flares, smokes) {
+    const key = molotovs * 10000 + flares * 100 + smokes;
+    if (this.gadgets === key) return;
+    this.gadgets = key;
+    for (const [id, n] of [['molotov', molotovs], ['flare', flares], ['smoke', smokes]]) { this.btnEls[id].classList.toggle('show', n > 0); this.btnEls[id].lastChild.textContent = n; }
+  }
   setAds(on) { this.btnEls.ads.classList.toggle('on', on); }
 
   onStart(e) {
@@ -166,6 +178,7 @@ export class TouchInput {
     intent.fire = k('fire'); intent.firePressed = h('fire');
     if (h('ads')) { this.adsOn = !this.adsOn; intent.adsPressed = this.adsOn; }
     intent.ads = this.adsOn;
+    intent.lock = h('lock');
     intent.jump = h('jump');
     if (h('crouch')) {
       if (this.sprint) { intent.crouchPressed = true; this.crouchOn = false; }
@@ -179,6 +192,7 @@ export class TouchInput {
     intent.melee = h('melee');
     intent.molotov = h('molotov');
     intent.flare = h('flare');
+    intent.smoke = h('smoke');
     intent.interact = k('use'); intent.interactPressed = h('use');
     intent.pause = h('pause');
     intent.menuOk = h('use'); intent.menuBack = h('pause');

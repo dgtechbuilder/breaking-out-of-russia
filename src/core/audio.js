@@ -9,7 +9,7 @@ class AudioEngine {
   }
 
   init() {
-    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+    if (this.ctx) { if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {}); return; /* iPhones also report 'interrupted' after a call */ }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     this.ctx = new AC();
@@ -164,12 +164,16 @@ const SOUNDS = {
   hurt: { fn: (a, d) => { a.tone(d, { dur: 0.2, freq: 120, to: 60, vol: 0.6 }); a.noiseBurst(d, { dur: 0.12, type: 'lowpass', freq: 500, vol: 0.5 }); }, range: 1000 },
   glass: { fn: (a, d) => { for (let i = 0; i < 5; i++) a.noiseBurst(d, { t: i * 0.03, dur: 0.08, type: 'highpass', freq: 4000 + i * 600, vol: 0.4 }); a.noiseBurst(d, { t: 0.05, dur: 0.9, type: 'lowpass', freq: 500, sweepTo: 2000, vol: 0.8, attack: 0.05 }); }, range: 60 },
   droneDive: { fn: (a, d) => { a.tone(d, { dur: 1.1, freq: 420, to: 1500, vol: 0.3, type: 'sawtooth', attack: 0.05 }); a.noiseBurst(d, { dur: 1.1, freq: 900, sweepTo: 2600, q: 2, vol: 0.25, attack: 0.1 }); }, range: 90 },
+  smoke: { fn: (a, d) => { a.noiseBurst(d, { dur: 0.08, type: 'lowpass', freq: 700, vol: 0.7 }); a.noiseBurst(d, { t: 0.06, dur: 2.4, type: 'highpass', freq: 2600, vol: 0.28, attack: 0.15 }); }, range: 50 },
   flare: { fn: (a, d) => { a.noiseBurst(d, { dur: 0.15, type: 'lowpass', freq: 900, vol: 0.8 }); a.noiseBurst(d, { t: 0.1, dur: 1.2, type: 'highpass', freq: 3000, vol: 0.25, attack: 0.1 }); }, range: 80 },
   revive: { fn: (a, d) => { a.tone(d, { dur: 0.25, freq: 523, vol: 0.3 }); a.tone(d, { t: 0.12, dur: 0.35, freq: 784, vol: 0.3 }); }, range: 1000 },
   down: { fn: (a, d) => { a.tone(d, { dur: 0.6, freq: 300, to: 90, vol: 0.4, type: 'triangle' }); }, range: 1000 },
   melee: { fn: (a, d) => { a.noiseBurst(d, { dur: 0.12, freq: 800, sweepTo: 300, vol: 0.6 }); }, range: 20 },
   throw: { fn: (a, d) => a.noiseBurst(d, { dur: 0.2, freq: 600, sweepTo: 1600, vol: 0.3 }), range: 20 },
   shotgun: { fn: (a, d) => { gun(900, 380, 0.24, 1.25)(a, d); a.noiseBurst(d, { t: 0.2, dur: 0.05, freq: 2600, q: 3, vol: 0.4 }); }, range: 90 },
+  // Pump-action: the blast, then the slide racked back and forward.
+  pump: { fn: (a, d) => { gun(800, 340, 0.27, 1.35)(a, d); a.noiseBurst(d, { t: 0.3, dur: 0.07, freq: 1700, q: 3, vol: 0.8 }); a.noiseBurst(d, { t: 0.46, dur: 0.06, freq: 2500, q: 3, vol: 0.95 }); a.tone(d, { t: 0.46, dur: 0.05, freq: 240, to: 150, vol: 0.3, type: 'square' }); }, range: 90 },
+  shell: { fn: (a, d) => { a.noiseBurst(d, { dur: 0.04, freq: 2200, q: 3, vol: 0.5 }); a.noiseBurst(d, { t: 0.09, dur: 0.05, freq: 3300, q: 4, vol: 0.6 }); }, range: 20 },
   launcher: { fn: (a, d) => { a.tone(d, { dur: 0.16, freq: 210, to: 60, vol: 1, type: 'triangle' }); a.noiseBurst(d, { dur: 0.12, type: 'lowpass', freq: 900, vol: 0.9 }); }, range: 90 },
   grenadeBounce: { fn: (a, d) => { a.tone(d, { dur: 0.07, freq: 1500, to: 900, vol: 0.4, type: 'triangle' }); a.noiseBurst(d, { dur: 0.04, freq: 2400, q: 3, vol: 0.6 }); }, range: 35 },
   grenadeShout: { fn: (a, d) => { for (const [t, f] of [[0, 190], [0.14, 240], [0.28, 200]]) { a.tone(d, { t, dur: 0.12, freq: f, to: f * 0.8, vol: 0.4, type: 'sawtooth', attack: 0.012 }); a.noiseBurst(d, { t, dur: 0.12, freq: 1000, q: 2.5, vol: 0.7, attack: 0.012 }); } }, range: 50 },

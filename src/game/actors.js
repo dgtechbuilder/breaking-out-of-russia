@@ -67,9 +67,13 @@ export class Actor {
 const _c = new THREE.Vector3();
 const _mn = { x: 0, y: 0, z: 0 }, _mx = { x: 0, y: 0, z: 0 };
 
+const _near = []; // the few boxes within reach of this step, so each axis doesn't search the whole level
 /** Integrate velocity and resolve collisions against world boxes. */
 export function moveActor(world, a, dt) {
   const r = a.radius, h = a.standH;
+  const reach = r + 1.5 + (Math.abs(a.vel.x) + Math.abs(a.vel.z)) * dt, { x, z } = a.pos;
+  _near.length = 0;
+  for (const c of world.colliders) if (c.blocksMove && x + reach > c.min.x && x - reach < c.max.x && z + reach > c.min.z && z - reach < c.max.z) _near.push(c);
   a.vel.y -= GRAVITY * dt;
   const wasGround = a.onGround;
   // X axis
@@ -83,8 +87,7 @@ export function moveActor(world, a, dt) {
   const dy = a.vel.y * dt;
   a.pos.y += dy;
   a.onGround = false;
-  for (const c of world.colliders) {
-    if (!c.blocksMove) continue;
+  for (const c of _near) {
     if (a.pos.x + r > c.min.x && a.pos.x - r < c.max.x && a.pos.z + r > c.min.z && a.pos.z - r < c.max.z &&
         a.pos.y + h > c.min.y && a.pos.y < c.max.y) {
       if (dy <= 0) { a.pos.y = c.max.y; a.vel.y = 0; a.onGround = true; }
@@ -95,8 +98,7 @@ export function moveActor(world, a, dt) {
 }
 
 function resolveAxis(world, a, axis, delta, r, h, wasGround) {
-  for (const c of world.colliders) {
-    if (!c.blocksMove) continue;
+  for (const c of _near) {
     if (!(a.pos.x + r > c.min.x && a.pos.x - r < c.max.x && a.pos.z + r > c.min.z && a.pos.z - r < c.max.z &&
           a.pos.y + h > c.min.y && a.pos.y < c.max.y)) continue;
     const rise = c.max.y - a.pos.y;
@@ -218,6 +220,7 @@ export class Soldier extends Actor {
   /** A point on the target visible from `from` (chest first, then head), or null. */
   visiblePoint(t, from) {
     const c = t.chest(new THREE.Vector3());
+    if (this.game.snipers.smoked(from, c)) return null;
     if (this.game.world.clear(from, c)) return c;
     if (!t.downed) {
       c.y = t.pos.y + t.standH - 0.15;
@@ -228,7 +231,8 @@ export class Soldier extends Actor {
 
   canSee(t, fromEye = true) {
     const a = fromEye ? this.eye(_v) : this.muzzlePos(_v);
-    return this.game.world.clear(a, t.chest(_v2));
+    t.chest(_v2);
+    return this.game.world.clear(a, _v2) && !this.game.snipers.smoked(a, _v2);
   }
 
   /** Burst-fire controller. Call every frame while engaging. */
@@ -284,9 +288,18 @@ export class Soldier extends Actor {
       aim.x += rand(-1.6, 1.6); aim.y += rand(-0.9, 1.2); aim.z += rand(-1.6, 1.6);
     }
     _dir.subVectors(aim, muz).normalize();
-    const res = g.world.raycast(muz, _dir, dist + (hit ? 0 : 30));
+    // The barrel reaches 0.75 m ahead of him. Against a thin barrier it would poke out of the far side,
+    // so a barrier between his body and the muzzle stops the shot as well.
+    let res = null, blocked = false;
+    if (!this.mount) {
+      const body = _v.set(this.pos.x, muz.y, this.pos.z), out = _v2.subVectors(muz, body), reach = out.length();
+      res = g.world.raycast(body, out.multiplyScalar(1 / reach), reach, true);
+      blocked = !!res;
+    }
+    res ||= g.world.raycast(muz, _dir, dist + (hit ? 0 : 30));
     let end;
-    if (hit && (!res || res.t >= dist - 0.4)) {
+    // Vehicle crews sit inside their vehicle's own box, so they get some slack. Nobody else does.
+    if (hit && !blocked && (!res || res.t >= dist - (t.mount ? 0.4 : 0.02))) {
       end = aim;
       let dmg = (def.aiDmg || 8) * this.damageMult;
       let head = false;

@@ -6,22 +6,25 @@ import { getPads } from './pads.js';
 export function blankIntent() {
   return {
     moveX: 0, moveZ: 0, lookX: 0, lookY: 0,
-    fire: false, firePressed: false, ads: false, adsPressed: false,
+    fire: false, firePressed: false, ads: false, adsPressed: false, lock: false,
     jump: false, crouch: false, crouchPressed: false, sprint: false, roll: false,
     reload: false, interact: false, interactPressed: false,
-    slot: -1, cycle: 0, molotov: false, flare: false, melee: false,
+    slot: -1, cycle: 0, molotov: false, flare: false, smoke: false, melee: false,
     callin: -1, pause: false, surrender: false,
     menuUp: false, menuDown: false, menuOk: false, menuBack: false,
   };
 }
 
+let touchDevice = null; // asked many times a frame, so the browser is only asked once
 export const isTouchDevice = () => {
-  try { return window.matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 1; } catch { return false; }
+  if (touchDevice === null) try { touchDevice = window.matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 1; } catch { touchDevice = false; }
+  return touchDevice;
 };
 
 const DEFAULTS = {
   sensitivity: 1.0, padSensitivity: 1.0, touchSensitivity: 1.0, invertY: false, volume: 0.8, fov: 80,
   aimAssist: 'auto', // auto | off | light | strong
+  aimLock: true, // LOCK button / T, and aiming on touch and controller
   autoFire: 'auto', // auto (on for touch) | on | off
   rumble: true,
   quality: 'auto', // auto | high | low
@@ -121,6 +124,7 @@ export class KeyboardMouse {
     intent.firePressed = this.mousePressed[0];
     intent.ads = this.mouse[2];
     intent.adsPressed = this.mousePressed[2];
+    intent.lock = h('KeyT');
     intent.jump = h('Space');
     intent.crouch = k('KeyC');
     intent.crouchPressed = h('KeyC');
@@ -134,6 +138,7 @@ export class KeyboardMouse {
     intent.cycle = this.wheel; this.wheel = 0;
     intent.molotov = h('KeyQ');
     intent.flare = h('KeyF');
+    intent.smoke = h('KeyG');
     intent.melee = h('KeyV');
     intent.callin = h('KeyZ') || h('Digit4') ? 0 : h('KeyX') || h('Digit5') ? 1 : h('KeyB') || h('Digit6') ? 2 : -1;
     intent.pause = h('Escape') || h('KeyP');
@@ -162,7 +167,7 @@ export function padTypeOf(id = '') {
  * Gamepad (standard mapping). Layout:
  * LS move · RS look · RT fire · LT aim · A jump · B roll (moving) / slide (sprinting) / crouch (hold)
  * X reload, hold to interact · Y swap · LB Molotov · RB flare · L3 sprint · R3 melee
- * D-pad: left/up/right call-ins, down RPG · Start pause
+ * D-pad: left/up/right call-ins, down RPG · View/Share smoke · Start pause
  */
 export class GamepadInput {
   constructor(index) {
@@ -224,6 +229,7 @@ export class GamepadInput {
     intent.slot = p(13) ? 2 : -1;
     intent.molotov = p(4);
     intent.flare = p(5);
+    intent.smoke = p(8);
     intent.melee = p(11);
     intent.callin = p(14) ? 0 : p(12) ? 1 : p(15) ? 2 : -1;
     intent.pause = p(9);
@@ -244,7 +250,7 @@ function mergeIntent(dst, src) {
   dst.moveX = Math.max(-1, Math.min(1, dst.moveX + src.moveX));
   dst.moveZ = Math.max(-1, Math.min(1, dst.moveZ + src.moveZ));
   dst.lookX += src.lookX; dst.lookY += src.lookY;
-  for (const k of ['fire', 'firePressed', 'ads', 'adsPressed', 'jump', 'crouch', 'crouchPressed', 'sprint', 'roll', 'reload', 'interact', 'interactPressed', 'molotov', 'flare', 'melee', 'pause', 'surrender', 'menuUp', 'menuDown', 'menuOk', 'menuBack']) dst[k] = dst[k] || src[k];
+  for (const k of ['fire', 'firePressed', 'ads', 'adsPressed', 'lock', 'jump', 'crouch', 'crouchPressed', 'sprint', 'roll', 'reload', 'interact', 'interactPressed', 'molotov', 'flare', 'smoke', 'melee', 'pause', 'surrender', 'menuUp', 'menuDown', 'menuOk', 'menuBack']) dst[k] = dst[k] || src[k];
   if (dst.slot < 0) dst.slot = src.slot;
   dst.cycle += src.cycle;
   if (dst.callin < 0) dst.callin = src.callin;
@@ -287,7 +293,7 @@ export class HybridInput {
 
   activeKind() {
     const k = this.kbm.lastActive, p = this.lastPad?.lastActive || 0, t = this.touch?.enabled ? this.touch.lastActive : 0;
-    if (t >= k && t >= p && t > 0) return 'touch';
+    if (this.touch?.enabled && t >= k && t >= p) return 'touch'; // also before the first touch, so prompts name the right button
     if (p > k) return 'pad';
     return 'kbm';
   }
