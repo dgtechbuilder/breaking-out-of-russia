@@ -6,6 +6,7 @@ import { settings } from './input.js';
 const BTNS = [
   { id: 'fire', label: 'FIRE', cls: 'big' },
   { id: 'ads', label: 'AIM' },
+  { id: 'lock', label: 'LOCK' },
   { id: 'jump', label: 'JUMP' },
   { id: 'crouch', label: 'CROUCH' },
   { id: 'roll', label: 'ROLL' },
@@ -36,7 +37,7 @@ export class TouchInput {
 
     const el = document.createElement('div');
     el.id = 'touchui';
-    const RIGHT = ['fire', 'ads', 'jump', 'crouch', 'roll', 'reload', 'swap', 'melee', 'use'];
+    const RIGHT = ['fire', 'ads', 'lock', 'jump', 'crouch', 'roll', 'reload', 'swap', 'melee', 'use'];
     const btn = (b) => `<button class="tb ${b.cls || ''}" data-btn="${b.id}" type="button">${b.label}</button>`;
     el.innerHTML = `<div class="stick"><div class="knob"></div></div>
       <div class="rc">${BTNS.filter((b) => RIGHT.includes(b.id)).map(btn).join('')}</div>
@@ -77,6 +78,7 @@ export class TouchInput {
   }
 
   setPrompt(show) { this.btnEls.use.classList.toggle('show', !!show); }
+  setLock(on, held) { const c = this.btnEls.lock.classList; c.toggle('on', on); c.toggle('held', held); }
   setAds(on) { this.btnEls.ads.classList.toggle('on', on); }
 
   onStart(e) {
@@ -167,6 +169,7 @@ export class TouchInput {
     intent.fire = k('fire'); intent.firePressed = h('fire');
     if (h('ads')) { this.adsOn = !this.adsOn; intent.adsPressed = this.adsOn; }
     intent.ads = this.adsOn;
+    intent.lock = h('lock');
     intent.jump = h('jump');
     if (h('crouch')) {
       if (this.sprint) { intent.crouchPressed = true; this.crouchOn = false; }

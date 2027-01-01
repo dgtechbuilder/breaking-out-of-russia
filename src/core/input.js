@@ -6,7 +6,7 @@ import { getPads } from './pads.js';
 export function blankIntent() {
   return {
     moveX: 0, moveZ: 0, lookX: 0, lookY: 0,
-    fire: false, firePressed: false, ads: false, adsPressed: false,
+    fire: false, firePressed: false, ads: false, adsPressed: false, lock: false,
     jump: false, crouch: false, crouchPressed: false, sprint: false, roll: false,
     reload: false, interact: false, interactPressed: false,
     slot: -1, cycle: 0, molotov: false, flare: false, smoke: false, melee: false,
@@ -22,6 +22,7 @@ export const isTouchDevice = () => {
 const DEFAULTS = {
   sensitivity: 1.0, padSensitivity: 1.0, touchSensitivity: 1.0, invertY: false, volume: 0.8, fov: 80,
   aimAssist: 'auto', // auto | off | light | strong
+  aimLock: true, // LOCK button / T, and aiming on touch and controller
   autoFire: 'auto', // auto (on for touch) | on | off
   rumble: true,
   quality: 'auto', // auto | high | low
@@ -121,6 +122,7 @@ export class KeyboardMouse {
     intent.firePressed = this.mousePressed[0];
     intent.ads = this.mouse[2];
     intent.adsPressed = this.mousePressed[2];
+    intent.lock = h('KeyT');
     intent.jump = h('Space');
     intent.crouch = k('KeyC');
     intent.crouchPressed = h('KeyC');
@@ -246,7 +248,7 @@ function mergeIntent(dst, src) {
   dst.moveX = Math.max(-1, Math.min(1, dst.moveX + src.moveX));
   dst.moveZ = Math.max(-1, Math.min(1, dst.moveZ + src.moveZ));
   dst.lookX += src.lookX; dst.lookY += src.lookY;
-  for (const k of ['fire', 'firePressed', 'ads', 'adsPressed', 'jump', 'crouch', 'crouchPressed', 'sprint', 'roll', 'reload', 'interact', 'interactPressed', 'molotov', 'flare', 'smoke', 'melee', 'pause', 'surrender', 'menuUp', 'menuDown', 'menuOk', 'menuBack']) dst[k] = dst[k] || src[k];
+  for (const k of ['fire', 'firePressed', 'ads', 'adsPressed', 'lock', 'jump', 'crouch', 'crouchPressed', 'sprint', 'roll', 'reload', 'interact', 'interactPressed', 'molotov', 'flare', 'smoke', 'melee', 'pause', 'surrender', 'menuUp', 'menuDown', 'menuOk', 'menuBack']) dst[k] = dst[k] || src[k];
   if (dst.slot < 0) dst.slot = src.slot;
   dst.cycle += src.cycle;
   if (dst.callin < 0) dst.callin = src.callin;
