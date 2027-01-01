@@ -152,7 +152,7 @@ export class FlatCrowd {
 const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
 /** All trees and bushes of a stage. Near ones are real (one shared model per kind), the rest are cards. */
 export class Flora {
-  /** items: [kind, x, z, scale, turn] */
+  /** items: [kind, x, z, scale, turn, y] */
   constructor(scene, items) {
     this.items = items; this.t = 0;
     this.cards = new Cards(scene, items.length || 1);
@@ -171,15 +171,15 @@ export class Flora {
     this.t = 0.2;
     for (const k in this.near) this.near[k].count = 0;
     this.cards.begin();
-    for (const [kind, x, z, s, turn] of this.items) {
+    for (const [kind, x, z, s, turn, y = 0] of this.items) {
       let d = Infinity;
       for (const v of views) d = Math.min(d, Math.hypot(v.x - x, v.z - z));
       const m = this.near[kind];
       if (d * zoom < (kind === 'bush' ? 7 : 16) && m.count < m.instanceMatrix.count) {
-        m.setMatrixAt(m.count++, _m.compose(_p.set(x, 0, z), _q.setFromAxisAngle(_up, turn), _s.setScalar(s)));
+        m.setMatrixAt(m.count++, _m.compose(_p.set(x, y, z), _q.setFromAxisAngle(_up, turn), _s.setScalar(s)));
       } else if (kind !== 'bush' || d * zoom < 45) {
         const [px, py, pw, ph, w, h] = PLANT[kind];
-        this.cards.add(x, 0, z, 0, px, py, pw, ph, w * s, h * s, 1);
+        this.cards.add(x, y, z, 0, px, py, pw, ph, w * s, h * s, 1);
       }
     }
     for (const k in this.near) { const m = this.near[k]; m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true; }

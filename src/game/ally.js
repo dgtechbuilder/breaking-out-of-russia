@@ -128,7 +128,7 @@ export class Ally extends Soldier {
       const slot = this.column(this);
       if (slot) {
         const d = dist2D(slot, this.pos);
-        this.moveTo(slot, Math.min(7, 2 + d * 1.6), dt, 0.25);
+        this.moveTo(slot, Math.min(8, (slot.pace ? slot.pace * 0.8 : 2) + d * 1.6), dt, 0.25);
         if (this.speed2D() > 0.5) this.turnToward(Math.atan2(-this.vel.x, -this.vel.z), 7, dt);
         else if (slot.yaw != null) this.turnToward(slot.yaw, 4, dt);
         this.aimPitch = slot.pitch ?? 0;

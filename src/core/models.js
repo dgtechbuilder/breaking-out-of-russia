@@ -4,6 +4,7 @@ import { boxGeo, bakeGeometry } from './world.js';
 import { setHeldGunMesh } from './humanoid.js';
 import { makePlant } from './nature.js';
 import { addSurface } from './surface.js';
+import { buildGun } from './guns.js';
 import { settings } from './input.js';
 import { atlasMaterial, bakeAtlas, compact, foldable } from './atlas.js';
 
@@ -179,22 +180,14 @@ export function cyl(rt, rb, h, material, seg = 10, x = 0, y = 0, z = 0, parent =
 }
 
 // ---------------- Guns ----------------
-const C = {
-  metal: () => mat(0x2b2d30, { rough: 0.45, metal: 0.6 }),
-  metalLight: () => mat(0x4a4d52, { rough: 0.4, metal: 0.6 }),
-  wood: () => mat(0x8a4a22, { rough: 0.6 }),
-  woodDark: () => mat(0x5e3216, { rough: 0.65 }),
-  olive: () => mat(0x4b5233, { rough: 0.8 }),
-};
-
 // Each gun is built once per set of attachments, then every soldier and pickup shares it.
 const gunProtos = new Map();
-/** Gun model pointing down -Z. Returns group with .muzzle (Object3D) and .length. */
-export function makeGun(type, att = {}) {
-  const k = `${type}|${Object.keys(att).filter((a) => att[a]).sort()}|${settings.lowQuality}`;
+/** detail: 'near' for your own hands and the ground, 'far' for soldiers. Gun model pointing down -Z. Returns group with .muzzle (Object3D) and .length. */
+export function makeGun(type, att = {}, detail = 'near') {
+  const k = `${type}|${detail}|${Object.keys(att).filter((a) => att[a]).sort()}|${settings.lowQuality}`;
   let p = gunProtos.get(k);
   if (!p) {
-    const src = buildGun(type, att);
+    const src = buildGun(type, att, detail);
     p = { length: src.length, muzzle: src.muzzle.position.clone(), model: mergeGroup(src) };
     for (const o of p.model.children) o.geometry.parameters = { shared: true };
     gunProtos.set(k, p);
@@ -204,130 +197,11 @@ export function makeGun(type, att = {}) {
   g.muzzle = muzzle; g.length = p.length;
   return g;
 }
-function buildGun(type, att) {
-  const g = new THREE.Group();
-  const muzzle = new THREE.Object3D();
-  let len = 0.7;
-  if (type === 'ak74' || type === 'ak74gl' || type === 'rpk') {
-    const rpk = type === 'rpk';
-    const bl = rpk ? 0.62 : 0.42;
-    box(0.06, 0.085, 0.42, C.metal(), 0, 0, -0.02, g); // receiver
-    box(0.064, 0.03, 0.4, C.metalLight(), 0, 0.055, -0.02, g); // dust cover
-    box(0.075, 0.075, 0.2, C.wood(), 0, -0.005, -0.32, g); // handguard
-    box(0.05, 0.03, 0.18, C.wood(), 0, 0.05, -0.31, g); // upper handguard
-    const barrel = cyl(0.013, 0.013, bl, C.metal(), 8, 0, 0.012, -0.22 - bl / 2, g);
-    barrel.rotation.x = Math.PI / 2;
-    cyl(0.02, 0.02, 0.06, C.metal(), 8, 0, 0.012, -0.22 - bl + 0.03, g).rotation.x = Math.PI / 2; // muzzle brake
-    box(0.012, 0.045, 0.012, C.metal(), 0, 0.055, -0.2 - bl + 0.06, g); // front sight
-    box(0.02, 0.025, 0.04, C.metal(), 0, 0.075, 0.08, g); // rear sight
-    // stock
-    const stock = box(0.05, 0.09, 0.26, rpk ? C.woodDark() : C.wood(), 0, -0.035, 0.31, g);
-    stock.rotation.x = 0.12;
-    // grip
-    const grip = box(0.045, 0.11, 0.05, C.woodDark(), 0, -0.09, 0.13, g); grip.rotation.x = -0.35;
-    // magazine / drum
-    if (att.drum) {
-      const d = cyl(0.085, 0.085, 0.07, C.metal(), 16, 0, -0.14, -0.06, g); d.rotation.z = Math.PI / 2;
-      box(0.04, 0.08, 0.05, C.metal(), 0, -0.07, -0.08, g);
-    } else {
-      const m1 = box(0.045, 0.12, 0.07, mat(0xa0522d, { rough: 0.6 }), 0, -0.1, -0.08, g); m1.rotation.x = 0.25;
-      const m2 = box(0.045, rpk ? 0.14 : 0.1, 0.07, mat(0xa0522d, { rough: 0.6 }), 0, rpk ? -0.2 : -0.18, -0.05, g); m2.rotation.x = 0.55;
-    }
-    if (type === 'ak74gl') { // under-barrel launcher
-      const t = cyl(0.036, 0.036, 0.2, C.metalLight(), 10, 0, -0.075, -0.4, g); t.rotation.x = Math.PI / 2;
-      box(0.03, 0.06, 0.05, C.metal(), 0, -0.1, -0.29, g);
-    }
-    if (rpk) {
-      // bipod folded
-      box(0.012, 0.012, 0.3, C.metal(), 0.025, -0.02, -0.55, g);
-      box(0.012, 0.012, 0.3, C.metal(), -0.025, -0.02, -0.55, g);
-    }
-    if (att.suppressor) {
-      const s = cyl(0.026, 0.026, 0.22, C.metal(), 10, 0, 0.012, -0.22 - bl - 0.1, g); s.rotation.x = Math.PI / 2;
-      len = 0.22 + bl + 0.21;
-    } else len = 0.22 + bl;
-    if (att.optic) addOptic(g, 0.1, -0.02);
-  } else if (type === 'makarov') {
-    box(0.035, 0.05, 0.17, C.metal(), 0, 0, -0.02, g);
-    box(0.033, 0.11, 0.05, mat(0x3a2a20, { rough: 0.7 }), 0, -0.07, 0.04, g).rotation.x = -0.25;
-    box(0.01, 0.015, 0.01, C.metal(), 0, 0.03, -0.09, g);
-    len = 0.11;
-    if (att.suppressor) { const s = cyl(0.02, 0.02, 0.16, C.metal(), 10, 0, 0.005, -0.18, g); s.rotation.x = Math.PI / 2; len = 0.27; }
-    if (att.optic) addOptic(g, 0.04, -0.03, 0.6, 0.026);
-  } else if (type === 'rpg') {
-    const t = cyl(0.04, 0.04, 0.95, C.olive(), 12, 0, 0, 0.05, g); t.rotation.x = Math.PI / 2;
-    const wh = cyl(0.0, 0.07, 0.22, C.olive(), 12, 0, 0, -0.52, g); wh.rotation.x = -Math.PI / 2;
-    const wb = cyl(0.07, 0.03, 0.12, mat(0x3d4428), 12, 0, 0, -0.36, g); wb.rotation.x = -Math.PI / 2;
-    box(0.06, 0.07, 0.24, C.wood(), 0, -0.01, -0.05, g);
-    box(0.035, 0.1, 0.04, C.metal(), 0, -0.08, 0.02, g).rotation.x = -0.3;
-    box(0.035, 0.1, 0.04, C.metal(), 0, -0.08, -0.12, g).rotation.x = -0.3;
-    const bell = cyl(0.07, 0.045, 0.12, C.metal(), 12, 0, 0, 0.55, g); bell.rotation.x = Math.PI / 2;
-    len = 0.6;
-    if (att.optic) addOptic(g, 0.07, -0.05, 1, 0.045);
-  } else if (type === 'shovel') {
-    const h = cyl(0.016, 0.016, 0.55, mat(0x6b4426), 8, 0, 0, -0.1, g); h.rotation.x = Math.PI / 2;
-    box(0.15, 0.012, 0.18, mat(0x3f4532, { metal: 0.5, rough: 0.5 }), 0, 0, -0.45, g);
-    len = 0.5;
-  } else if (type === 'flaregun') {
-    box(0.05, 0.06, 0.12, mat(0xd8641c, { rough: 0.5 }), 0, 0, 0, g);
-    const b = cyl(0.03, 0.03, 0.16, mat(0xd8641c, { rough: 0.5 }), 10, 0, 0.01, -0.12, g); b.rotation.x = Math.PI / 2;
-    box(0.04, 0.1, 0.045, mat(0xb05010), 0, -0.07, 0.04, g).rotation.x = -0.3;
-    len = 0.2;
-  } else if (type === 'molotov') {
-    cyl(0.04, 0.045, 0.16, mat(0x6b8f4a, { rough: 0.15, metal: 0.2, transparent: true, opacity: 0.85 }), 10, 0, 0, 0, g);
-    cyl(0.015, 0.02, 0.07, mat(0x6b8f4a, { rough: 0.15 }), 8, 0, 0.11, 0, g);
-    box(0.03, 0.08, 0.02, mat(0xe8dcc0), 0, 0.17, 0, g);
-    len = 0;
-  } else if (type === 'pkm') {
-    box(0.07, 0.1, 0.5, C.metal(), 0, 0, 0, g);
-    const b = cyl(0.016, 0.016, 0.6, C.metal(), 8, 0, 0.01, -0.55, g); b.rotation.x = Math.PI / 2;
-    box(0.05, 0.08, 0.25, C.woodDark(), 0, -0.02, 0.35, g);
-    box(0.09, 0.1, 0.1, mat(0x4b5233), 0.06, -0.06, -0.05, g);
-    len = 0.85;
-  } else if (type === 'saiga') {
-    box(0.07, 0.1, 0.4, C.metal(), 0, 0, 0, g);
-    const b = cyl(0.024, 0.024, 0.42, C.metal(), 10, 0, 0.012, -0.4, g); b.rotation.x = Math.PI / 2;
-    box(0.08, 0.075, 0.2, C.metalLight(), 0, -0.005, -0.3, g);
-    box(0.05, 0.2, 0.1, C.metalLight(), 0, -0.14, -0.07, g).rotation.x = 0.2;
-    box(0.05, 0.09, 0.26, C.metal(), 0, -0.035, 0.31, g);
-    len = 0.62;
-  } else if (type === 'svd') {
-    box(0.055, 0.08, 0.45, C.metal(), 0, 0, 0, g);
-    const b = cyl(0.012, 0.012, 0.6, C.metal(), 8, 0, 0.01, -0.5, g); b.rotation.x = Math.PI / 2;
-    box(0.05, 0.12, 0.3, C.wood(), 0, -0.03, 0.33, g);
-    addOptic(g, 0.09, 0.0, 1.2, 0.021);
-    len = 0.8;
-  }
-  muzzle.position.set(0, type === 'rpg' ? 0 : 0.012, -len);
-  g.add(muzzle);
-  g.muzzle = muzzle;
-  g.length = len;
-  return g;
-}
-
-// Scope materials: a hollow tube you can look down and a faintly tinted, see-through lens.
-const tubeMat = new THREE.MeshStandardMaterial({ color: 0x2b2d30, roughness: 0.45, metalness: 0.6, side: THREE.DoubleSide });
-const lensMat = new THREE.MeshBasicMaterial({ color: 0xff8a7a, transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide });
-
-// The red aiming dot itself is drawn by the HUD (.reticle), so it always marks the true point of aim.
-function addOptic(g, y, z, s = 1, r = 0.034) {
-  const o = new THREE.Group();
-  box(0.03, 0.03, 0.06, C.metal(), 0, -r, 0, o); // mount, ends at the bottom of the tube
-  const tube = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.11 * s, 24, 1, true), tubeMat);
-  tube.rotation.x = Math.PI / 2; tube.position.y = 0.015; tube.castShadow = true;
-  const lens = new THREE.Mesh(new THREE.CircleGeometry(r, 24), lensMat);
-  lens.position.set(0, 0.015, -0.05 * s);
-  o.add(tube, lens);
-  o.position.set(0, y, z);
-  g.add(o);
-  g.optic = o;
-}
-
 // ---------------- Humanoid ----------------
 export { makeHumanoid, animateHumanoid, disposeHumanoid, humanoidDetail, PALETTE, HIP } from './humanoid.js';
 
 export function setHeldGun(model, type, att) {
-  setHeldGunMesh(model, type, type ? makeGun(type, att || {}) : null);
+  setHeldGunMesh(model, type, type ? makeGun(type, att || {}, 'far') : null);
 }
 
 // ---------------- Vehicles ----------------

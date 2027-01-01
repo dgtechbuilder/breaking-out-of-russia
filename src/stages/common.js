@@ -432,10 +432,10 @@ export function pointLight(scene, x, y, z, color = 0xffd8a0, intensity = 8, dist
 }
 
 /** Put a plant in the ground. Phones hand it to Flora, which draws distant ones as flat cards. */
-function plant(world, p, x, z, snowy = true) {
+function plant(world, p, x, z, snowy = true, y = 0) {
   const turn = rand(0, 6), { kind } = p.userData;
-  if (settings.lowQuality && snowy && FLORA.includes(kind)) { world.flora.push([kind, x, z, p.scale.x, turn]); return; }
-  p.position.set(x, 0, z); p.rotation.y = turn;
+  if (settings.lowQuality && snowy && FLORA.includes(kind)) { world.flora.push([kind, x, z, p.scale.x, turn, y]); return; }
+  p.position.set(x, y, z); p.rotation.y = turn;
   world.addStatic(p);
 }
 
@@ -463,11 +463,11 @@ export function copse(world, n, spot, s0 = 0.9, s1 = 1.5) {
   }
 }
 
-/** Background forest: visual only, for ground nobody can reach. */
+/** Background forest: visual only, for ground nobody can reach. spot() => [x, z] or [x, z, y]. */
 export function forest(world, n, spot, s0 = 1.1, s1 = 2.2) {
   for (let i = 0; i < n; i++) {
-    const [x, z] = spot();
-    plant(world, makeTree(rand(s0, s1)), x, z);
+    const [x, z, y] = spot();
+    plant(world, makeTree(rand(s0, s1)), x, z, true, y);
   }
 }
 
